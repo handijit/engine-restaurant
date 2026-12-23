@@ -7,7 +7,7 @@ const REASON_KINDS = Object.freeze([
   { value: "cancel", label: "Sipariş iptali" },
   { value: "price_override", label: "Fiyat değiştirme" },
   { value: "out_of_zone", label: "Bölge dışı teslimat" },
-  { value: "credit_limit", label: "Veresiye sınırı aşımı" },
+  { value: "credit_limit", label: "Veresiye limiti aşımı" },
   { value: "drawer", label: "Çekmece açma" },
 ] as const);
 
@@ -39,7 +39,7 @@ const AUDIT_ACTIONS = Object.freeze([
   { value: "drawer_open", label: "Çekmece açma" },
   { value: "reopen_bill", label: "Hesaptan sonra ekleme" },
   { value: "out_of_zone", label: "Bölge dışı teslimat" },
-  { value: "credit_limit", label: "Veresiye sınırı aşımı" },
+  { value: "credit_limit", label: "Veresiye limiti aşımı" },
 ] as const);
 
 type AuditAction = (typeof AUDIT_ACTIONS)[number]["value"];

@@ -3,12 +3,11 @@ import { ONE } from "@handijitcom/engine-restaurant";
 import type { FloorPlan, OrderView } from "@handijitcom/engine-restaurant";
 import {
   ChipGroup,
+  Combobox,
   Field,
   FormGridItem,
   formatNumber,
-  Select,
 } from "@handijitcom/ui";
-import type { SelectOption } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -48,11 +47,16 @@ const targetsOf = (
   order: OrderView,
   plan: FloorPlan | null,
   others: readonly OrderView[]
-): SelectOption[] => {
-  const seated = (plan?.tables ?? []).filter(({ order: on }) =>
-    to === "table" ? on === null : to === "merge" ? on !== null : true
-  );
+): { value: string; label: string }[] => {
   const halls = plan?.halls ?? [];
+  // A hall after the other, each table by its name first: that is what is typed.
+  const seated = halls.flatMap(({ id: hall }) =>
+    (plan?.tables ?? []).filter(
+      ({ hallId, order: on }) =>
+        hallId === hall &&
+        (to === "table" ? on === null : to === "merge" ? on !== null : true)
+    )
+  );
   return [
     ...seated
       .filter(({ order: on }) => on?.id !== order.id)
@@ -61,8 +65,8 @@ const targetsOf = (
         return {
           value: to === "merge" ? `order:${on?.id ?? ""}` : `table:${id}`,
           label: [
-            ...(halls.length > 1 ? [hall] : []),
             on === null || to === "merge" ? name : `${name} (dolu)`,
+            ...(halls.length > 1 ? [hall] : []),
           ].join(" · "),
         };
       }),
@@ -215,9 +219,14 @@ const MoveDialog = ({
           <FormGridItem span={12}>
             <Field label={texts.field} isRequired>
               {(control) => (
-                <Select
+                <Combobox
                   {...control}
                   label={texts.field}
+                  labels={{
+                    placeholder: "Seçin",
+                    searchPlaceholder: "Masa ya da sipariş",
+                    emptyMessage: "Bu adla masa ya da sipariş yok.",
+                  }}
                   options={options}
                   value={target}
                   onChange={setTarget}

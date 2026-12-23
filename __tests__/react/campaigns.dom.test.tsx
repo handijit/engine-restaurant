@@ -30,6 +30,10 @@ it("makes a campaign, sells with it and closes it", async () => {
   await submit("Kaydet");
   await screen.findByRole("heading", { name: "Öğle indirimi" });
   await screen.findByText("Alkollü içecek dışında hepsi");
+  // It gives nothing before its days and hours are looked at.
+  await screen.findByText("Kampanya kapalı");
+  await click("Kampanyayı aç");
+  await screen.findByRole("button", { name: "Kampanyayı kapat" });
   fireEvent.click(screen.getByRole("link", { name: "Satış" }));
   await click(/^Pide/);
   await screen.findByText("Öğle indirimi");

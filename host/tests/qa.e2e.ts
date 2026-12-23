@@ -5,17 +5,18 @@ import { join } from "node:path";
 
 import {
   assertQaPassed,
+  DEFAULT_ALLOW,
   defineQa,
   electronHooks,
   runQa,
 } from "@handijitcom/qa";
-import type { QaPage } from "@handijitcom/qa";
-import { test } from "@playwright/test";
+import type { QaPage, RouteSpec } from "@handijitcom/qa";
 import type { Page } from "@playwright/test";
 
 import { PROGRAM } from "../program";
-import { settings } from "./drive";
-import { launchHost, launchReadOnlyHost, passFirstStart } from "./launch";
+import { dish, leaveTo, menu, openRow, openTable, settings } from "./drive";
+import { launchHost, launchReadOnlyHost, passFirstStart, test } from "./launch";
+import type { Kind } from "./launch";
 
 /** qa hands its structural page; the program's page is Playwright's. */
 const asPage = (page: QaPage): Page => page as unknown as Page;
@@ -25,60 +26,479 @@ const section = (name: string) => ({
   open: (page: QaPage) => settings(asPage(page), name),
 });
 
-/** Every screen of the engine, with its tabs and dialogs. */
-const ROUTES = [
+const click = (page: Page, name: string | RegExp) =>
+  page
+    .getByRole("button", { name, exact: typeof name === "string" })
+    .first()
+    .click();
+const tab = (page: Page, name: RegExp) =>
+  page.getByRole("tab", { name }).click();
+/** Opens the page of the row with `text` in the list of a menu item, on its tab if named. */
+const opening =
+  (item: string, text: RegExp, listTab?: RegExp) =>
+  async (qaPage: QaPage): Promise<void> => {
+    const page = asPage(qaPage);
+    await menu(page, item);
+    if (listTab !== undefined) await tab(page, listTab);
+    await openRow(page, text);
+  };
+const dialog = (name: string, ...steps: readonly string[]) => ({
+  name,
+  open: async (qaPage: QaPage): Promise<void> => {
+    const page = asPage(qaPage);
+    const [first = name, item] = steps;
+    await click(page, first);
+    if (item !== undefined)
+      await page.getByRole("menuitem", { name: item, exact: true }).click();
+  },
+});
+/** A dialog under the record's "Diğer işlemler". */
+const more = (name: string) => dialog(name, "Diğer işlemler", name);
+
+/** A tab of a menu item. */
+const at =
+  (item: string, listTab: RegExp) =>
+  async (page: QaPage): Promise<void> => {
+    await leaveTo(asPage(page), item);
+    await tab(asPage(page), listTab);
+  };
+/** A page behind a button of a menu item, on its tab if named. */
+const behind =
+  (item: string, name: string | RegExp, listTab?: RegExp) =>
+  async (qaPage: QaPage): Promise<void> => {
+    const page = asPage(qaPage);
+    await leaveTo(page, item);
+    if (listTab !== undefined) await tab(page, listTab);
+    await click(page, name);
+  };
+/** An open bill; once an earlier press has closed it, a new one on the same table. */
+const bill = async (qaPage: QaPage): Promise<void> => {
+  const page = asPage(qaPage);
+  await openTable(page, "Bahçe 3", /^Bahçe/);
+  const isThere = await page
+    .locator(".restaurant-line")
+    .first()
+    .waitFor({ timeout: 5_000 })
+    .then(
+      () => true,
+      () => false
+    );
+  if (!isThere) {
+    await dish(page, "Künefe").click();
+    await click(page, "Mutfağa gönder");
+  }
+};
+/** What is chosen of the open bill's own menu. */
+const ofBill = (name: string) => dialog(name, "Adisyon işlemleri", name);
+/** What is chosen of its first line's menu. */
+const ofLine = (name: string) => ({
+  name,
+  open: async (qaPage: QaPage): Promise<void> => {
+    const page = asPage(qaPage);
+    await click(page, /^İşlemler: /);
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  },
+});
+/** A dialog behind a button whose name goes on with whose it is. */
+const starting = (name: string, first: RegExp) => ({
+  name,
+  open: (page: QaPage) => click(asPage(page), first),
+});
+/** A dialog behind a card's "Düzenle". */
+const card = (title: string) => dialog(title, `Düzenle: ${title}`);
+
+/** The small lists and the rules beside a page's records: its menu item, its tab, its dialogs. */
+const PANELS: readonly (readonly [string, string, ...string[]])[] = [
+  [
+    "Masalar",
+    "Salon düzeni",
+    "Toplu masa ekle",
+    "Yeni salon",
+    "Salonu düzenle",
+  ],
+  ["Masalar", "Kurallar"],
+  ["Paket servis", "Kurye hesapları"],
+  ["Paket servis", "Teslimat bölgeleri", "Yeni bölge"],
+  ["Paket servis", "Kurallar"],
+  ["Rezervasyonlar", "Liste"],
+  ["Rezervasyonlar", "Kurallar"],
+  ["Menü", "Reçeteler"],
+  ["Menü", "Seçenekler", "Yeni seçenek grubu"],
+  ["Menü", "Gruplar", "Yeni grup"],
+  ["Menü", "Hazırlık noktaları", "Yeni hazırlık noktası"],
+  ["Menü", "Hazır notlar", "Yeni not"],
+  ["Menü", "Kurallar"],
+  ["Stok", "Alınacaklar"],
+  ["Stok", "Mal kabul"],
+  ["Stok", "Sayım"],
+  ["Müşteriler", "Borçlular"],
+  ["Müşteriler", "Tedarikçiler", "Yeni tedarikçi"],
+  ["Kasa", "Kasa hareketleri", "Kasa giriş ve çıkış"],
+  ["Kasa", "Kart alacakları", "Bankaya yattı: Kart"],
+  ["Kasa", "Faturalar"],
+  ["Kasa", "Bahşiş dağıtımı", "Bahşişi dağıt"],
+  ["Kasa", "Gün sonu"],
+  ["Kasa", "Ödeme türleri", "Yeni ödeme türü"],
+  ["Kasa", "Nedenler", "Yeni neden"],
+];
+/** Ayarlar's closed list. */
+const SETTINGS = [
+  "Firma",
+  "Mesaj metinleri",
+  "Belge serileri",
+  "Cihazlar",
+  "İçe ve dışa aktarma",
+  "Yedekleme",
+  "Örnek veri",
+  "Lisans",
+] as const;
+const REPORTS = [
+  "Günlük satış",
+  "Ödeme türleri",
+  "Ürün ve grup satışı",
+  "İptal, ikram ve indirimler",
+  "Gün sonu kasa özeti",
+] as const;
+
+/** The screens that only write: their way in is greyed while the program is read-only. */
+const WRITING = ["Yeni paket sipariş", "Yeni mal kabul", "Gün sonu yap"];
+
+/** Every screen of the engine; the read-only turn opens no dialog, its ways in are greyed. */
+const RESTAURANT: readonly RouteSpec[] = [
   { name: "Bugün", open: { menu: "Bugün" } },
+  { name: "Masalar", open: { menu: "Masalar" }, tabs: ["İç salon", "Bahçe"] },
+  {
+    name: "Boş masa",
+    open: async (page: QaPage) => {
+      await openTable(asPage(page), "Masa 9", /^İç salon/);
+    },
+    dialogs: [
+      {
+        name: "Adana kebap",
+        open: (page) => dish(asPage(page), "Adana kebap").click(),
+      },
+    ],
+  },
+  {
+    name: "Açık adisyon",
+    open: bill,
+    dialogs: [
+      dialog("Ödeme al"),
+      ofBill("Kişi, garson, müşteri ve not"),
+      ofBill("Hepsine indirim yap"),
+      ofBill("Masa değiştir"),
+      ofBill("Ürün taşı"),
+      ofBill("Başka hesapla birleştir"),
+      ofBill("Adisyon iptali"),
+      ofLine("İkram et"),
+      ofLine("İndirim yap"),
+      ofLine("Fiyatı değiştir"),
+      ofLine("Başka hesaba taşı"),
+      starting("İptal et", /^İptal et: /),
+    ],
+  },
+  { name: "Satış", open: { menu: "Satış" } },
+  { name: "Mutfak ekranı", open: behind("Satış", "Mutfak ekranı") },
+  {
+    name: "Paket servis",
+    open: { menu: "Paket servis" },
+    tabs: ["Yeni", "Tümü"],
+  },
+  {
+    name: "Yeni paket sipariş",
+    open: behind("Paket servis", "Yeni paket sipariş", /^Tümü/),
+  },
+  {
+    name: "Rezervasyonlar",
+    open: { menu: "Rezervasyonlar" },
+    dialogs: [dialog("Yeni rezervasyon")],
+  },
+  {
+    name: "Menü",
+    open: { menu: "Menü" },
+    tabs: ["Ürünler", "Menüler"],
+    dialogs: [dialog("Yeni ürün")],
+  },
+  {
+    name: "Ürün",
+    open: opening("Menü", /Adana kebap/, /^Ürünler/),
+    tabs: ["Özet", "Reçete"],
+    dialogs: [
+      card("Ürün bilgileri"),
+      card("Mutfak ve satış ekranı"),
+      card("Seçenekler ve içerik"),
+    ],
+  },
+  {
+    name: "Stok",
+    open: { menu: "Stok" },
+    dialogs: [dialog("Yeni malzeme"), dialog("Süz")],
+  },
+  {
+    name: "Malzeme",
+    open: opening("Stok", /Beyaz peynir/, /^Malzemeler/),
+    tabs: ["Özet", "Hareketler"],
+    dialogs: [
+      dialog("Stok düzelt"),
+      dialog("Fire yaz"),
+      card("Malzeme bilgileri"),
+      card("Alış bilgileri"),
+    ],
+  },
+  {
+    name: "Mal kabul",
+    open: opening("Stok", /A-1024/, /^Mal kabul/),
+    dialogs: [dialog("Tedarikçiye iade et"), dialog("Geri al")],
+  },
+  {
+    name: "Yeni mal kabul",
+    open: behind("Stok", "Yeni mal kabul", /^Mal kabul/),
+  },
+  {
+    name: "Kampanyalar",
+    open: { menu: "Kampanyalar" },
+    dialogs: [dialog("Yeni kampanya")],
+  },
+  {
+    name: "Müşteriler",
+    open: { menu: "Müşteriler" },
+    dialogs: [dialog("Yeni müşteri")],
+  },
+  {
+    name: "Borçlu müşteri",
+    open: opening("Müşteriler", /Burak Koç/, /^Müşteriler/),
+    tabs: ["Özet", "Hesap dökümü", "Adresler", "Siparişler"],
+    dialogs: [
+      dialog("Tahsil et"),
+      card("Bilgiler"),
+      card("Fatura ve veresiye"),
+      more("Birleştir"),
+      more("Sil"),
+    ],
+  },
+  {
+    name: "Tedarikçi",
+    open: opening("Müşteriler", /Örnek Gıda/, /^Tedarikçiler/),
+    tabs: ["Özet", "Hesap dökümü"],
+  },
+  { name: "Kasa", open: { menu: "Kasa" } },
+  {
+    name: "Ödenmiş adisyon",
+    open: async (qaPage: QaPage) => {
+      const page = asPage(qaPage);
+      await menu(page, "Kasa");
+      await page.getByRole("radio", { name: "Tüm günler" }).click();
+      await openRow(page, /Masa 8.*Ödendi/);
+    },
+    tabs: ["Özet", "Ödemeler"],
+    dialogs: [more("Fatura hazırla"), more("İade et")],
+  },
+  { name: "Gün sonu yap", open: behind("Kasa", "Gün sonu yap", /^Gün sonu/) },
+  {
+    name: "Personel",
+    open: { menu: "Personel" },
+    tabs: ["Çalışanlar", "Ayrılanlar", "Tümü"],
+    dialogs: [dialog("Yeni çalışan")],
+  },
   { name: "Raporlar", open: { menu: "Raporlar" } },
-  ...["Firma", "Örnek veri", "Yedekleme", "Lisans"].map(section),
+  ...REPORTS.map((name) => ({
+    name: `Rapor: ${name}`,
+    open: behind("Raporlar", new RegExp(`^${name}`)),
+  })),
+  ...PANELS.map(([item, name, ...dialogs]) => ({
+    name: `${item}: ${name}`,
+    open: at(item, new RegExp(`^${name}`)),
+    dialogs: dialogs.map((each) => dialog(each)),
+  })),
+  ...SETTINGS.map(section),
+];
+/** What a fast food place has and a restaurant has not. */
+const FAST_FOOD: readonly RouteSpec[] = [
+  {
+    name: "Tezgâh",
+    open: { menu: "Satış" },
+    dialogs: [
+      {
+        name: "Hamburger Menü",
+        open: async (qaPage) => {
+          const page = asPage(qaPage);
+          await page.getByRole("radio", { name: "Menüler" }).click();
+          await dish(page, "Hamburger Menü").click();
+        },
+      },
+    ],
+  },
+  {
+    name: "Paketler",
+    open: { menu: "Paket servis" },
+    tabs: ["Hazırlanıyor", "Yolda"],
+  },
+  {
+    name: "Hazırlanan paketler",
+    open: at("Paket servis", /^Hazırlanıyor/),
+    dialogs: [starting("Kuryeye ver", /^Kuryeye ver/)],
+  },
+  {
+    name: "Yoldaki paket",
+    open: opening("Paket servis", /Yolda/, /^Yolda/),
+    dialogs: [
+      dialog("Teslimat bilgileri", "Teslimat işlemleri", "Teslimat bilgileri"),
+      dialog("Mesaj yaz", "Teslimat işlemleri", "Mesaj yaz"),
+      dialog("Kuryeyi değiştir", "Teslimat işlemleri", "Kuryeyi değiştir"),
+    ],
+  },
+  {
+    name: "Kampanyalar ve damgalar",
+    open: { menu: "Kampanyalar" },
+    tabs: ["Kampanyalar", "Damga kartları", "Damgası olanlar"],
+  },
+  {
+    name: "Kampanya",
+    open: opening("Kampanyalar", /Öğle indirimi/, /^Kampanyalar/),
+    dialogs: [card("İndirim"), card("Hangi ürünlerde"), card("Ne zaman")],
+  },
+  {
+    name: "Damga kartları",
+    open: at("Kampanyalar", /^Damga kartları/),
+    dialogs: [dialog("Yeni damga kartı")],
+  },
+  {
+    name: "Menüler",
+    open: at("Menü", /^Menüler/),
+    dialogs: [dialog("Yeni menü")],
+  },
+  { name: "Menü kartı", open: opening("Menü", /Hamburger Menü/, /^Menüler/) },
+];
+const PLACES: Readonly<Partial<Record<Kind, readonly RouteSpec[]>>> = {
+  restaurant: RESTAURANT,
+  fast_food: FAST_FOOD,
+};
+const places = Object.entries(PLACES) as [Kind, readonly RouteSpec[]][];
+/** The same without what only writes. */
+const readOnly = RESTAURANT.filter(({ name }) => !WRITING.includes(name)).map(
+  (route) => ({ ...route, dialogs: [] })
+);
+
+/** Where a tile of Bugün lands: the list its number counts. */
+const TARGETS = {
+  // The question before a changed page is left: what was under it stays.
+  "Kaydetmeden devam et": "Masalar",
+};
+
+/** "Kart" is a way to pay beside the word it stands with, as it is alone (qa's own exception). */
+const allow = [
+  ...DEFAULT_ALLOW,
+  /· Kart$/u,
+  "Kart alacakları",
+  "Yemek kartı",
+  /^Damga kart/u,
+  "Yeni damga kartı",
+  "Kahve kartı",
+  "Burger kartı",
+  "Bankaya yattı: Kart",
 ];
 
-test("QA gates", async () => {
-  test.setTimeout(30 * 60_000);
-  const { app, page } = await launchHost();
-  await passFirstStart(page, { company: "Demir Ticaret", isSample: true });
-  const qa = defineQa({
-    app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
-    routes: ROUTES,
-  });
-  const report = await runQa(page, qa, {
-    out: join(import.meta.dirname, "../qa-report"),
-    checks: ["tour"],
-  });
-  await app.close();
-  assertQaPassed(report);
-});
+/** `QA_QUICK=1`: one size and theme, while the screens are being written. */
+const quick =
+  process.env["QA_QUICK"] === undefined
+    ? {}
+    : {
+        viewports: [{ width: 1280, height: 800 }],
+        themes: ["light" as const],
+      };
 
-// Every button of every screen, a few screens at a time: pressing them changes the data, so each
-// group starts on a sample of its own. What a button does depends on neither theme nor size.
-const GROUP = 5;
-for (let from = 0; from < ROUTES.length; from += GROUP) {
-  const group = ROUTES.slice(from, from + GROUP);
-  test(`QA buttons: ${group.map(({ name }) => name).join(", ")}`, async () => {
+for (const [kind, routes] of places)
+  test(`QA gates: ${kind}`, async () => {
     test.setTimeout(30 * 60_000);
     const { app, page } = await launchHost();
-    await passFirstStart(page, { company: "Demir Ticaret", isSample: true });
+    page.setDefaultTimeout(15_000);
+    await passFirstStart(page, {
+      company: "Demir Lokantası",
+      isSample: true,
+      kind,
+    });
     const qa = defineQa({
       app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
-      routes: group,
-      viewports: [{ width: 1280, height: 800 }],
-      themes: ["light"],
+      allow,
+      routes: [...routes],
+      ...quick,
     });
     const report = await runQa(page, qa, {
-      out: join(import.meta.dirname, `../qa-report/buttons-${from / GROUP}`),
-      checks: ["buttons"],
+      out: join(import.meta.dirname, `../qa-report/${kind}`),
+      checks: ["tour"],
     });
     await app.close();
     assertQaPassed(report);
   });
-}
+
+// Every button of every screen, a few screens at a time: pressing them changes the data, so each
+// group starts on a sample of its own. What a button does depends on neither theme nor size.
+const GROUP = 5;
+for (const [kind, all] of places)
+  for (let from = 0; from < all.length; from += GROUP) {
+    const group = all.slice(from, from + GROUP);
+    test(`QA buttons: ${group.map(({ name }) => name).join(", ")}`, async () => {
+      test.setTimeout(30 * 60_000);
+      const { app, page } = await launchHost();
+      await passFirstStart(page, {
+        company: "Demir Lokantası",
+        isSample: true,
+        kind,
+      });
+      const qa = defineQa({
+        app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+        allow,
+        routes: group,
+        targets: TARGETS,
+        viewports: [{ width: 1280, height: 800 }],
+        themes: ["light"],
+      });
+      const report = await runQa(page, qa, {
+        out: join(
+          import.meta.dirname,
+          `../qa-report/buttons-${kind}-${from / GROUP}`
+        ),
+        checks: ["buttons"],
+      });
+      await app.close();
+      assertQaPassed(report);
+    });
+  }
+
+// Every field of every dialog, written in the moment it opens: nothing typed is lost.
+for (const [kind, all] of places)
+  test(`QA typing: ${kind}`, async () => {
+    test.setTimeout(30 * 60_000);
+    const { app, page } = await launchHost();
+    page.setDefaultTimeout(15_000);
+    await passFirstStart(page, {
+      company: "Demir Lokantası",
+      isSample: true,
+      kind,
+    });
+    const qa = defineQa({
+      app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+      allow,
+      routes: [...all],
+      viewports: [{ width: 1280, height: 800 }],
+      themes: ["light"],
+    });
+    const report = await runQa(page, qa, {
+      out: join(import.meta.dirname, `../qa-report/typing-${kind}`),
+      checks: ["typing"],
+    });
+    await app.close();
+    assertQaPassed(report);
+  });
 
 test("QA guided tours", async () => {
   test.setTimeout(10 * 60_000);
   const { app, page } = await launchHost();
-  await passFirstStart(page, { company: "Demir Ticaret", isSample: true });
+  await passFirstStart(page, { company: "Demir Lokantası", isSample: true });
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
-    routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
+    allow,
+    routes: [{ name: "Bugün", open: (each) => menu(asPage(each), "Bugün") }],
     viewports: [{ width: 1280, height: 800 }],
     themes: ["light"],
     // Every tour Yardım lists, run to its end: a step whose target is not found is a finding.
@@ -97,13 +517,11 @@ test("QA guided tours", async () => {
 
 test("QA gates of the read-only program", async () => {
   test.setTimeout(30 * 60_000);
-  const { app, page } = await launchReadOnlyHost("Demir Ticaret");
+  const { app, page } = await launchReadOnlyHost("Demir Lokantası");
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
-    routes: [
-      { name: "Bugün", open: { menu: "Bugün" } },
-      ...["Firma", "Yedekleme", "Lisans"].map(section),
-    ],
+    allow,
+    routes: readOnly,
   });
   const report = await runQa(page, qa, {
     out: join(import.meta.dirname, "../qa-report/read-only"),

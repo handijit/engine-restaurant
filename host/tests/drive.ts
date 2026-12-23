@@ -70,6 +70,11 @@ export const choose = async (page: Page, field: Locator, text: string) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toHaveCount(0);
 };
+/** Opens a short list and takes one of it by its name. */
+export const select = async (page: Page, field: Locator, name: string) => {
+  await field.click();
+  await page.getByRole("option", { name, exact: true }).click();
+};
 export const box = (scope: Page | Locator, name: RegExp | string) =>
   scope.getByRole("combobox", { name }).first();
 export const field = (scope: Page | Locator, name: RegExp | string) =>
@@ -111,6 +116,16 @@ export const openTable = async (
 export const addAsked = async (page: Page, name: string): Promise<void> => {
   await dish(page, name).click();
   await button(dialog(page), "Ekle").click();
+  await closed(page);
+};
+
+/** Chooses a contact by what is typed of the name. */
+export const contact = (page: Page, name: string, of: RegExp = /^Müşteri/) =>
+  choose(page, box(page, of), name);
+/** Takes the open order's money as the dialog stands. */
+export const takeMoney = async (page: Page): Promise<void> => {
+  await button(page, "Ödeme al").click();
+  await button(dialog(page), "Ödemeyi al").click();
   await closed(page);
 };
 

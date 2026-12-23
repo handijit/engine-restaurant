@@ -45,9 +45,30 @@ import {
 } from "../kit";
 import type { Page } from "../kit";
 import type { Route } from "../routes";
-import { MATERIAL_FIELDS, QtyInput } from "../stock/fields";
+import { QtyInput } from "../stock/fields";
 import type { MaterialRow } from "../stock/fields";
 import { RecipeTab } from "../stock/recipe-tab";
+
+/** The two cards of a material's page, each with the dialog that changes it. */
+const CARDS = {
+  what: {
+    title: "Malzeme bilgileri",
+    fields: [
+      "name",
+      "unit",
+      "is_made",
+      "critical",
+      "expires",
+      "barcode",
+      "active",
+    ],
+  },
+  buying: {
+    title: "Alış bilgileri",
+    fields: ["packs", "purchase_price", "vat_rate"],
+  },
+} as const;
+type Card = keyof typeof CARDS;
 
 type DialogProps = {
   readonly material: MaterialDetail;
@@ -333,7 +354,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
   const navigation = useNavigation<Route>();
   const run = useRun();
   const [dialog, setDialog] = useState<
-    "adjust" | "edit" | "remove" | "waste" | null
+    Card | "adjust" | "remove" | "waste" | null
   >(null);
   const load = useLoad(async () => {
     const [card, detail] = await Promise.all([
@@ -361,6 +382,17 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
   const { card, detail } = load.data;
   const { isMade, lots, unit, usedIn } = detail;
   const state = STOCK_STATES.find(({ value }) => value === card.state);
+  const editOf = (name: Card): ReactElement => (
+    <WriteButton
+      type="button"
+      size={UISize.SMALL}
+      variant={UIVariant.GHOST}
+      aria-label={`Düzenle: ${CARDS[name].title}`}
+      onClick={() => setDialog(name)}
+    >
+      Düzenle
+    </WriteButton>
+  );
   const close = (): void => setDialog(null);
   const changed = (): void => {
     close();
@@ -419,20 +451,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
             frame: "cards",
             content: (
               <>
-                <ContentCard
-                  title="Malzeme bilgileri"
-                  actions={
-                    <WriteButton
-                      type="button"
-                      size={UISize.SMALL}
-                      variant={UIVariant.GHOST}
-                      aria-label="Düzenle: Malzeme bilgileri"
-                      onClick={() => setDialog("edit")}
-                    >
-                      Düzenle
-                    </WriteButton>
-                  }
-                >
+                <ContentCard title={CARDS.what.title} actions={editOf("what")}>
                   <FormGrid>
                     {isMade ? (
                       <Fact
@@ -451,27 +470,6 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                           }
                         />
                         <Fact
-                          label="Alış fiyatı (KDV hariç)"
-                          value={
-                            (card.purchase_price ?? 0) === 0
-                              ? null
-                              : priceText(card.purchase_price ?? 0)
-                          }
-                        />
-                        <Fact
-                          label="Alış KDV oranı"
-                          value={formatPercent(card.vat_rate / 100)}
-                        />
-                        <Fact
-                          label="Alış birimleri"
-                          value={detail.packs
-                            .map(
-                              ({ factor, name }) =>
-                                `${name} (${qtyText(factor, unit)})`
-                            )
-                            .join(", ")}
-                        />
-                        <Fact
                           label="Son kullanma tarihi"
                           value={detail.expires ? "İzleniyor" : "İzlenmiyor"}
                         />
@@ -480,6 +478,36 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                     )}
                   </FormGrid>
                 </ContentCard>
+                {!isMade && (
+                  <ContentCard
+                    title={CARDS.buying.title}
+                    actions={editOf("buying")}
+                  >
+                    <FormGrid>
+                      <Fact
+                        label="Alış fiyatı (KDV hariç)"
+                        value={
+                          (card.purchase_price ?? 0) === 0
+                            ? null
+                            : priceText(card.purchase_price ?? 0)
+                        }
+                      />
+                      <Fact
+                        label="Alış KDV oranı"
+                        value={formatPercent(card.vat_rate / 100)}
+                      />
+                      <Fact
+                        label="Alış birimleri"
+                        value={detail.packs
+                          .map(
+                            ({ factor, name }) =>
+                              `${name} (${qtyText(factor, unit)})`
+                          )
+                          .join(", ")}
+                      />
+                    </FormGrid>
+                  </ContentCard>
+                )}
                 {lots.length > 0 && (
                   <TableCard title="Son kullanma tarihleri">
                     <DataTable<Lot>
@@ -570,12 +598,12 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
               },
         ]}
       />
-      {dialog === "edit" && (
+      {(dialog === "what" || dialog === "buying") && (
         <ProgramRecordDialog
           record="material"
-          title="Malzeme bilgileri"
+          title={CARDS[dialog].title}
           row={card}
-          fields={[...MATERIAL_FIELDS, "active"]}
+          fields={CARDS[dialog].fields}
           onClose={close}
           onSaved={changed}
         />

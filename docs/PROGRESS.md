@@ -11,4 +11,4 @@ Kept until 1.0.0. The contract is `program-docs/engines/engine-restaurant-doc.md
 | 5     | Delivery, couriers, reservations                                                   | done  |
 | 6     | Stock (a sale may take it below zero), recipes, costs, promotions, stamps          | done  |
 | 7     | Gün sonu, Bugün, reports, imports, backup, tours, sample                           | done  |
-| 8     | Host acceptance, QA, volume                                                        | next  |
+| 8     | Host acceptance, QA, volume: written; the Electron runs are waited for             | now   |

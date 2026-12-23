@@ -216,7 +216,7 @@ const createPayments = (
       if (limitReason === undefined || limitReason === null)
         throw restaurantError(
           "INVALID",
-          `Veresiye sınırı ${formatMoney(limit as Kurus)}; bu ödeme ${formatMoney(over as Kurus)} aşıyor. Nedenini seçin.`,
+          `Veresiye limiti ${formatMoney(limit as Kurus)}; bu ödeme ${formatMoney(over as Kurus)} aşıyor. Nedenini seçin.`,
           "limitReason"
         );
       audit.write({

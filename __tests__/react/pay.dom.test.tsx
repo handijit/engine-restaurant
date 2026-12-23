@@ -150,7 +150,7 @@ it("writes a debt to a customer added on the spot, asks why past the limit, and 
     customer
   );
   await press("Ödemeyi al");
-  await screen.findByText(/Veresiye sınırı/);
+  await screen.findByText(/Veresiye limiti/);
   await chip("Ödeme sözü verildi");
   await submit("Ödemeyi al");
   expect(ordersOf(venue)[0]).toMatchObject({

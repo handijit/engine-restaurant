@@ -128,7 +128,7 @@ const useDebt = (first: string | null): Debt => {
           {(over !== undefined || limit !== NO_REASON) && (
             <ReasonFields
               kind="credit_limit"
-              label="Sınırı aşma nedeni"
+              label="Limiti aşma nedeni"
               given={limit}
               onChange={setLimit}
             />

@@ -80,20 +80,24 @@ const NEW_FIELDS = [
   "address",
   "credit_limit",
 ] as const;
-const FIELDS = [
-  "name",
-  "phone",
-  "email",
-  "tax_number",
-  "tax_office",
-  "e_invoice",
-  "address",
-  "district",
-  "city",
-  "credit_limit",
-  "due_days",
-  "notes",
-] as const;
+/** The two cards of a person's page, each with the dialog that changes it. */
+const CARDS = {
+  who: {
+    title: "Bilgiler",
+    fields: ["name", "phone", "email", "address", "district", "city", "notes"],
+  },
+  account: {
+    title: "Fatura ve veresiye",
+    fields: [
+      "tax_number",
+      "tax_office",
+      "e_invoice",
+      "credit_limit",
+      "due_days",
+    ],
+  },
+} as const;
+type Card = keyof typeof CARDS;
 /** What stood on the account before the program, by the side it stands on. */
 const OPENING: Readonly<Record<ContactKindId, string>> = {
   customer: "opening_balance",
@@ -357,7 +361,7 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
   const run = useRun();
   const [current, setCurrent] = useState<string>(tab);
   const [dialog, setDialog] = useState<
-    "collect" | "edit" | "merge" | "remove" | null
+    Card | "collect" | "merge" | "remove" | null
   >(null);
   const load = useLoad(async () => {
     const [person, account] = await Promise.all([
@@ -393,6 +397,24 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
     close();
     load.reload();
   };
+  const card = (name: Card, facts: ReactElement): ReactElement => (
+    <ContentCard
+      title={CARDS[name].title}
+      actions={
+        <WriteButton
+          type="button"
+          size={UISize.SMALL}
+          variant={UIVariant.GHOST}
+          aria-label={`Düzenle: ${CARDS[name].title}`}
+          onClick={() => setDialog(name)}
+        >
+          Düzenle
+        </WriteButton>
+      }
+    >
+      <FormGrid>{facts}</FormGrid>
+    </ContentCard>
+  );
   return (
     <>
       <RecordPage
@@ -447,24 +469,20 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
                     }}
                   />
                 </ContentCard>
-                <ContentCard
-                  title="Bilgiler"
-                  actions={
-                    <WriteButton
-                      type="button"
-                      size={UISize.SMALL}
-                      variant={UIVariant.GHOST}
-                      onClick={() => setDialog("edit")}
-                    >
-                      Düzenle
-                    </WriteButton>
-                  }
-                >
-                  <FormGrid>
+                {card(
+                  "who",
+                  <>
                     <Fact label="Telefon" value={phoneText(person.phone)} />
                     <Fact label="E-posta" value={person.email} />
                     <Fact label="İlçe" value={person.district} />
                     <Fact label="İl" value={person.city} />
+                    <Fact label="Adres" value={person.address} span={12} />
+                    <Fact label="Not" value={person.notes} span={12} />
+                  </>
+                )}
+                {card(
+                  "account",
+                  <>
                     <Fact label="Vergi no" value={person.tax_number} />
                     <Fact label="Vergi dairesi" value={person.tax_office} />
                     <Fact
@@ -472,17 +490,23 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
                       value={person.e_invoice ? "Evet" : "Hayır"}
                     />
                     <Fact
-                      label="Veresiye sınırı"
+                      label="Veresiye limiti"
                       value={
                         person.credit_limit === null
                           ? "Sınırsız"
                           : moneyText(person.credit_limit)
                       }
                     />
-                    <Fact label="Adres" value={person.address} span={12} />
-                    <Fact label="Not" value={person.notes} span={12} />
-                  </FormGrid>
-                </ContentCard>
+                    <Fact
+                      label="Ödeme vadesi"
+                      value={
+                        person.due_days === null
+                          ? null
+                          : `${String(person.due_days)} gün`
+                      }
+                    />
+                  </>
+                )}
               </>
             ),
           },
@@ -534,12 +558,14 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
           onCollected={changed}
         />
       )}
-      {dialog === "edit" && (
+      {(dialog === "who" || dialog === "account") && (
         <ProgramRecordDialog
           record="contact"
-          title="Bilgileri düzenle"
-          size="standard"
-          fields={[...FIELDS, OPENING[person.kind]]}
+          title={CARDS[dialog].title}
+          fields={[
+            ...CARDS[dialog].fields,
+            ...(dialog === "account" ? [OPENING[person.kind]] : []),
+          ]}
           row={person}
           onClose={close}
           onSaved={changed}

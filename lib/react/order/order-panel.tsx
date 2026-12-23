@@ -229,7 +229,23 @@ const Line = ({
           </WriteButton>
         </div>
       ) : (
-        <span className="restaurant-line__qty">{`${qtyText(isGone ? line.voided : line.qty)} x`}</span>
+        <div className="restaurant-line__qty">
+          {/* What the kitchen has is not lessened by a press: how many, and why. */}
+          {isGone ? null : (
+            <WriteButton
+              type="button"
+              size={UISize.SMALL}
+              variant={UIVariant.SECONDARY}
+              aria-label={`İptal et: ${name}`}
+              onClick={() =>
+                onDialog({ kind: "exception", of: { act: "void", line } })
+              }
+            >
+              <Dash aria-hidden />
+            </WriteButton>
+          )}
+          <span>{`${qtyText(isGone ? line.voided : line.qty)} x`}</span>
+        </div>
       )}
       <span className="restaurant-line__total">
         {moneyText(line.total)}

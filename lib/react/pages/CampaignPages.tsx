@@ -21,6 +21,7 @@ import type {
   CampaignStatus,
 } from "@handijitcom/engine-restaurant";
 import {
+  Alert,
   ConfirmDialog,
   DataTable,
   formatDate,
@@ -154,13 +155,9 @@ const Campaigns = ({ frame }: { readonly frame: Frame }): ReactElement => {
         <ProgramRecordDialog
           record="campaign"
           title="Yeni kampanya"
-          // Asked at once: one saved without its hours would already run all day.
-          size="standard"
-          fields={[
-            ...SECTIONS.offer.fields,
-            ...SECTIONS.scope.fields,
-            ...SECTIONS.when.fields,
-          ]}
+          // It starts closed: its days and hours are written on its page before it runs.
+          initial={{ active: false }}
+          fields={[...SECTIONS.offer.fields, ...SECTIONS.scope.fields]}
           onClose={() => setAdding(false)}
           onSaved={({ id }) => navigation.navigate({ view: "campaign", id })}
         />
@@ -419,6 +416,12 @@ const CampaignPage: FC<{ readonly id: string }> = ({ id }) => {
             frame: "cards",
             content: (
               <>
+                {!active && (
+                  <Alert tone="info" title="Kampanya kapalı">
+                    Hangi gün ve saatlerde geçerli olacağını yazıp kampanyayı
+                    açın.
+                  </Alert>
+                )}
                 <ContentCard title="Sonuç">
                   <FormGrid>
                     <Fact label="Sipariş" value={String(result.orders)} />

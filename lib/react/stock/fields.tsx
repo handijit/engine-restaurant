@@ -38,17 +38,15 @@ type MaterialRow = {
   readonly state: StockState;
 };
 
-/** What a new material's card asks, on its own and beside a list being written. */
+/** What a new material is asked, on its own and beside a list being written; the rest is on its page. */
 const MATERIAL_FIELDS = [
   "name",
   "unit",
   "is_made",
-  "packs",
   "critical",
   "purchase_price",
   "vat_rate",
   "expires",
-  "barcode",
 ] as const;
 
 /** A material, found by name while typing or written on the spot. */

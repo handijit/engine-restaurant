@@ -104,6 +104,7 @@ const linesData = (order: OrderView): Readonly<Record<string, unknown>> => {
           ...line.options.map(({ name }) => name),
           ...line.parts.map(({ name }) => name),
           ...(line.campaign === "" ? [] : [line.campaign]),
+          ...(line.isComp ? ["İkram"] : []),
         ].join(", "),
         // One of something needs no sum under it.
         price:
