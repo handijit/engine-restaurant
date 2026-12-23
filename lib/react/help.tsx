@@ -229,7 +229,7 @@ const helpOf = (
         Birleştir” seçtiğiniz kaydın siparişlerini, rezervasyonlarını, hesabını
         ve belgelerini açık olan karta taşır, o kaydı kapatır. Onaylamadan önce
         hangi kartın kaldığı, kaç kaydın ve ne kadar bakiyenin taşındığı yazar.
-        Ek bilgi iki kartta da doluysa kalan kartınki durur. Birleştirme geri
+        Ek bilgi iki kayıtta da doluysa kalan kaydınki durur. Birleştirme geri
         alınamaz.
       </p>
     ),

@@ -72,7 +72,7 @@ const MergeDialog = ({
   return (
     <ActionDialog
       title={`Birleştir · ${person.name}`}
-      description={`Kalan kart: ${person.name}. Seçilen kaydın her şeyi bu karta geçer, o kayıt kapanır.`}
+      description={`Kalan kayıt: ${person.name}. Seçilen kaydın her şeyi buna geçer, o kayıt kapanır.`}
       submitLabel="Birleştir"
       isDirty={other !== null}
       fields={["merge"]}
