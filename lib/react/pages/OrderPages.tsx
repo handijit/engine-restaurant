@@ -11,7 +11,7 @@ import {
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { useBarcodeScanner } from "@handijitcom/devices/react";
-import { OUTPUT } from "@handijitcom/engine-restaurant";
+import { ONE, OUTPUT } from "@handijitcom/engine-restaurant";
 import type {
   FloorPlan,
   GridProduct,
@@ -48,6 +48,7 @@ import type { Paid } from "../order/pay-dialog";
 import { ProductGrid } from "../order/product-grid";
 import { useOrder } from "../order/use-order";
 import type { Opening, OrderWork } from "../order/use-order";
+import { useTypedCount } from "../order/use-typed-count";
 import type { Route } from "../routes";
 import { useOtherWindow, useRepeat } from "../use-repeat";
 
@@ -74,7 +75,11 @@ const Register = ({
 }): ReactElement => {
   const { call, has } = useEngine();
   const navigation = useNavigation<Route>();
-  const [asked, setAsked] = useState<SaleCard | null>(null);
+  const [asked, setAsked] = useState<{
+    readonly card: SaleCard;
+    readonly count: number;
+  } | null>(null);
+  const typed = useTypedCount();
   const [dialog, setDialog] = useState<OrderDialogOf | null>(null);
   const hasTables = has("floor");
   const { order } = work;
@@ -126,9 +131,14 @@ const Register = ({
   useRepeat(EVERY_SECONDS, look);
   useOtherWindow(look);
   const choose = async ({ asks, id }: GridProduct): Promise<void> => {
+    const count = typed.take();
     try {
-      if (asks) setAsked(await call<SaleCard>("catalog.card", { product: id }));
-      else await work.add({ product: id });
+      if (asks)
+        setAsked({
+          card: await call<SaleCard>("catalog.card", { product: id }),
+          count,
+        });
+      else await work.add({ product: id, qty: count * ONE });
     } catch (error) {
       toast.error(sayError(error));
     }
@@ -180,6 +190,8 @@ const Register = ({
         {children}
         <ProductGrid
           grid={grid}
+          count={typed.count}
+          onClearCount={typed.clear}
           onCode={(code) => void read(code)}
           onProduct={(product) => void choose(product)}
         />
@@ -197,7 +209,8 @@ const Register = ({
       />
       {asked !== null && (
         <ChoiceDialog
-          card={asked}
+          card={asked.card}
+          initialCount={asked.count}
           onAdd={work.add}
           onClose={() => setAsked(null)}
         />

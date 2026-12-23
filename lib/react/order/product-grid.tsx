@@ -1,7 +1,14 @@
 import { useReadOnly } from "@handijitcom/app-kit/react";
 import { uniqueKey } from "@handijitcom/data";
 import type { GridProduct, SalesGrid } from "@handijitcom/engine-restaurant";
-import { ChipGroup, EmptyState, SearchField } from "@handijitcom/ui";
+import {
+  Button,
+  ChipGroup,
+  EmptyState,
+  SearchField,
+  UISize,
+  UIVariant,
+} from "@handijitcom/ui";
 import type { KeyboardEvent, ReactElement } from "react";
 import { useState } from "react";
 
@@ -12,10 +19,15 @@ const PINNED = "pinned";
 
 /** The products as buttons: a group at a time, or what is searched for in all of them. */
 const ProductGrid = ({
+  count,
   grid,
+  onClearCount,
   onCode,
   onProduct,
 }: {
+  /** How many of the next product were typed; null: one. */
+  readonly count: number | null;
+  readonly onClearCount: () => void;
   /** What was typed and sent with Enter, when it is no product's name: a barcode. */
   readonly onCode: (code: string) => void;
   readonly grid: SalesGrid;
@@ -47,14 +59,29 @@ const ProductGrid = ({
   };
   return (
     <div className="restaurant-products">
-      <div onKeyDown={onEnter}>
-        <SearchField
-          label="Ürün ara"
-          placeholder="Ürün ara"
-          query={query}
-          debounceMs={0}
-          onQueryChange={setQuery}
-        />
+      <div className="restaurant-products__find">
+        <div onKeyDown={onEnter}>
+          <SearchField
+            label="Ürün ara"
+            placeholder="Ürün ara"
+            query={query}
+            debounceMs={0}
+            onQueryChange={setQuery}
+          />
+        </div>
+        <span role="status">
+          {count === null ? "" : `Sıradaki üründen ${String(count)} adet`}
+        </span>
+        {count !== null && (
+          <Button
+            type="button"
+            size={UISize.SMALL}
+            variant={UIVariant.SECONDARY}
+            onClick={onClearCount}
+          >
+            Vazgeç
+          </Button>
+        )}
       </div>
       <ChipGroup
         label="Ürün grubu"

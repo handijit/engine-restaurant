@@ -137,11 +137,14 @@ const PartFields = ({
 /** What a product asks before it is added: its portion, its options, a menu's dishes. */
 const ChoiceDialog = ({
   card,
+  initialCount = 1,
   isOne = false,
   onAdd,
   onClose,
 }: {
   readonly card: SaleCard;
+  /** How many were asked for before the product was pressed. */
+  readonly initialCount?: number;
   /** A gift: one of it, whatever is chosen. */
   readonly isOne?: boolean;
   readonly onAdd: (line: Readonly<Record<string, unknown>>) => Promise<void>;
@@ -163,7 +166,7 @@ const ChoiceDialog = ({
       ])
     )
   );
-  const [count, setCount] = useState(1);
+  const [count, setCount] = useState(initialCount);
   const [note, setNote] = useState("");
   const [isDirty, setDirty] = useState(false);
   const touch = <T,>(set: (value: T) => void) => {

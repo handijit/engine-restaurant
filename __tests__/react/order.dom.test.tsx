@@ -366,3 +366,49 @@ it("sells by barcode and by Enter in the search", async () => {
   await screen.findByText(/eklenmedi; önce açık pencereyi/);
   expect(total()).toBe(7_000);
 });
+
+it("adds as many as the number typed before the product", async () => {
+  const venue = openVenue();
+  venue.table("Masa 1");
+  venue.product("Ayran", 3_000);
+  venue.product("Şişe Su", 2_000, { barcode: "8690000000012" });
+  await openProgram("Masalar", { venue });
+  await click(/^Masa 1/);
+  const dish = await screen.findByRole("button", { name: /^Ayran/ });
+  const total = (): number | undefined => ordersOf(venue)[0]?.total;
+  /** A key as a person presses it, well after the one before. */
+  const press = async (key: string): Promise<void> => {
+    await new Promise((done) => setTimeout(done, 60));
+    fireEvent.keyDown(document.body, { key });
+  };
+  await press("0");
+  expect(screen.queryByText(/^Sıradaki üründen/)).toBeNull();
+  await press("1");
+  await press("2");
+  await screen.findByText("Sıradaki üründen 12 adet");
+  await press("Backspace");
+  await press("0");
+  await screen.findByText("Sıradaki üründen 10 adet");
+  fireEvent.click(dish);
+  await waitFor(() => expect(total()).toBe(30_000));
+  expect(screen.queryByText(/^Sıradaki üründen/)).toBeNull();
+  // The next one is one again.
+  fireEvent.click(dish);
+  await waitFor(() => expect(total()).toBe(33_000));
+
+  // The reader's digits are a code; the number typed before them is for what it reads.
+  await press("3");
+  await new Promise((done) => setTimeout(done, 60));
+  scan("8690000000012");
+  await waitFor(() => expect(total()).toBe(39_000));
+
+  // Given up with the button, with Escape, and never read from a field.
+  await press("4");
+  await click("Vazgeç");
+  await press("5");
+  await press("Escape");
+  fireEvent.keyDown(screen.getByPlaceholderText("Ürün ara"), { key: "7" });
+  expect(screen.queryByText(/^Sıradaki üründen/)).toBeNull();
+  fireEvent.click(dish);
+  await waitFor(() => expect(total()).toBe(42_000));
+});

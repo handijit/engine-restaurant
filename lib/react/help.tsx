@@ -54,8 +54,9 @@ const helpOf = (
           Masalar bölümünde masaya tıklayın ya da masasız satış için Satış
           bölümünü açın. Soldan ürüne her tıklamanız bir adet ekler; porsiyonu
           ya da seçeneği olan ürün önce onu sorar; barkodlu ürün okuyucuyla da
-          eklenir. “{term("sendTo")} gönder” deyince fişler hazırlık
-          noktalarının yazıcılarından çıkar.
+          eklenir. Birden çok istenirse önce sayıyı yazın, sonra ürüne tıklayın:
+          3 ve Ayran, üç ayran ekler. “{term("sendTo")} gönder” deyince fişler
+          hazırlık noktalarının yazıcılarından çıkar.
         </p>
         <p>
           Klavyeden: F2 satış, F3 paket servis, F6 masalar, F5 siparişi gönder,

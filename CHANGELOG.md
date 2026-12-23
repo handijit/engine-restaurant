@@ -29,6 +29,7 @@ All notable changes to this package are documented here. The format follows
   course, voided, given free, discounted and repriced with a reason, moved, split off and merged.
 - A packed product sold by its barcode, read anywhere on the sales screen or typed into the search;
   what a customer ordered last added again at today's prices, without what is not sold today.
+- A number typed on the sales screen is how many of the next product are added.
 - The kitchen's slip on each place's printer with a backup printer, the slips no printer took, and
   Mutfak ekranı with what waits at each place.
 - Depots: a material is kept in one, goods are put in one, carried between them lot by lot, and each

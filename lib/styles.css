@@ -164,6 +164,15 @@
 .restaurant-products {
   flex: 1;
 }
+.restaurant-products__find {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-3);
+}
+.restaurant-products__find > :first-child {
+  flex: 1;
+  min-width: 0;
+}
 .restaurant-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
