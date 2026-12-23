@@ -1,4 +1,10 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  createEvent,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { OrderView } from "@handijitcom/engine-restaurant";
 import { expect, it, vi } from "vitest";
 
@@ -323,9 +329,18 @@ it("sells at the counter, one order after the other, and searches the menu", asy
   expect(await inPanel("Tost")).toBeTruthy();
 });
 
+/** The keyboard's own clock: how fast the machine runs the test says nothing of the hand. */
+let keyClock = 1_000_000;
+const pressAfter = (ms: number, key: string, onto: Element): void => {
+  keyClock += ms;
+  const event = createEvent.keyDown(onto, { key });
+  Object.defineProperty(event, "timeStamp", { value: keyClock });
+  fireEvent(onto, event);
+};
 /** Keys as a barcode reader sends them: a burst, then Enter. */
 const scan = (code: string, onto: Element = document.body): void => {
-  for (const key of [...code, "Enter"]) fireEvent.keyDown(onto, { key });
+  for (const [index, key] of [...code, "Enter"].entries())
+    pressAfter(index === 0 ? 500 : 5, key, onto);
 };
 
 it("sells by barcode and by Enter in the search", async () => {
@@ -377,17 +392,14 @@ it("adds as many as the number typed before the product", async () => {
   const dish = await screen.findByRole("button", { name: /^Ayran/ });
   const total = (): number | undefined => ordersOf(venue)[0]?.total;
   /** A key as a person presses it, well after the one before. */
-  const press = async (key: string): Promise<void> => {
-    await new Promise((done) => setTimeout(done, 60));
-    fireEvent.keyDown(document.body, { key });
-  };
-  await press("0");
+  const press = (key: string): void => pressAfter(200, key, document.body);
+  press("0");
   expect(screen.queryByText(/^Sıradaki üründen/)).toBeNull();
-  await press("1");
-  await press("2");
+  press("1");
+  press("2");
   await screen.findByText("Sıradaki üründen 12 adet");
-  await press("Backspace");
-  await press("0");
+  press("Backspace");
+  press("0");
   await screen.findByText("Sıradaki üründen 10 adet");
   fireEvent.click(dish);
   await waitFor(() => expect(total()).toBe(30_000));
@@ -397,17 +409,16 @@ it("adds as many as the number typed before the product", async () => {
   await waitFor(() => expect(total()).toBe(33_000));
 
   // The reader's digits are a code; the number typed before them is for what it reads.
-  await press("3");
-  await new Promise((done) => setTimeout(done, 60));
+  press("3");
   scan("8690000000012");
   await waitFor(() => expect(total()).toBe(39_000));
 
   // Given up with the button, with Escape, and never read from a field.
-  await press("4");
+  press("4");
   await click("Vazgeç");
-  await press("5");
-  await press("Escape");
-  fireEvent.keyDown(screen.getByPlaceholderText("Ürün ara"), { key: "7" });
+  press("5");
+  press("Escape");
+  pressAfter(200, "7", screen.getByPlaceholderText("Ürün ara"));
   expect(screen.queryByText(/^Sıradaki üründen/)).toBeNull();
   fireEvent.click(dish);
   await waitFor(() => expect(total()).toBe(42_000));

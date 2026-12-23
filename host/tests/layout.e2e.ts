@@ -77,17 +77,17 @@ const close = async (page: Page): Promise<void> => {
 
 /** The boxes of `css` whose words are wider than they are, unless they are cut with a hint. */
 const cutTexts = (page: Page, css: string): Promise<string[]> =>
-  page
-    .locator(css)
-    .evaluateAll((all) =>
-      all
-        .filter(
-          (each) =>
-            each.scrollWidth > each.clientWidth + 1 &&
-            each.closest("[title]") === null
-        )
-        .map((each) => each.textContent)
-    );
+  page.locator(css).evaluateAll((all) =>
+    all
+      .filter(
+        (each) =>
+          // An icon or an empty place has no words to cut.
+          each.textContent.trim() !== "" &&
+          each.scrollWidth > each.clientWidth + 1 &&
+          each.closest("[title]") === null
+      )
+      .map((each) => each.textContent)
+  );
 
 for (const size of [
   { width: 1280, height: 800 },
@@ -120,8 +120,8 @@ for (const size of [
       await openRow(page, /Yanına/);
       await expectWhole(page, "Yanına");
       await close(page);
-      await button(page, "Malzemeleri: Yanına").click();
-      expect.soft(await cutIn(page), "Malzemeleri: Yanına").toEqual([]);
+      await button(page, "Malzemeleri: Yanına ek").click();
+      expect.soft(await cutIn(page), "Malzemeleri: Yanına ek").toEqual([]);
       await close(page);
       await tab(page, /^Reçeteler/);
       await openRow(page, /Adana kebap/);

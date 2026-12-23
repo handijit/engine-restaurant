@@ -1,5 +1,9 @@
 import { useEngine } from "@handijitcom/app-kit/program-react";
-import { useReadOnly, WriteButton } from "@handijitcom/app-kit/react";
+import {
+  useFooterClearance,
+  useReadOnly,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
 import {
   courseName,
   ONE,
@@ -288,6 +292,8 @@ const OrderPanel = ({
   readonly onDialog: (dialog: OrderDialogOf) => void;
 }): ReactElement => {
   const { has, print, term } = useEngine();
+  // A message never lies over the buttons under the order.
+  const clearance = useFooterClearance();
   const { order } = work;
   const isReadOnly = useReadOnly() !== null;
   const canCharge =
@@ -457,7 +463,7 @@ const OrderPanel = ({
           />
         ))}
       </ul>
-      <footer className="restaurant-order__foot">
+      <footer ref={clearance} className="restaurant-order__foot">
         <TotalsList
           items={[
             ...(order.discount + order.comp > 0

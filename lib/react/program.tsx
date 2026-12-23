@@ -85,9 +85,10 @@ const KindGate = ({
   );
   const { data } = stored;
   useEffect(() => {
-    if (data === null || kind !== undefined) return;
-    onKind((data[SETTING.kind]?.value ?? null) as string | null);
-  }, [data, kind, onKind]);
+    // Read again after a backup is restored: the place that came may be of another kind.
+    if (data !== null)
+      onKind((data[SETTING.kind]?.value ?? null) as string | null);
+  }, [data, onKind]);
   return (
     <PatternState
       isLoading={kind === undefined}

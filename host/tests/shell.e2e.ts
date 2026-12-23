@@ -214,7 +214,7 @@ test("a choice of a dish is asked again when it is missing", async () => {
   });
   await dish(page, "Espresso").click();
   await button(dialog(page), "Ekle").click();
-  await said(page, /“Boy” için en az 1 seçim/);
+  await said(page, /“Kahve boyu” için en az 1 seçim/);
   await chip(dialog(page), /^Küçük/);
   await button(dialog(page), "Ekle").click();
   await closed(page);

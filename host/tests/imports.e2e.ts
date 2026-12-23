@@ -22,20 +22,6 @@ type Kind = {
 
 const KINDS: readonly Kind[] = [
   {
-    name: "Müşteriler",
-    header: ["Ad soyad", "Telefon", "Mahalle", "Teslimat adresi", "Borç"],
-    row: ["Aylin Doğru", "0532 555 10 01", "Moda", "Moda Cad. 3", "350,00"],
-    at: ["Müşteriler"],
-    seen: "Aylin Doğru",
-  },
-  {
-    name: "Personel",
-    header: ["Ad soyad", "Görev", "Telefon"],
-    row: ["Tülay Er", "Garson", "0532 555 10 02"],
-    at: ["Personel"],
-    seen: "Tülay Er",
-  },
-  {
     name: "Ürün grupları",
     header: ["Grup", "Hazırlandığı yer"],
     row: ["Kahvaltılar", "Mutfak"],
@@ -48,13 +34,6 @@ const KINDS: readonly Kind[] = [
     row: ["Acılı şalgam", "Soğuk içecekler", "55,00", "10", "8690000000012"],
     at: ["Menü", /^Ürünler/],
     seen: "Acılı şalgam",
-  },
-  {
-    name: "Masalar",
-    header: ["Salon", "Masa", "Kişi"],
-    row: ["Bahçe", "Çardak 1", "8"],
-    at: ["Masalar", /^Bahçe/],
-    seen: "Çardak 1",
   },
   {
     name: "Malzemeler",
@@ -77,6 +56,27 @@ const KINDS: readonly Kind[] = [
     row: ["Acılı şalgam", "1", "Arnavut biberi | 0,02 | 5"],
     at: ["Menü", /^Reçeteler/],
     seen: "Acılı şalgam",
+  },
+  {
+    name: "Masalar",
+    header: ["Salon", "Masa", "Kişi"],
+    row: ["Bahçe", "Çardak 1", "8"],
+    at: ["Masalar", /^Bahçe/],
+    seen: "Çardak 1",
+  },
+  {
+    name: "Personel",
+    header: ["Ad soyad", "Görev", "Telefon"],
+    row: ["Tülay Er", "Garson", "0532 555 10 02"],
+    at: ["Personel"],
+    seen: "Tülay Er",
+  },
+  {
+    name: "Müşteriler",
+    header: ["Ad soyad", "Telefon", "Mahalle", "Teslimat adresi", "Borç"],
+    row: ["Aylin Doğru", "0532 555 10 01", "Moda", "Moda Cad. 3", "350,00"],
+    at: ["Müşteriler"],
+    seen: "Aylin Doğru",
   },
 ];
 

@@ -51,10 +51,8 @@
 }
 .restaurant-table > strong {
   max-width: 100%;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-weight: var(--hd-font-weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .restaurant-table > span {
   color: var(--hd-text-2);

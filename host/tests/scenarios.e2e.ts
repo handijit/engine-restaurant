@@ -150,7 +150,9 @@ scenario(
     await contact(page, "Ayşe Yılmaz");
     await button(page, "Yeni adres").click();
     await field(dialog(page), /^Mahalle/).fill("Suadiye");
-    await field(dialog(page), /^Adres(?! )/).fill("Çınar Sok. No 5");
+    await field(dialog(page), /^Adres(?! (adı|tarifi))/).fill(
+      "Çınar Sok. No 5"
+    );
     await button(dialog(page), "Kaydet").click();
     await closed(page);
     await said(page, /bölge dışı|Bölge dışı/);

@@ -291,9 +291,8 @@ task({
     await closed(page);
     await button(page, "Düzenle: Fatura ve veresiye").click();
     await dialog(page)
-      .getByRole("switch", { name: /e-Fatura/ })
-      .or(dialog(page).getByRole("checkbox", { name: /e-Fatura/ }))
-      .check();
+      .getByRole("switch", { name: "e-Fatura mükellefi" })
+      .press("Space");
     await button(dialog(page), "Kaydet").click();
     await closed(page);
     await openTable(page, "Bahçe 4", /^Bahçe/);
