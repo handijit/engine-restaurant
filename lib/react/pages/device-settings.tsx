@@ -181,7 +181,7 @@ const useDeviceSettings = (): SettingsSectionState => {
                 <PrinterField
                   label="Yazıcı"
                   none="Önce ekranda göster"
-                  hint="Hesap dökümü ve ödeme fişi bu yazıcıdan çıkar."
+                  hint="Hesap, ödeme ve iade dökümleri bu yazıcıdan çıkar."
                   printers={known}
                   value={form.receipt.printer}
                   onChange={(printer) =>

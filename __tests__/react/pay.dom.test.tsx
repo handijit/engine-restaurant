@@ -120,10 +120,10 @@ it("takes some dishes first and the rest later, with the change to give back", a
   fireEvent.click(
     within(message.closest("[role=status]") as HTMLElement).getByRole(
       "button",
-      { name: "Fişi yazdır" }
+      { name: "Dökümü yazdır" }
     )
   );
-  await screen.findByRole("heading", { name: /^Ödeme fişi/ });
+  await screen.findByRole("heading", { name: /^Ödeme dökümü/ });
 });
 
 it("writes a debt to a customer added on the spot, asks why past the limit, and collects it", async () => {

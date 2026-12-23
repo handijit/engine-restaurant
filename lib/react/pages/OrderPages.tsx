@@ -114,7 +114,7 @@ const Register = ({
       isClosed
         ? {
             action: {
-              label: "Fişi yazdır",
+              label: "Dökümü yazdır",
               onClick: () => void printPaper(slip),
             },
           }

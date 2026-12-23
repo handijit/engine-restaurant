@@ -115,8 +115,8 @@ const helpOf = (
           müşterinin sayfasında durur, “Tahsil et” ile kapanır.
         </p>
         <p>
-          Programın bastığı “Hesap dökümü” ve ödeme fişi mali belge değildir;
-          satışın fişini yazar kasanızdan verin.
+          Programın bastığı “Hesap dökümü” ve “Ödeme dökümü” mali belge
+          değildir; satışın fişini yazar kasanızdan verin.
         </p>
       </>
     ),

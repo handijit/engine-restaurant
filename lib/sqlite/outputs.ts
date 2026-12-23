@@ -57,7 +57,7 @@ ${LINES}{{#if isPart}}<tr><td><strong>Kalan</strong></td><td><strong>{{due | mon
 </table>
 <p class="hd-note hd-center">${NO_BILL}</p>`;
 
-/** Ödeme fişi and İade fişi: the number to call out, and how it was paid. */
+/** Ödeme dökümü and İade dökümü: the number to call out, and how it was paid. */
 const SLIP_SOURCE = `{{> letterhead}}
 {{#if corrected}}<p class="hd-note"><strong>{{corrected}}</strong></p>{{/if}}
 <div class="hd-field hd-field--key"><span class="hd-field__label">{{label}}</span><span class="hd-field__value">{{name}}</span></div>
@@ -158,7 +158,7 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
     layouts: onRolls(OUTPUT.paymentSlip, SLIP_SOURCE),
     title: (id) => {
       const { name, refundOf } = orders.view(id);
-      return `${refundOf === null ? "Ödeme fişi" : "İade fişi"} · ${name}`;
+      return `${refundOf === null ? "Ödeme dökümü" : "İade dökümü"} · ${name}`;
     },
     data: (id, company) => {
       const order = orders.view(id);
@@ -175,7 +175,7 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
         .get(id) as { account: string | null };
       return {
         company,
-        label: isRefund ? "İade fişi" : program.term("order"),
+        label: isRefund ? "İade dökümü" : program.term("order"),
         // The number is what is called out at the counter.
         name: order.name,
         at: order.closedAt,

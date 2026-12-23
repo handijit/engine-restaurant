@@ -400,7 +400,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
             ? [
                 {
                   id: "print",
-                  label: "Ödeme fişini yazdır",
+                  label: "Ödeme dökümünü yazdır",
                   onSelect: () =>
                     void printPaper({
                       output: OUTPUT.paymentSlip,

@@ -30,9 +30,9 @@ const ADDRESS_SOURCE = `{{> letterhead}}
 </table>
 <p class="hd-note hd-center">Mali değeri yoktur, fiş yerine geçmez.</p>`;
 
-/** Kurye teslim fişi: what was brought and what was handed over. */
+/** Kurye teslim dökümü: what was brought and what was handed over. */
 const COURIER_SOURCE = `{{> letterhead}}
-<div class="hd-field hd-field--key"><span class="hd-field__label">Kurye teslim fişi</span><span class="hd-field__value">{{courier}}</span></div>
+<div class="hd-field hd-field--key"><span class="hd-field__label">Kurye teslim dökümü</span><span class="hd-field__value">{{courier}}</span></div>
 <p class="hd-muted">{{at | datetime}}</p>
 {{#if orders}}<table class="hd-table">
 <thead><tr><th>Sipariş</th><th class="num">Tutar</th><th class="num">Nakit</th></tr></thead>
@@ -116,7 +116,7 @@ const registerDeliveryPapers = ({
       [...ROLLS, "A4"],
       COURIER_SOURCE
     ),
-    title: (id) => `Kurye teslim fişi · ${couriers.paper(id).courier}`,
+    title: (id) => `Kurye teslim dökümü · ${couriers.paper(id).courier}`,
     data: (id, company) => {
       const { difference, orders, ...paper } = couriers.paper(id);
       return {

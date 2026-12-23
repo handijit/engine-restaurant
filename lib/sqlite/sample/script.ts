@@ -477,7 +477,7 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
       delivery: { address: addresses.get(contactId) },
     };
   };
-  const pastDay = (day: string, isShort: boolean): void => {
+  const pastDay = (day: string, difference: number): void => {
     for (let index = 0; index < 18; index += 1) {
       const start = 11 * 60 + index * 34;
       const isPacket =
@@ -526,13 +526,17 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
         const { summary } = call<{
           tills: readonly [{ summary: { expected: number; session: Saved } }];
         }>("treasury.session.read").tills[0];
-        const missing = isShort ? kurus(20) : 0;
         call("treasury.session.close", {
           counts: [
             {
               sessionId: summary.session.id,
-              counted: summary.expected - missing,
-              note: isShort ? "Para üstü fazla verildi." : null,
+              counted: summary.expected + difference,
+              note:
+                difference === 0
+                  ? null
+                  : difference < 0
+                    ? "Para üstü fazla verildi."
+                    : "Para üstü eksik verildi.",
             },
           ],
         });
@@ -558,7 +562,11 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
     "10:00"
   );
   for (let back = HISTORY_DAYS; back > 0; back -= 1)
-    pastDay(addDays(today, -back), back === 3);
+    pastDay(
+      addDays(today, -back),
+      // One day ends short and one over, as in any place.
+      back === 3 ? -kurus(20) : back === 2 ? kurus(15) : 0
+    );
 
   // The day that goes on: what is kept for later first, then what was ordered just now.
   if (kind === "restaurant")
