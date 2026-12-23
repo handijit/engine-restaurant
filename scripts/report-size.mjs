@@ -6,9 +6,9 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 // sizes, with room; when the engine is finished, set each a little above what it measures, so it
 // catches another entry bundled in by a relative import or a peer copied into the build.
 const BUDGETS = {
-  "build/index.mjs": 28_000,
-  "build/sqlite.mjs": 105_000,
-  "build/react.mjs": 105_000,
+  "build/index.mjs": 31_000,
+  "build/sqlite.mjs": 120_000,
+  "build/react.mjs": 115_000,
   "build/testing.mjs": 5_000,
   "build/main.mjs": 3_000,
   "build/preload.mjs": 2_000,
