@@ -147,9 +147,7 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
         input: nothing,
         run: (): CashState => {
           const { date, open } = days.state();
-          const cash = treasury
-            .listAccounts({ kind: "cash" })
-            .find(({ ownerType }) => ownerType === null);
+          const cash = treasury.defaultAccount({ method: "cash" });
           return {
             date,
             openedAt: open?.openedAt ?? null,

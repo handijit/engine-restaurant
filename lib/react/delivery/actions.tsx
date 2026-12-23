@@ -1,5 +1,6 @@
 import {
   ProgramRecordDialog,
+  readAll,
   useEngine,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
@@ -25,7 +26,6 @@ import { useState } from "react";
 import { ActionDialog } from "../action-dialog";
 import { useDrawer, usePrintSlips } from "../devices";
 import { moneyText, useRun, useWrite } from "../kit";
-import { readAll } from "../more";
 import { PayDialog } from "../order/pay-dialog";
 import { Message } from "../parts/message";
 import { useDestination } from "./destination";

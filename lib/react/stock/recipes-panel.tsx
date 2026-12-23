@@ -1,3 +1,4 @@
+import { ListCount, useMoreList } from "@handijitcom/app-kit/program-react";
 import {
   PatternState,
   TableCard,
@@ -9,7 +10,6 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { moneyText } from "../kit";
-import { ListCount, useMoreList } from "../more";
 import type { Route } from "../routes";
 import { useSettled } from "../use-settled";
 import { RatioBadge } from "./recipe-tab";

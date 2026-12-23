@@ -1,7 +1,7 @@
+import { ListCount, useMoreList } from "@handijitcom/app-kit/program-react";
 import type { ListPageProps } from "@handijitcom/app-kit/react";
 import { createElement, useState } from "react";
 
-import { ListCount, useMoreList } from "./more";
 import { useSettled } from "./use-settled";
 
 /** What a page of tabs gives the list on its open tab. */

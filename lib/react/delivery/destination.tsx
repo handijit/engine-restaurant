@@ -1,5 +1,6 @@
 import {
   ProgramRecordDialog,
+  readAll,
   useEngine,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
@@ -19,7 +20,6 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { moneyText } from "../kit";
-import { readAll } from "../more";
 import { NO_REASON, ReasonFields, reasonOf } from "../parts/reason-fields";
 
 type Address = {

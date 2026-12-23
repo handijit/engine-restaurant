@@ -1,4 +1,4 @@
-import { formatDateTime, formatMoney, totalText } from "@handijitcom/app-kit";
+import { formatDateTime, formatMoney } from "@handijitcom/app-kit";
 import {
   sayError,
   useEngine,
@@ -14,18 +14,6 @@ type Page<Row> = {
   readonly total: number;
   /** The count of a search stopped at its limit: there are more than `total`. */
   readonly isTotalCapped?: boolean;
-};
-
-/** The rows a list reads at a time. */
-const LIST_LIMIT = 200;
-
-/** The count under a list: how many there are, and how many of them are drawn. */
-const countText = (page: Page<unknown> | null, noun: string): string | null => {
-  if (page === null) return null;
-  const all = `${totalText(page)} ${noun}`;
-  return page.rows.length < page.total
-    ? `${all}, ilk ${String(page.rows.length)} satır`
-    : all;
 };
 
 /** An amount in kuruş. */
@@ -159,14 +147,4 @@ const useRun = (): (<T>(
 };
 
 export type { Page, RunOptions };
-export {
-  countText,
-  Fact,
-  labelIn,
-  LIST_LIMIT,
-  minutesText,
-  moneyText,
-  timeText,
-  useRun,
-  useWrite,
-};
+export { Fact, labelIn, minutesText, moneyText, timeText, useRun, useWrite };

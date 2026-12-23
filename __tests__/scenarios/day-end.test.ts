@@ -348,6 +348,8 @@ describe("What the cards still owe", () => {
     sell("cash", 50);
     const both = place.read().tills as readonly OpenDay["tills"][number][];
     expect(both.map(({ summary }) => summary.expected)).toEqual([150 * TL, 0]);
+    // Kasa shows the till the sales go to, whatever the other one is called.
+    expect(place.till().cash).toBe(150 * TL);
     expect(place.refused("treasury.session.close", place.count(150 * TL))).toBe(
       "Her kasayı ayrı sayıp yazın."
     );
