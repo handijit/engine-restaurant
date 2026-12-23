@@ -57,7 +57,10 @@ const Zones = (): ReactElement => (
     readonly min_order: number;
     readonly fee: number;
     readonly eta_min: number | null;
-    readonly neighborhoods: readonly { readonly name: string }[];
+    readonly neighborhoods: readonly {
+      readonly name: string;
+      readonly district: string | null;
+    }[];
   }>
     record="zone"
     channel="delivery.zone"
@@ -77,7 +80,11 @@ const Zones = (): ReactElement => (
         key: "neighborhoods",
         label: "Mahalleler",
         render: ({ neighborhoods }) =>
-          neighborhoods.map(({ name }) => name).join(", "),
+          neighborhoods
+            .map(({ district, name }) =>
+              district === null ? name : `${name} (${district})`
+            )
+            .join(", "),
       },
       {
         key: "min",

@@ -460,9 +460,14 @@ const TABLES = {
       zone_id: ref("restaurant_delivery_zone"),
       name: required,
       name_key: key("name"),
+      // Said where another place has a neighbourhood of the same name.
+      district: text,
+      district_key: key("district"),
+      city: text,
+      city_key: key("city"),
       sort: whole("$ >= 0", 0),
     },
-    unique: [["zone_id", "name_key"]],
+    unique: [["zone_id", "name_key", "district_key", "city_key"]],
     index: [["name_key"]],
   },
   courier_settlement: {

@@ -136,15 +136,40 @@ const createDeliveries = (
       throw restaurantError("INVALID", "Müşterinin adresini seçin.", "address");
     return address;
   };
-  const zoneNear = ({ neighborhood }: ContactAddress): Zone | null => {
-    const found = db
+  /** How well what a zone says of a place fits the address: null when it is another place. */
+  const fit = (said: string, asked: string): number | null =>
+    said === "" || asked === "" ? 0 : said === asked ? 1 : null;
+  const zoneNear = ({
+    city,
+    district,
+    neighborhood,
+  }: ContactAddress): Zone | null => {
+    const rows = db
       .prepare(
-        `SELECT n.zone_id AS id FROM restaurant_zone_neighborhood n
+        `SELECT n.zone_id AS id, n.district_key AS district, n.city_key AS city
+          FROM restaurant_zone_neighborhood n
           JOIN restaurant_delivery_zone z ON z.id = n.zone_id AND z.deleted_at IS NULL
           WHERE n.name_key = ? AND n.deleted_at IS NULL`
       )
-      .get(uniqueKey(neighborhood)) as { id: string } | undefined;
-    return found === undefined ? null : (zones.get(found.id) as Zone);
+      .all(uniqueKey(neighborhood)) as {
+      id: string;
+      district: string;
+      city: string;
+    }[];
+    const fits = rows
+      .flatMap((row) => {
+        const near = fit(row.district, uniqueKey(district));
+        const far = fit(row.city, uniqueKey(city));
+        return near === null || far === null
+          ? []
+          : [{ id: row.id, score: near + far }];
+      })
+      .toSorted((a, b) => b.score - a.score);
+    const [best, next] = fits;
+    // Two places of that name and no telling which: the user picks the zone.
+    return best === undefined || next?.score === best.score
+      ? null
+      : (zones.get(best.id) as Zone);
   };
   /** The zone of an address, chosen or found; outside all of them is refused or says why. */
   const zoneFor = (

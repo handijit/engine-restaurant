@@ -1,3 +1,5 @@
+import type { OrderKind } from "./orders";
+
 /** The paper of a roll printer. */
 const ROLL_PAPERS = Object.freeze([
   { value: "receipt-80", label: "80 mm" },
@@ -11,6 +13,8 @@ type StationPrinter = {
   /** The system's name of the printer; empty: no slip is printed there. */
   readonly printer: string;
   readonly backup: string;
+  /** The printer of a kind of order that has one of its own: the packets' by the door. */
+  readonly byKind?: Readonly<Partial<Record<OrderKind, string>>>;
   readonly paper: RollPaper;
   readonly copies: number;
 };

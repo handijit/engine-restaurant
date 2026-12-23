@@ -30,6 +30,8 @@ All notable changes to this package are documented here. The format follows
   parts and closed by themselves; what is on its way is not asked for again.
 - A spreadsheet brings recipes too, a dish and its materials by their names, and with a customer the
   address the orders are brought to; a new customer is asked for it on the same form.
+- A place's slips come out of another printer for a kind of order; a delivery zone tells apart two
+  neighbourhoods of one name by the district and the city.
 - Mutfak ekranı in a window of its own for a second monitor: what the till sends stands there at once,
   and what is ready there is ready at the till.
 - Payment: the whole order or a part of it, divided by person, dish or amount, in cash, by card, meal

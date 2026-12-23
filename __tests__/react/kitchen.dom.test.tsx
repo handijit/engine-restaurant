@@ -53,6 +53,11 @@ it("chooses the till's printer and each place's with its backup", async () => {
   fireEvent.click(boxes.at(-1) as HTMLElement);
   fireEvent.click(await screen.findByRole("option", { name: "Xprinter 80" }));
   await pick(/^Yedek yazıcı/, "Epson TM-T20");
+  const [own] = await screen.findAllByRole("checkbox", {
+    name: "Sipariş türüne göre ayrı yazıcı kullan",
+  });
+  fireEvent.click(own as HTMLElement);
+  await pick(/^Paket servis siparişleri/, "Xprinter 80");
   await fill("Yazıcının ağ adresi", "192.168.1.50");
   const saves = screen.getAllByRole("button", { name: "Kaydet" });
   fireEvent.click(
@@ -64,6 +69,11 @@ it("chooses the till's printer and each place's with its backup", async () => {
   );
   expect(JSON.parse(row?.value_json ?? "{}")).toMatchObject({
     receipt: { printer: "epson" },
+    stations: {
+      [venue.rows("kitchen.station")[0]?.id as string]: {
+        byKind: { delivery: "xprinter" },
+      },
+    },
   });
   expect(
     venue.read(
@@ -89,7 +99,7 @@ it("opens its own window for the second monitor", async () => {
   await click("Ayrı pencerede aç");
   await screen.findByText(/ayrı pencerede açıldı/);
   await click("Ayrı pencerede aç");
-  await screen.findByText(/Pencere şu an açılamıyor/);
+  await screen.findByText(/lisans anahtarı girildikten sonra/);
   await click("Ayrı pencerede aç");
   await waitFor(() => expect(kitchen).toHaveBeenCalledTimes(3));
 });

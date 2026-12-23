@@ -36,7 +36,14 @@ import { distinct, freeKey } from "../names";
 import { RESTAURANT_TABLE } from "../schema";
 import type { RestaurantWorld } from "../world";
 
-type Neighborhood = { readonly name: string };
+type Neighborhood = {
+  readonly name: string;
+  readonly district: string | null;
+  readonly city: string | null;
+};
+/** Moda, Kadıköy, İstanbul: as much of it as is written. */
+const nearText = ({ city, district, name }: Neighborhood): string =>
+  [name, district, city].filter(Boolean).join(", ");
 
 const zoneRecord = ({ data }: RestaurantWorld): RecordService =>
   tableRecord(data, {
@@ -50,7 +57,8 @@ const zoneRecord = ({ data }: RestaurantWorld): RecordService =>
       neighborhoods: (
         data.db
           .prepare(
-            `SELECT name FROM restaurant_zone_neighborhood
+            `SELECT name, NULLIF(district, '') AS district, NULLIF(city, '') AS city
+              FROM restaurant_zone_neighborhood
               WHERE zone_id = ? AND deleted_at IS NULL ORDER BY sort`
           )
           .all(zone) as Neighborhood[]
@@ -69,22 +77,28 @@ const zoneRecord = ({ data }: RestaurantWorld): RecordService =>
     saved: (zone, { value }) => {
       const rows = distinct(
         value("neighborhoods") as readonly Neighborhood[],
-        ({ name }) => name,
+        nearText,
         "neighborhoods"
       );
-      for (const { name } of rows) {
+      for (const row of rows) {
         const other = data.db
           .prepare(
             `SELECT z.name AS name FROM restaurant_zone_neighborhood n
               JOIN restaurant_delivery_zone z ON z.id = n.zone_id AND z.deleted_at IS NULL
-              WHERE n.name_key = ? AND n.zone_id <> ? AND n.deleted_at IS NULL`
+              WHERE n.name_key = ? AND n.district_key = ? AND n.city_key = ?
+                AND n.zone_id <> ? AND n.deleted_at IS NULL`
           )
-          .get(uniqueKey(name), zone) as Neighborhood | undefined;
+          .get(
+            uniqueKey(row.name),
+            uniqueKey(row.district ?? ""),
+            uniqueKey(row.city ?? ""),
+            zone
+          ) as { name: string } | undefined;
         // An address is in one zone.
         if (other !== undefined)
           throw restaurantError(
             "CONFLICT",
-            `${name} zaten “${other.name}” bölgesinde.`,
+            `${nearText(row)} zaten “${other.name}” bölgesinde.`,
             "neighborhoods"
           );
       }
@@ -92,10 +106,14 @@ const zoneRecord = ({ data }: RestaurantWorld): RecordService =>
         data,
         RESTAURANT_TABLE.zone_neighborhood,
         { zone_id: zone },
-        ["name_key"],
-        rows.map(({ name }, sort) => ({
+        ["name_key", "district_key", "city_key"],
+        rows.map(({ city, district, name }, sort) => ({
           name,
           name_key: uniqueKey(name),
+          district: district ?? "",
+          district_key: uniqueKey(district ?? ""),
+          city: city ?? "",
+          city_key: uniqueKey(city ?? ""),
           sort,
         }))
       );

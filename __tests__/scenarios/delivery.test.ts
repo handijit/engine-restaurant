@@ -610,6 +610,50 @@ describe("The zones", () => {
     ]);
   });
 
+  it("tell two neighbourhoods of one name apart by the district and the city", () => {
+    const place = shop();
+    const zone = (name: string, district?: string, city?: string) =>
+      place.save("delivery.zone", {
+        name,
+        neighborhoods: [
+          {
+            name: "Cumhuriyet",
+            ...(district === undefined ? {} : { district }),
+            ...(city === undefined ? {} : { city }),
+          },
+        ],
+      });
+    const { id: contact } = place.customer("Ayşe Yılmaz");
+    const of = (district: string, city = "İstanbul") => {
+      const { id: address } = place.address(contact, "cumhuriyet", {
+        district,
+        city,
+      });
+      const { isOutside, zone: found } = place.call<{
+        isOutside: boolean;
+        zone: string | null;
+      }>("delivery.zone.of", { address });
+      return isOutside ? "outside" : found;
+    };
+    const near = zone("Yakın", "Kartal", "İstanbul");
+    const far = zone("Uzak", "Üsküdar");
+    expect(of("KARTAL")).toBe(near.id);
+    expect(of("Üsküdar")).toBe(far.id);
+    expect(of("Şişli")).toBe("outside");
+    expect(of("Kartal", "Bursa")).toBe("outside");
+    // Nothing says which of the two it is.
+    expect(of("", "")).toBe("outside");
+    const rest = zone("Kalan");
+    expect(of("Şişli")).toBe(rest.id);
+    expect(of("Kartal")).toBe(near.id);
+    expect(
+      place.refused("delivery.zone:save", {
+        name: "Yeni",
+        neighborhoods: [{ name: "Cumhuriyet", district: "Üsküdar" }],
+      })
+    ).toBe("Cumhuriyet, Üsküdar zaten “Uzak” bölgesinde.");
+  });
+
   it("are plain where a zone says only its name, and an address is changed and removed", () => {
     const place = shop();
     expect(place.couriers()).toEqual({ couriers: [], settlements: [] });

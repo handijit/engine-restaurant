@@ -15,6 +15,7 @@ import {
 import type {
   BoardCard,
   ChosenOption,
+  OrderKind,
   PrepStatus,
   PrinterSettings,
   StationPrinter,
@@ -75,7 +76,7 @@ type BoardRow = Omit<BoardCard, "lines" | "minutes" | "name"> & {
 };
 
 /** A slip to be printed: on which printer, and which one takes over. */
-type PrintJob = StationPrinter & {
+type PrintJob = Omit<StationPrinter, "byKind"> & {
   readonly ticket: string;
   readonly station: string;
 };
@@ -180,16 +181,18 @@ const kitchenModule = (world: RestaurantWorld): OperationTable => {
           return asked.flatMap((ticket): readonly PrintJob[] => {
             const row = db
               .prepare(
-                `SELECT s.id AS id, s.name AS name FROM restaurant_kitchen_ticket t
+                `SELECT s.id AS id, s.name AS name, json_extract(t.header_json, '$.kind') AS kind FROM restaurant_kitchen_ticket t
                   JOIN restaurant_station s ON s.id = t.station_id WHERE t.id = ?`
               )
-              .get(ticket) as { id: string; name: string } | undefined;
-            const printer = stations[row?.id ?? ""];
-            return row === undefined ||
-              printer === undefined ||
-              printer.printer === ""
+              .get(ticket) as
+              { id: string; kind: OrderKind; name: string } | undefined;
+            const own = stations[row?.id ?? ""];
+            if (row === undefined || own === undefined) return [];
+            const { byKind, ...rest } = own;
+            const printer = byKind?.[row.kind] ?? own.printer;
+            return printer === ""
               ? []
-              : [{ ...printer, ticket, station: row.name }];
+              : [{ ...rest, printer, ticket, station: row.name }];
           });
         },
       }),

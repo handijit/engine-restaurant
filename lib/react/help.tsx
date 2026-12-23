@@ -272,7 +272,8 @@ const HELP: readonly HelpArticle<Route>[] = [
     body: (
       <p>
         Paket servis &gt; Teslimat bölgeleri’nde bölgeyi mahalleleriyle yazın;
-        adresteki mahalleden bölge kendiliğinden bulunur. Teslimat ücreti yalnız
+        adresteki mahalleden bölge kendiliğinden bulunur. Aynı adlı mahalle
+        başka ilçede de varsa ilçesini ve ilini de yazın. Teslimat ücreti yalnız
         adrese giden siparişe ayrı satır olarak eklenir. Ücret alıyorsanız fiyat
         listenizde de yazın. Bölge dışındaki adreste ne olacağını Kurallar
         sekmesinde seçersiniz.
@@ -338,8 +339,10 @@ const HELP: readonly HelpArticle<Route>[] = [
         </p>
         <p>
           Yazıcıları Ayarlar &gt; Cihazlar bölümünde her hazırlık noktası için
-          seçersiniz. Yazıcı yanıt vermezse fiş yedek yazıcıdan çıkar; o da
-          basmazsa mutfak ekranında “Yeniden bas” düğmesi görünür.
+          seçersiniz; paketler başka bir yazıcıdan çıksın istiyorsanız “Sipariş
+          türüne göre ayrı yazıcı kullan” deyin. Yazıcı yanıt vermezse fiş yedek
+          yazıcıdan çıkar; o da basmazsa mutfak ekranında “Yeniden bas” düğmesi
+          görünür.
         </p>
       </>
     ),

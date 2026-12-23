@@ -22,8 +22,10 @@ const ZONE = defineRecord({
       maxRows: 200,
       columns: {
         name: { kind: "text", label: "Mahalle", required: true, maxLength: 80 },
+        district: { kind: "text", label: "İlçe", maxLength: 60 },
+        city: { kind: "text", label: "İl", maxLength: 60 },
       },
-      help: "Adresteki mahalle buradaysa bölge kendiliğinden seçilir.",
+      help: "Adresteki mahalle buradaysa bölge kendiliğinden seçilir. Aynı adlı mahalle başka ilçede de varsa ilçesini ve ilini yazın.",
     },
     min_order: {
       kind: "number",

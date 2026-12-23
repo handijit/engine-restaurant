@@ -5,14 +5,20 @@ import {
 } from "@handijitcom/app-kit/program-react";
 import type { SettingsSectionState } from "@handijitcom/app-kit/program-react";
 import { SettingsBlock, SettingsGroup } from "@handijitcom/app-kit/react";
-import { ROLL_PAPERS, SETTING } from "@handijitcom/engine-restaurant";
+import {
+  ORDER_KINDS,
+  ROLL_PAPERS,
+  SETTING,
+} from "@handijitcom/engine-restaurant";
 import type {
   DrawerSettings,
+  OrderKind,
   PrinterSettings,
   RollPaper,
   StationPrinter,
 } from "@handijitcom/engine-restaurant";
 import {
+  Checkbox,
   Field,
   FormGrid,
   FormGridItem,
@@ -105,6 +111,16 @@ type DeviceForm = {
   readonly drawer: DrawerSettings;
 };
 
+/** The kinds of order the program takes. */
+const useKinds = (): readonly (typeof ORDER_KINDS)[number][] => {
+  const { has } = useEngine();
+  const isTaken = (kind: OrderKind): boolean =>
+    kind === "table"
+      ? has("floor")
+      : kind === "counter" || kind === "takeaway" || has("delivery");
+  return ORDER_KINDS.filter(({ value }) => isTaken(value));
+};
+
 /** Ayarlar › Cihazlar: the till's printer, the drawer and each place's slip printer with its backup. */
 const useDeviceSettings = (): SettingsSectionState => {
   const { call } = useEngine();
@@ -140,6 +156,7 @@ const useDeviceSettings = (): SettingsSectionState => {
     const whole = settings.form as DeviceForm;
     settings.setForm({ ...whole, drawer: { ...whole.drawer, ...values } });
   };
+  const kinds = useKinds();
   const known = printers.data ?? [];
   const change = (id: string, values: Partial<StationPrinter>): void => {
     if (form === null) return;
@@ -258,6 +275,36 @@ const useDeviceSettings = (): SettingsSectionState => {
                         )}
                       </Field>
                     </FormGridItem>
+                    <FormGridItem span={12}>
+                      <Checkbox
+                        label="Sipariş türüne göre ayrı yazıcı kullan"
+                        hint="Paketler kapının, masalar mutfağın yazıcısından çıksın diye."
+                        checked={own.byKind !== undefined}
+                        onChange={(event) =>
+                          change(id, {
+                            byKind: event.target.checked ? {} : undefined,
+                          })
+                        }
+                      />
+                    </FormGridItem>
+                    {own.byKind !== undefined &&
+                      kinds.map(({ label, value }) => (
+                        <PrinterField
+                          key={value}
+                          label={`${label} siparişleri`}
+                          none="Yukarıdaki yazıcı"
+                          printers={known}
+                          value={own.byKind?.[value] ?? ""}
+                          onChange={(printer) =>
+                            change(id, {
+                              byKind: {
+                                ...own.byKind,
+                                [value]: printer === "" ? undefined : printer,
+                              },
+                            })
+                          }
+                        />
+                      ))}
                   </FormGrid>
                 </SettingsBlock>
               </SettingsGroup>

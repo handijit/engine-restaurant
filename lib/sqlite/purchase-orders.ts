@@ -361,7 +361,7 @@ const createPurchaseOrders = (
           coming.set(
             material,
             (coming.get(material) ?? 0) +
-              Math.round(((waiting.get(line.id) ?? 0) * factor) / ONE)
+              Math.round(((waiting.get(line.id) as number) * factor) / ONE)
           );
         }
       }
@@ -392,7 +392,7 @@ const createPurchaseOrders = (
             "lines"
           );
         // More came than was asked for: what is over is no part of the order.
-        const left = waiting.get(orderLine) ?? 0;
+        const left = waiting.get(orderLine) as number;
         const of = Math.min(left, qty);
         waiting.set(orderLine, left - of);
         return [

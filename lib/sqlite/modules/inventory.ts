@@ -10,6 +10,7 @@ import {
 } from "@handijitcom/domain-product/sqlite";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
+  fieldOf,
   operation,
   operationTable,
   replaceChildren,
@@ -124,7 +125,8 @@ const warehouseRecord = ({
     get,
     list,
     save: ({ id: warehouse, values }, previous) => {
-      const name = String(values["name"] ?? previous?.["name"]);
+      const value = fieldOf(values, previous);
+      const name = value("name") as string;
       const taken = stock.warehouses
         .list()
         .some(
@@ -133,7 +135,7 @@ const warehouseRecord = ({
         );
       if (taken)
         throw restaurantError("CONFLICT", "Bu adla bir depo var.", "name");
-      const active = values["active"] ?? previous?.["active"] ?? true;
+      const active = value("active");
       if (warehouse !== null && active === false) {
         needFree(warehouse);
         if (holds.get(warehouse) !== undefined)

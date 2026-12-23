@@ -139,7 +139,7 @@ const registerStockPapers = (world: RestaurantWorld): void => {
   outputs.register({
     code: OUTPUT.purchaseOrder,
     layouts: onA4(OUTPUT.purchaseOrder, ORDER_SOURCE),
-    title: (id) => `Sipariş ${purchases.detail(id).number ?? "taslağı"}`,
+    title: (id) => `Sipariş ${purchases.detail(id).number as string}`,
     data: (id, company) => {
       const { lines, number, status, ...order } = purchases.detail(id);
       if (status === "draft")
@@ -165,7 +165,7 @@ const registerStockPapers = (world: RestaurantWorld): void => {
     live: (id) => {
       const { cancelReason, status } = purchases.detail(id);
       return status === "cancelled"
-        ? { cancelled: `İPTAL EDİLDİ: ${cancelReason ?? ""}` }
+        ? { cancelled: `İPTAL EDİLDİ: ${cancelReason as string}` }
         : {};
     },
   });

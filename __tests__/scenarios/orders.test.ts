@@ -357,7 +357,7 @@ describe("the kitchen", () => {
 
   it("prints a slip on its place's printer and keeps the one that failed (S06)", () => {
     const { add, kitchen, send, soup, venue } = openKitchen();
-    const { id } = add(null, soup);
+    const { id, kind } = add(null, soup);
     const { tickets } = send(id);
     const jobs = () =>
       venue.call<unknown[]>("kitchen.print.jobs", {
@@ -379,6 +379,24 @@ describe("the kitchen", () => {
     });
     expect(jobs()).toEqual([
       { ...printer, ticket: tickets[0], station: "Mutfak" },
+    ]);
+    // The packets come out by the door; the place's own printer keeps the rest.
+    const route = (byKind: object, version: number) => {
+      venue.call("core.settings.save", {
+        key: "devices.printers",
+        version,
+        value: {
+          receipt: { printer: "", paper: "receipt-80" },
+          stations: { [kitchen]: { ...printer, byKind } },
+        },
+      });
+      return jobs();
+    };
+    expect(route({ [kind]: "KAPI" }, 1)).toEqual([
+      { ...printer, printer: "KAPI", ticket: tickets[0], station: "Mutfak" },
+    ]);
+    expect(route({ delivery: "KAPI" }, 2)).toMatchObject([
+      { printer: "EPSON" },
     ]);
     const printed = (error: string | null, ticket = tickets[0]) =>
       venue.refusal("kitchen.printed", { ticket, printer: "EPSON", error });

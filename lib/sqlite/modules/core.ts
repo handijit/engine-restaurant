@@ -9,6 +9,7 @@ import {
 } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
+  ORDER_KINDS,
   OUT_OF_ZONE_RULES,
   ROLL_PAPERS,
   REASON,
@@ -16,8 +17,12 @@ import {
   SETTING,
   STOCK_REASONS,
 } from "@handijitcom/engine-restaurant";
-import type { OutOfZoneRule, RollPaper } from "@handijitcom/engine-restaurant";
-import type { ReasonKind } from "@handijitcom/engine-restaurant";
+import type {
+  OrderKind,
+  OutOfZoneRule,
+  ReasonKind,
+  RollPaper,
+} from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import { nothing } from "../input";
@@ -64,6 +69,12 @@ const RULES: Readonly<Record<string, z.ZodType>> = {
         backup: printer,
         paper,
         copies: z.number().int().min(1).max(3),
+        byKind: z
+          .partialRecord(
+            z.enum(ORDER_KINDS.map(({ value }) => value) as [OrderKind]),
+            printer
+          )
+          .optional(),
       })
     ),
   }),

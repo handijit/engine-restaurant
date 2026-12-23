@@ -110,7 +110,9 @@ const useKitchenWindow = (): (() => Promise<void>) => {
           "Mutfak ekranı ayrı pencerede açıldı. İkinci monitöre taşıyın; yeri hatırlanır."
         );
       else
-        toast.warning("Pencere şu an açılamıyor. Biraz sonra yeniden deneyin.");
+        toast.warning(
+          "Ayrı pencere, kayıtlar açıldıktan ve lisans anahtarı girildikten sonra açılır."
+        );
     } catch (error) {
       toast.error(sayError(error));
     }
