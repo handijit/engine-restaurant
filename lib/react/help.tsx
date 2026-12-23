@@ -229,12 +229,29 @@ const helpOf = (
         Birleştir” seçtiğiniz kaydın siparişlerini, rezervasyonlarını, hesabını
         ve belgelerini açık olan karta taşır, o kaydı kapatır. Onaylamadan önce
         hangi kartın kaldığı, kaç kaydın ve ne kadar bakiyenin taşındığı yazar.
-        Birleştirme geri alınamaz.
+        Ek bilgi iki kartta da doluysa kalan kartınki durur. Birleştirme geri
+        alınamaz.
       </p>
     ),
     keywords: ["veresiye", "borç", "tahsilat", "müşteri", "birleştir"],
     screens: ["people", "person"],
     route: { view: "people" },
+  },
+  {
+    id: "contact-fields",
+    title: "Müşteri kartına kendi alanınızı eklemek",
+    summary: "Doğum günü, alerji, sevdiği masa gibi ek bilgiler.",
+    body: (
+      <p>
+        Müşteriler &gt; Ek alanlar’da alanın adını ve türünü yazın. Alan her
+        müşterinin ve tedarikçinin sayfasında “Ek bilgiler” kartında doldurulur;
+        isterseniz listede sütun olur ve aramada bulunur. Kullanmadığınız alanı
+        arşivlerseniz yazılmış bilgiler silinmez.
+      </p>
+    ),
+    keywords: ["ek alan", "doğum günü", "alerji", "müşteri kartı"],
+    screens: ["people", "person"],
+    route: { view: "people", tab: "fields" },
   },
   {
     id: "delivery",

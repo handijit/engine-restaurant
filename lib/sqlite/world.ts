@@ -1,3 +1,4 @@
+import { registerCustomFieldFunctions } from "@handijitcom/domain-custom-field/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import type { Outputs } from "@handijitcom/doc-template/sqlite";
 import {
@@ -140,6 +141,7 @@ const createWorld = (
 ): RestaurantWorld => {
   const { context, undo } = engine;
   const { data } = context;
+  registerCustomFieldFunctions(engine.db.raw as never);
   const records = new Map<string, RecordService>();
   const takeBack = createTakeBack(engine, sectorModules);
   const operations: OperationWorld = {

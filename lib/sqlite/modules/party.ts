@@ -16,6 +16,7 @@ import {
   PARTY_MODULE,
 } from "@handijitcom/domain-party/sqlite";
 import type { ContactRecordService } from "@handijitcom/domain-party/sqlite";
+import { EngineError } from "@handijitcom/engine-kit";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
   fieldOf,
@@ -392,7 +393,9 @@ const partyModule = (
       }),
       "party.fields.list": operation({
         input: z.object({ includeArchived: z.boolean().default(false) }),
-        run: ({ includeArchived }) => ({ fields: fields.list(includeArchived) }),
+        run: ({ includeArchived }) => ({
+          fields: fields.list(includeArchived),
+        }),
       }),
       "party.fields.save": operation({
         input: z.object({

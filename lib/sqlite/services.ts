@@ -33,6 +33,8 @@ import type {
   EngineContext,
 } from "@handijitcom/engine-kit/sqlite";
 
+import { createContactFields } from "./contact-fields";
+import type { ContactFields } from "./contact-fields";
 import { createCardMove, moveReferences, referencesTo } from "./merge";
 import { RESTAURANT_TABLES } from "./schema";
 

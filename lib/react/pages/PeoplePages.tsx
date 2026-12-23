@@ -13,6 +13,11 @@ import {
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
+import { formatCustomValue } from "@handijitcom/domain-custom-field";
+import type {
+  CustomFieldDefinition,
+  CustomFieldValues,
+} from "@handijitcom/domain-custom-field";
 import { CONTACT_KINDS } from "@handijitcom/engine-restaurant";
 import type {
   ContactKindId,
@@ -37,6 +42,7 @@ import { Fact, labelIn, moneyText, owedText, useRun } from "../kit";
 import type { Page } from "../kit";
 import { MergeDialog } from "../merge-dialog";
 import { CollectFor } from "../parts/collect";
+import { ContactAnswers, ContactFieldEditor } from "../parts/contact-fields";
 import { SmallList } from "../parts/small-list";
 import { ADDRESS_FIELDS } from "../delivery/destination";
 import { PersonStamps } from "../stamps";
@@ -51,6 +57,7 @@ type Person = {
   readonly kind: ContactKindId;
   /** The business day of the last order; null without one. */
   readonly last_order: string | null;
+  readonly custom: CustomFieldValues;
   readonly phone: string | null;
   readonly email: string | null;
   readonly district: string | null;
@@ -124,9 +131,14 @@ const CardList = ({
   readonly frame: Frame;
   readonly kind: ContactKindId;
 }): ReactElement => {
-  const { has } = useEngine();
+  const { call, has } = useEngine();
   const navigation = useNavigation<Route>();
   const [isAdding, setAdding] = useState(false);
+  const { data: own } = useLoad(
+    () =>
+      call<{ fields: readonly CustomFieldDefinition[] }>("party.fields.list"),
+    []
+  );
   const word = labelIn(CONTACT_KINDS, kind).toLocaleLowerCase("tr");
   const list = useListed<Person>("party.contact:list", {
     input: { filters: { kind: [kind] } },
@@ -187,6 +199,14 @@ const CardList = ({
                   },
                 ]
               : []),
+            ...(own?.fields ?? [])
+              .filter(({ showInList }) => showInList)
+              .map((field) => ({
+                key: `custom-${field.key}`,
+                label: field.label,
+                render: ({ custom }: Person) =>
+                  formatCustomValue(field, custom[field.key]) || "–",
+              })),
             {
               key: "balance",
               label: kind === "customer" ? "Borcu" : "Hesap",
@@ -285,6 +305,7 @@ const PeoplePage: FC<{ readonly tab?: PeopleTab }> = ({
         { id: "customers", label: term("contact.plural") },
         { id: "debtors", label: "Borçlular" },
         { id: "suppliers", label: "Tedarikçiler" },
+        { id: "fields", label: "Ek alanlar" },
       ],
     },
   };
@@ -295,6 +316,8 @@ const PeoplePage: FC<{ readonly tab?: PeopleTab }> = ({
       return <DebtorList frame={frame} />;
     case "suppliers":
       return <CardList key={tab} frame={frame} kind="supplier" />;
+    case "fields":
+      return <ListPage {...frame} panel={<ContactFieldEditor />} />;
   }
 };
 
@@ -525,6 +548,7 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
                     />
                   </>
                 )}
+                <ContactAnswers contact={id} />
               </>
             ),
           },

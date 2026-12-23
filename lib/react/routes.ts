@@ -10,7 +10,7 @@ type CashTab =
   | "day-end"
   | "tenders"
   | "reasons";
-type PeopleTab = "customers" | "debtors" | "suppliers";
+type PeopleTab = "customers" | "debtors" | "suppliers" | "fields";
 type PersonTab = "summary" | "account" | "addresses" | "orders" | "stamps";
 type DeliveryTab =
   | "new"

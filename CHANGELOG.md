@@ -30,6 +30,8 @@ All notable changes to this package are documented here. The format follows
 - A packed product sold by its barcode, read anywhere on the sales screen or typed into the search;
   what a customer ordered last added again at today's prices, without what is not sold today.
 - Guests who have not confirmed their reservation are marked to be called some hours before it.
+- The place adds fields of its own to its customers' cards: filled on the card, shown in the list,
+  searched, and kept when two cards are made one.
 - A number typed on the sales screen is how many of the next product are added.
 - The kitchen's slip on each place's printer with a backup printer, the slips no printer took, and
   Mutfak ekranı with what waits at each place.
