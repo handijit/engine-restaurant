@@ -1,10 +1,14 @@
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
-import { ONE, ORDER_KINDS } from "@handijitcom/engine-restaurant";
+import {
+  ONE,
+  ORDER_KINDS,
+  restaurantError,
+} from "@handijitcom/engine-restaurant";
 import type { OrderAnswer, OrderKind } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
-import { nothing } from "../input";
+import { destination, nothing } from "../input";
 import type { RestaurantWorld } from "../world";
 
 const id = z.string().min(1);
@@ -24,6 +28,8 @@ const newOrder = z.object({
   channel: z.string().trim().max(40).optional(),
   externalRef: z.string().trim().max(60).optional(),
   note: note.optional(),
+  /** Where it is brought; only of an order that leaves the place. */
+  delivery: z.object(destination).optional(),
 });
 const newLine = z.object({
   product: id,
@@ -48,6 +54,7 @@ const newLine = z.object({
 /** `orders`: the order from its first dish to the bill. */
 const ordersModule = ({
   data,
+  deliveries,
   operations,
   orders,
 }: RestaurantWorld): OperationTable => {
@@ -55,6 +62,13 @@ const ordersModule = ({
     order: string,
     tickets: readonly string[] = []
   ): OrderAnswer => ({ order: orders.view(order), tickets });
+  const opened = ({
+    delivery = {},
+    ...given
+  }: z.infer<typeof newOrder>): string =>
+    given.kind === "delivery" || given.kind === "pickup"
+      ? deliveries.open(given, delivery)
+      : orders.open(given);
   const ofLine = (line: string): string =>
     (
       data.db
@@ -90,7 +104,7 @@ const ordersModule = ({
       }),
       undo: "Ürün ekleme",
       run: ({ line, open, order }) => {
-        const to = order ?? orders.open(open ?? { kind: "counter" });
+        const to = order ?? opened(open ?? { kind: "counter" });
         orders.add(to, line);
         return answer(to);
       },
@@ -177,6 +191,12 @@ const ordersModule = ({
       }),
       undo: "Adisyon bilgileri",
       run: ({ contactId, guests, note: said, order, waiterId }) => {
+        if (contactId !== undefined && deliveries.of(order) !== null)
+          throw restaurantError(
+            "WRONG_STATUS",
+            "Paket siparişin müşterisi değişmez; siparişi iptal edip yenisini açın.",
+            "contactId"
+          );
         orders.update(order, {
           ...(guests === undefined ? {} : { guests }),
           ...(waiterId === undefined ? {} : { waiter_id: waiterId }),

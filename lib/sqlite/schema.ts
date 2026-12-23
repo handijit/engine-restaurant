@@ -2,11 +2,13 @@ import { column, defineSchema } from "@handijitcom/engine-kit/sqlite";
 import type { SchemaTable } from "@handijitcom/engine-kit/sqlite";
 import {
   AUDIT_ACTIONS,
+  DELIVERY_STEPS,
   OPTION_EFFECTS,
   ORDER_KINDS,
   ORDER_STATUSES,
   PREP_STATUSES,
   REASON_KINDS,
+  RESERVATION_STATUSES,
   STOCK_EFFECTS,
   TABLE_SHAPES,
   TENDER_KINDS,
@@ -30,6 +32,7 @@ const PREP_STATUS_IDS = valuesOf(PREP_STATUSES);
 const TICKET_KIND_IDS = valuesOf(TICKET_KINDS);
 const TENDER_KIND_IDS = valuesOf(TENDER_KINDS);
 const TIP_RULE_IDS = valuesOf(TIP_RULES);
+const RESERVATION_STATUS_IDS = valuesOf(RESERVATION_STATUSES);
 const AUDIT_ACTION_IDS = valuesOf(AUDIT_ACTIONS);
 
 const {
@@ -293,7 +296,8 @@ const TABLES = {
     columns: {
       order_id: ref("restaurant_order"),
       sort: whole("$ >= 0", 0),
-      product_id: ref("product_product"),
+      // Empty on what is asked for bringing it.
+      product_id: optionalRef("product_product"),
       portion_id: optionalRef("restaurant_portion"),
       // As they were when it was ordered: the card may change.
       name: required,
@@ -396,12 +400,13 @@ const TABLES = {
     class: "ledger",
     columns: {
       order_id: ref("restaurant_order"),
+      kind: choice(["bill", "address"]),
       seq: whole("$ >= 1"),
       // What the paper says; it is printed from this whatever becomes of the order.
       data_json: object,
       at: instant,
     },
-    unique: [["order_id", "seq"]],
+    unique: [["order_id", "kind", "seq"]],
   },
   tip_share: {
     class: "ledger",
@@ -416,6 +421,95 @@ const TABLES = {
       at: instant,
     },
     index: [["business_day_id"], ["staff_id"], ["reverses_id"]],
+  },
+  // delivery
+  delivery_zone: {
+    columns: {
+      name: required,
+      name_key: key("name"),
+      min_order: scaled("kurus"),
+      fee: scaled("kurus"),
+      eta_min: optionalWhole("$ BETWEEN 5 AND 240"),
+    },
+    search: ["name"],
+    unique: [["name_key"]],
+  },
+  zone_neighborhood: {
+    columns: {
+      zone_id: ref("restaurant_delivery_zone"),
+      name: required,
+      name_key: key("name"),
+      sort: whole("$ >= 0", 0),
+    },
+    unique: [["zone_id", "name_key"]],
+    index: [["name_key"]],
+  },
+  courier_settlement: {
+    class: "ledger",
+    columns: {
+      business_day_id: ref("restaurant_business_day"),
+      courier_id: ref("employee_staff"),
+      expected: signed("kurus"),
+      counted: signed("kurus"),
+      difference: signed("kurus"),
+      out_movement_id: optionalRef("treasury_movement"),
+      in_movement_id: optionalRef("treasury_movement"),
+      difference_movement_id: optionalRef("treasury_movement"),
+      // What the paper says of the orders they brought.
+      data_json: object,
+      reverses_id: optionalRef("restaurant_courier_settlement"),
+      at: instant,
+    },
+    index: [["business_day_id"], ["courier_id"], ["reverses_id"]],
+  },
+  delivery: {
+    columns: {
+      business_day_id: ref("restaurant_business_day"),
+      order_id: ref("restaurant_order"),
+      // Empty on one the customer fetches.
+      address_id: optionalRef("party_contact_address"),
+      // As it was written on the order: the customer may move.
+      address: text,
+      address_note: text,
+      zone_id: optionalRef("restaurant_delivery_zone"),
+      status: choice(DELIVERY_STEPS, "waiting"),
+      courier_id: optionalRef("employee_staff"),
+      due_at: optionalInstant,
+      out_at: optionalInstant,
+      delivered_at: optionalInstant,
+      // The courier's account it was handed over with.
+      settlement_id: optionalRef("restaurant_courier_settlement"),
+    },
+    unique: [["order_id"]],
+    index: [["status"], ["courier_id"], ["settlement_id"]],
+    checks: [
+      "(status = 'delivered') = (delivered_at IS NOT NULL)",
+      "status <> 'on_the_way' OR courier_id IS NOT NULL",
+    ],
+  },
+  // reservations
+  reservation: {
+    columns: {
+      contact_id: ref("party_contact"),
+      starts_at: required,
+      minutes: whole("$ BETWEEN 15 AND 1440"),
+      guests: whole("$ >= 1"),
+      status: choice(RESERVATION_STATUS_IDS, "booked"),
+      note: text,
+      // What keeps its tables; empty until a table is chosen.
+      appointment_id: optionalRef("scheduling_appointment"),
+      order_id: optionalRef("restaurant_order"),
+    },
+    index: [["starts_at"], ["contact_id"], ["order_id"]],
+  },
+  reservation_table: {
+    columns: {
+      reservation_id: ref("restaurant_reservation"),
+      table_id: ref("restaurant_table"),
+      sort: whole("$ >= 0", 0),
+    },
+    unique: [["reservation_id", "table_id"]],
+    index: [["table_id"]],
   },
 } satisfies Readonly<Record<string, SchemaTable>>;
 

@@ -35,12 +35,17 @@ type Till = {
   readonly install: (tender: NewTender) => void;
   /** The drawer, its day open. */
   readonly cash: () => Account;
+  /** The cash a courier has with them. */
+  readonly courier: (staff: string) => Account;
   /** The account a way to pay is taken into; what is left on account has none. */
   readonly accountOf: (tender: TenderRow) => Account;
 };
 
 /** The account of what a card's company is still to pay out names its way to pay by this. */
 const TENDER_OWNER = "restaurant.tender";
+
+/** A courier's account names them by this. */
+const COURIER_OWNER = "restaurant.courier";
 
 const createTill = (
   data: DataContext,
@@ -53,6 +58,12 @@ const createTill = (
   }
 ): Till => {
   const tenders = createStore<TenderRow>(data, RESTAURANT_TABLE.tender);
+  /** Cash has a day, and it is the business day: past midnight it is still the evening's. */
+  const opened = (account: Account, date: string): Account => {
+    if (treasury.currentSession(account.id) === null)
+      treasury.openSession({ accountId: account.id, date });
+    return account;
+  };
   const cash = (): Account => {
     const { date } = days.need();
     const till =
@@ -60,10 +71,23 @@ const createTill = (
         .listAccounts({ kind: "cash" })
         .find(({ ownerType }) => ownerType === null) ??
       treasury.createAccount({ kind: "cash", name: "Kasa" });
-    // The till's day is the business day: past midnight it is still the evening's.
-    if (treasury.currentSession(till.id) === null)
-      treasury.openSession({ accountId: till.id, date });
-    return till;
+    return opened(till, date);
+  };
+  const courier = (staff: string): Account => {
+    const { date } = days.need();
+    return opened(
+      treasury.listAccounts({
+        ownerType: COURIER_OWNER,
+        ownerId: staff,
+      })[0] ??
+        treasury.createAccount({
+          kind: "cash",
+          name: "Kurye",
+          ownerType: COURIER_OWNER,
+          ownerId: staff,
+        }),
+      date
+    );
   };
   return {
     tender: (id) => {
@@ -82,6 +106,7 @@ const createTill = (
       } as Readonly<Record<string, JsonValue>>);
     },
     cash,
+    courier,
     accountOf: ({ commission, id, kind, name }) => {
       if (kind === "cash") return cash();
       if (kind === "transfer")
@@ -108,4 +133,4 @@ const createTill = (
 };
 
 export type { NewTender, TenderRow, Till };
-export { createTill };
+export { COURIER_OWNER, createTill };

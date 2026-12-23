@@ -85,7 +85,9 @@ type SalesGrid = {
 /** A line as the screens show it: what was taken back of it is taken off. */
 type OrderLine = {
   readonly id: string;
-  readonly productId: string;
+  /** Null on what is asked for bringing the order. */
+  readonly productId: string | null;
+  readonly isFee: boolean;
   readonly name: string;
   readonly portion: string;
   readonly options: readonly ChosenOption[];
@@ -329,6 +331,14 @@ type PlanTable = {
     /** Something of it waits to be taken to the table. */
     readonly hasReady: boolean;
     readonly isLong: boolean;
+  } | null;
+  /** Whom it is kept for, once their hour is near; null when it is not. */
+  readonly reserved: {
+    readonly id: string;
+    /** `20:00`. */
+    readonly at: string;
+    readonly name: string;
+    readonly guests: number;
   } | null;
 };
 

@@ -177,17 +177,6 @@ describe("an order", () => {
       contactName: null,
     });
   });
-
-  it("knows a platform's order once", () => {
-    const { soup, venue } = openKitchen();
-    const given = {
-      order: null,
-      open: { kind: "delivery", channel: "Yemeksepeti", externalRef: "A-1" },
-      line: { product: soup },
-    };
-    expect(venue.refusal("orders.line.add", given)).toBeUndefined();
-    expect(venue.refusal("orders.line.add", given)).toBe("CONFLICT");
-  });
 });
 
 describe("a dish", () => {

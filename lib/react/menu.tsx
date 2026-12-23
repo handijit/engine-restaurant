@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import {
   BarChart,
   Basket,
+  Bicycle,
+  CalendarCheck,
   CashStack,
   Gear,
   Grid3x3Gap,
@@ -36,6 +38,17 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     route: { view: "sale" },
     matches: ["kitchen"],
     icon: <Basket />,
+  },
+  delivery: {
+    label: "Paket servis",
+    route: { view: "delivery" },
+    matches: ["delivery-new", "packet"],
+    icon: <Bicycle />,
+  },
+  reservations: {
+    label: "Rezervasyonlar",
+    route: { view: "reservations" },
+    icon: <CalendarCheck />,
   },
   menu: {
     label: "Menü",

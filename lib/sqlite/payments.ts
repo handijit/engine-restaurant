@@ -3,7 +3,7 @@ import type { DataContext } from "@handijitcom/data/sqlite";
 import type { Kurus } from "@handijitcom/decimal";
 import type { AccountId, ContactId } from "@handijitcom/domain-party";
 import type { MovementId, PaymentMethod } from "@handijitcom/domain-treasury";
-import { restaurantError } from "@handijitcom/engine-restaurant";
+import { hasDishes, restaurantError } from "@handijitcom/engine-restaurant";
 import type {
   OrderView,
   PaymentView,
@@ -13,6 +13,7 @@ import { formatMoney } from "@handijitcom/tr";
 
 import type { Audit, GivenReason } from "./audit";
 import type { BusinessDays } from "./business-day";
+import type { Deliveries } from "./deliveries";
 import type { Orders } from "./orders";
 import { RESTAURANT_TABLE } from "./schema";
 import type { RestaurantServices } from "./services";
@@ -102,6 +103,7 @@ const createPayments = (
   {
     audit,
     days,
+    deliveries,
     now,
     orders,
     services: { party, treasury },
@@ -109,6 +111,7 @@ const createPayments = (
   }: {
     readonly audit: Audit;
     readonly days: BusinessDays;
+    readonly deliveries: Pick<Deliveries, "of" | "purseOf">;
     readonly now: () => string;
     readonly orders: Orders;
     readonly services: RestaurantServices;
@@ -168,7 +171,11 @@ const createPayments = (
       ? null
       : treasury.recordMovement({
           kind,
-          accountId: till.accountOf(tender).id,
+          // The cash of the door is in the courier's pocket until it is handed over.
+          accountId: (
+            (tender.kind === "cash" ? deliveries.purseOf(id) : null) ??
+            till.accountOf(tender)
+          ).id,
           amount: amount as Kurus,
           date: days.need().date,
           method: METHODS[tender.kind],
@@ -274,6 +281,11 @@ const createPayments = (
         "PERIOD_LOCKED",
         "Bu ödemenin gününün sonu alındı; iade yapın."
       );
+    if ((deliveries.of(row.order_id)?.settlement_id ?? null) !== null)
+      throw restaurantError(
+        "WRONG_STATUS",
+        "Bu siparişin kurye hesabı kapatılmış. Önce Kurye hesapları’ndan kapanışı geri alın."
+      );
     return row;
   };
   const giveBack = (row: PaymentRow, reason: string): OrderView => {
@@ -342,7 +354,7 @@ const createPayments = (
       const order = orders.view(id);
       if (order.status !== "open" && order.status !== "bill_requested")
         throw restaurantError("WRONG_STATUS", "Bu hesap kapanmış.");
-      if (order.lines.every(({ qty }) => qty === 0))
+      if (!hasDishes(order))
         throw restaurantError("CONFLICT", "Önce ürün ekleyin.");
       const paid = sum(payments.map(({ amount }) => amount));
       if (paid > order.due)
@@ -358,7 +370,9 @@ const createPayments = (
         throw restaurantError("INVALID", "Alınan tutarı yazın.", "payments");
       if (terms.contactId !== undefined && terms.contactId !== null) {
         accountOf(terms.contactId);
-        orders.update(id, { contact_id: terms.contactId });
+        // Whoever pays, an order is brought to the one who gave it.
+        if (deliveries.of(id) === null)
+          orders.update(id, { contact_id: terms.contactId });
       }
       for (const payment of payments) take(order, payment, terms);
       if (paid < order.due) return [];

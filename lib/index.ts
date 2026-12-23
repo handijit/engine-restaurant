@@ -13,6 +13,26 @@ export {
 } from "./shared/channels";
 export { nextBusinessDate, OPEN_DAY_WARNING_HOURS } from "./shared/day";
 export type { BusinessDayState } from "./shared/day";
+export {
+  DELIVERY_STATUSES,
+  DELIVERY_STEPS,
+  OUT_OF_ZONE_RULES,
+} from "./shared/delivery";
+export type {
+  CourierAccount,
+  CourierSettlement,
+  CourierState,
+  DeliveryDetail,
+  DeliveryStatus,
+  DeliveryStep,
+  DeliveryView,
+  OutOfZoneRule,
+} from "./shared/delivery";
+export {
+  labelOfReservation,
+  RESERVATION_STATUSES,
+} from "./shared/reservations";
+export type { ReservationStatus, ReservationView } from "./shared/reservations";
 export { NO_PRINTERS, ROLL_PAPERS } from "./shared/devices";
 export type {
   DrawerSettings,
@@ -29,6 +49,8 @@ export {
   amountOf,
   courseName,
   COURSES,
+  FEE_NAME,
+  hasDishes,
   ONE,
   ORDER_KINDS,
   ORDER_STATUSES,
@@ -89,7 +111,8 @@ export { REASON } from "./shared/records/core";
 export { HALL, TABLE, TABLE_SHAPES } from "./shared/records/floor";
 export type { TableShape } from "./shared/records/floor";
 export { STATION } from "./shared/records/kitchen";
-export { CONTACT, CONTACT_KINDS } from "./shared/records/party";
+export { ZONE } from "./shared/records/delivery";
+export { ADDRESS, CONTACT, CONTACT_KINDS } from "./shared/records/party";
 export type { ContactKindId } from "./shared/records/party";
 export { DUTIES, EMPLOYEE } from "./shared/records/staff";
 export type { Duty } from "./shared/records/staff";

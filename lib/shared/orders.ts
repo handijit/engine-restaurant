@@ -73,6 +73,16 @@ const amountOf = (qty: number, unitPrice: number): number =>
 const shareOf = (amount: number, part: number, whole: number): number =>
   Math.round((amount * part) / whole);
 
+/** Whether anything of the menu is on it: bringing alone is no order. */
+const hasDishes = ({
+  lines,
+}: {
+  readonly lines: readonly { readonly isFee: boolean; readonly qty: number }[];
+}): boolean => lines.some(({ isFee, qty }) => !isFee && qty !== 0);
+
+/** What is asked for bringing an order, as its line says it. */
+const FEE_NAME = "Teslimat ücreti";
+
 /** What an order is called: its table, or its number of the day. */
 const orderName = ({
   no,
@@ -90,6 +100,8 @@ export {
   amountOf,
   courseName,
   COURSES,
+  FEE_NAME,
+  hasDishes,
   ONE,
   ORDER_KINDS,
   ORDER_STATUSES,

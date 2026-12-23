@@ -12,6 +12,8 @@ const MENU_ITEMS = Object.freeze([
   "today",
   "tables",
   "sale",
+  "delivery",
+  "reservations",
   "menu",
   "people",
   "cash",
@@ -23,7 +25,11 @@ type MenuItemId = (typeof MENU_ITEMS)[number];
 
 /** The items that are a module's: a program without the module has no such item. */
 const MENU_MODULES: Partial<Readonly<Record<MenuItemId, string>>> =
-  Object.freeze({ tables: "floor" });
+  Object.freeze({
+    tables: "floor",
+    delivery: "delivery",
+    reservations: "reservations",
+  });
 
 const isInMenu = (item: MenuItemId, modules: readonly string[]): boolean => {
   const module = MENU_MODULES[item];

@@ -76,7 +76,7 @@ describe("a program's definition", () => {
           {
             value: "x",
             label: "X",
-            without: ["floor"],
+            without: ["floor", "reservations"],
             menu: ["today", "tables", "reports"],
           },
         ],

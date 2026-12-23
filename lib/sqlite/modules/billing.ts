@@ -1,5 +1,3 @@
-import type { JsonValue } from "@handijitcom/data";
-import { createStore } from "@handijitcom/data/sqlite";
 import { lineAmount } from "@handijitcom/decimal";
 import type { Kurus, Pct2, Price4, Qty4 } from "@handijitcom/decimal";
 import { SALES_INVOICE_TYPES } from "@handijitcom/domain-commercial-document";
@@ -14,6 +12,7 @@ import {
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
+  hasDishes,
   INVOICE,
   NUMBER_SERIES,
   NUMBERED_DOCUMENTS,
@@ -24,17 +23,23 @@ import {
 import type { OrderDetail, OrderView } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
-import { chosen, day, id, kurus, written } from "../input";
+import {
+  chosen,
+  day,
+  debtTerms,
+  id,
+  kurus,
+  paymentLines,
+  written,
+} from "../input";
 import { linesData } from "../outputs";
 import { ORDER_SOURCE } from "../payments";
-import { RESTAURANT_TABLE } from "../schema";
 import type { RestaurantWorld } from "../world";
 
 const [SALES_INVOICE, SALES_RETURN] = SALES_INVOICE_TYPES;
 /** What an invoice's line was made from. */
 const LINE_SOURCE = "restaurant.order_line";
 
-const money = z.number().int().min(0).max(100_000_000_000);
 const parts = z
   .array(
     z.object({
@@ -44,12 +49,6 @@ const parts = z
   )
   .min(1, "İade edilecek ürünü seçin.")
   .max(500);
-const debt = {
-  contactId: id.nullable().optional(),
-  dueOn: day.nullable().optional(),
-  limitReason: chosen.nullable().optional(),
-};
-
 /** `billing`: the bill, the payments and what is given back of them, the debts and the invoices. */
 const billingModule = (world: RestaurantWorld): OperationTable => {
   const {
@@ -61,20 +60,16 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
     orderList,
     orders,
     outputs,
+    papers,
     payments,
     services: { documents, invoices, party, treasury },
     till,
   } = world;
   const { db } = data;
-  const bills = createStore<{ id: string; seq: number; data_json: string }>(
-    data,
-    RESTAURANT_TABLE.bill
-  );
 
   // --- The bill ---------------------------------------------------------------------------------
-  /** The bill as it is asked for now: the last one again when nothing changed since. */
   const billOf = (order: OrderView): { bill: string; seq: number } => {
-    const said = {
+    const { id: bill, seq } = papers.keep("bill", order.id, {
       no: String(order.no),
       name: order.name,
       waiter: order.waiterName,
@@ -86,26 +81,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         .of(order.id)
         .filter(({ isReversal, isReversed }) => !isReversal && !isReversed)
         .map(({ amount, tender }) => ({ label: tender, amount })),
-    };
-    const last = bills.list({
-      where: "order_id = ?",
-      params: [order.id],
-      orderBy: "seq DESC",
-    })[0];
-    if (last !== undefined) {
-      const before = JSON.parse(last.data_json) as { at: string };
-      if (JSON.stringify(before) === JSON.stringify({ ...said, at: before.at }))
-        return { bill: last.id, seq: last.seq };
-    }
-    const seq = (last?.seq ?? 0) + 1;
-    const at = clock.now();
-    const { id: bill } = bills.insert({
-      order_id: order.id,
-      seq,
-      data_json: { ...said, at } as unknown as JsonValue,
-      at,
-    } as never);
-    outputs.render({ output: OUTPUT.bill, record: bill });
+    });
     return { bill, seq };
   };
 
@@ -269,7 +245,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         write: true,
         run: ({ order }) => {
           const view = orders.view(order);
-          if (view.lines.every(({ qty }) => qty === 0))
+          if (!hasDishes(view))
             throw restaurantError("CONFLICT", "Önce ürün ekleyin.");
           const { bill, seq } = billOf(view);
           if (view.status === "open")
@@ -280,18 +256,8 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
       "billing.pay": operation({
         input: z.object({
           order: id,
-          payments: z
-            .array(
-              z.object({
-                tender: id,
-                amount: money,
-                tip: money.optional(),
-                given: money.optional(),
-                share: z.string().trim().max(60).optional(),
-              })
-            )
-            .max(50),
-          ...debt,
+          payments: paymentLines,
+          ...debtTerms,
         }),
         write: true,
         run: ({ order, ...paying }) => {
@@ -316,7 +282,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
           payment: id,
           tender: id,
           reason: written,
-          ...debt,
+          ...debtTerms,
         }),
         write: true,
         run: ({ payment, tender, ...to }) => ({

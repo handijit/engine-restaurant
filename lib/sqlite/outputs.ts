@@ -121,34 +121,17 @@ const linesData = (order: OrderView): Readonly<Record<string, unknown>> => {
 
 /** The papers of money: the bill, the payment slip, the receipt, the invoice and the account. */
 const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
-  const { clock, data, orders, outputs, payments, program, services } = world;
+  const { clock, data, orders, outputs, papers, payments, program, services } =
+    world;
   const { documents, party, treasury } = services;
   const { db } = data;
 
-  const billOf = (
-    id: string
-  ): {
-    readonly seq: number;
-    readonly data: Readonly<Record<string, unknown>>;
-  } => {
-    const row = db
-      .prepare(
-        "SELECT seq, data_json AS data FROM restaurant_bill WHERE id = ?"
-      )
-      .get(id) as { seq: number; data: string } | undefined;
-    if (row === undefined)
-      throw restaurantError("NOT_FOUND", "Hesap dökümü bulunamadı.");
-    return {
-      seq: row.seq,
-      data: JSON.parse(row.data) as Readonly<Record<string, unknown>>,
-    };
-  };
   outputs.register({
     code: OUTPUT.bill,
     layouts: onRolls(OUTPUT.bill, BILL_SOURCE),
-    title: (id) => `Hesap dökümü · ${billOf(id).data["name"] as string}`,
+    title: (id) => `Hesap dökümü · ${papers.read(id).said["name"] as string}`,
     data: (id, company) => {
-      const { data: said, seq } = billOf(id);
+      const { said, seq } = papers.read(id);
       return {
         company,
         ...said,

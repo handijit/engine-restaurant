@@ -1,9 +1,30 @@
-import type { Contact, ContactId, MovementId } from "@handijitcom/domain-party";
-import { contactRecordService } from "@handijitcom/domain-party/sqlite";
+import type { TableDefinition } from "@handijitcom/data";
+import type {
+  AddressId,
+  Contact,
+  ContactId,
+  MovementId,
+} from "@handijitcom/domain-party";
+import {
+  contactRecordService,
+  PARTY_MODULE,
+} from "@handijitcom/domain-party/sqlite";
 import type { ContactRecordService } from "@handijitcom/domain-party/sqlite";
-import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
+import type { RecordService } from "@handijitcom/engine-kit";
+import {
+  fieldOf,
+  inClause,
+  operation,
+  operationTable,
+  tableView,
+  textOf,
+} from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
-import { CONTACT, restaurantError } from "@handijitcom/engine-restaurant";
+import {
+  ADDRESS,
+  CONTACT,
+  restaurantError,
+} from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import type { Accounts } from "../account";
@@ -25,6 +46,10 @@ const PAPERS = [
   {
     name: "sipariş",
     sql: "SELECT 1 FROM restaurant_order WHERE contact_id = ? AND deleted_at IS NULL",
+  },
+  {
+    name: "rezervasyon",
+    sql: "SELECT 1 FROM restaurant_reservation WHERE contact_id = ? AND deleted_at IS NULL",
   },
 ] as const;
 
@@ -59,6 +84,46 @@ const contactService = ({
   };
 };
 
+const ADDRESSES = PARTY_MODULE.tables.find(
+  ({ name }) => name === "party_contact_address"
+) as TableDefinition;
+
+const addressService = ({
+  data,
+  services: { party },
+}: RestaurantWorld): RecordService => ({
+  ...tableView(data, {
+    table: ADDRESSES,
+    joins: "JOIN party_contact c ON c.id = t.contact_id",
+    select: `t.contact_id AS contact, c.name AS contact_name, t.label AS label,
+      NULLIF(t.neighborhood, '') AS neighborhood, t.address AS address,
+      NULLIF(t.district, '') AS district, NULLIF(t.city, '') AS city,
+      NULLIF(t.access_note, '') AS access_note`,
+    name: "t.label",
+    sorts: { label: "t.label" },
+    filters: { contact: (value) => inClause("t.contact_id", value) },
+  }),
+  save: ({ id: address, values, version }, previous) => {
+    const value = fieldOf(values, previous);
+    return party.addresses.save({
+      ...(address === null
+        ? {}
+        : { id: address as AddressId, version: version as number }),
+      contactId: value("contact") as ContactId,
+      label: textOf(value("label")),
+      neighborhood: textOf(value("neighborhood")),
+      address: textOf(value("address")),
+      district: textOf(value("district")),
+      city: textOf(value("city")),
+      accessNote: textOf(value("access_note")),
+      isDelivery: true,
+    }).id;
+  },
+  remove: ({ id: address, version }) => {
+    party.addresses.remove(address as AddressId, version);
+  },
+});
+
 /** `party`: the customers and the suppliers, their accounts, and two cards made one. */
 const partyModule = (
   world: RestaurantWorld,
@@ -74,6 +139,7 @@ const partyModule = (
   };
   return {
     ...bridge(CONTACT, contacts),
+    ...bridge(ADDRESS, addressService(world)),
     ...operationTable(operations, "party", {
       "party.account.state": operation({
         input: z.object({ contact: id }),

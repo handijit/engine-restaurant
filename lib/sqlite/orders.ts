@@ -5,6 +5,7 @@ import { allocate } from "@handijitcom/decimal";
 import { createDailyCounter } from "@handijitcom/engine-kit/sqlite";
 import {
   amountOf,
+  FEE_NAME,
   ONE,
   restaurantError,
   shareOf,
@@ -116,6 +117,10 @@ type Orders = {
     parts: readonly LinePart[],
     given: GivenReason
   ) => string;
+  /** What is asked for bringing it, as a line of its own; 0 takes the line away. */
+  readonly setFee: (order: string, amount: number) => void;
+  /** Puts one more table to an order that stands on one. */
+  readonly join: (order: string, table: string) => void;
   readonly mark: (lines: readonly string[], status: PrepStatus) => void;
   readonly update: (
     order: string,
@@ -127,8 +132,11 @@ type Orders = {
   readonly nameCustomer: (order: string, contact: string) => void;
 };
 
+/** Where the line of the fee stands among the others. */
+const FEE_SORT = 100_000;
 const NOT_FOUND = "Adisyon bulunamadı.";
 const CLOSED = "Adisyon kapanmış; değiştirilemez.";
+const LEAVES = "Paket sipariş masaya ya da başka hesaba taşınmaz.";
 
 /** The order's money and its way: every change of an order and its lines is made here. */
 const createOrders = (
@@ -138,6 +146,7 @@ const createOrders = (
     catalog,
     days,
     emit,
+    feeRate,
     now,
     tickets,
   }: {
@@ -145,6 +154,8 @@ const createOrders = (
     readonly catalog: Catalog;
     readonly days: BusinessDays;
     readonly emit: (event: LineEvent) => void;
+    /** The VAT of bringing (`Pct2`): it follows what is brought. */
+    readonly feeRate: () => number;
     readonly now: () => string;
     readonly tickets: Tickets;
   }
@@ -217,6 +228,23 @@ const createOrders = (
       throw restaurantError("NOT_FOUND", "Satır bulunamadı.");
     return line;
   };
+  /** A line of the menu: what is asked for bringing changes with the delivery. */
+  const dishOf = (id: string): LineRow => {
+    const line = lineOf(id);
+    if (line.product_id === null)
+      throw restaurantError(
+        "WRONG_STATUS",
+        "Teslimat ücreti, teslimat bilgilerinden değiştirilir."
+      );
+    return line;
+  };
+  /** An order whose place in the house may change. */
+  const atPlace = (id: string): OrderRow => {
+    const order = editable(id);
+    if (order.kind === "delivery" || order.kind === "pickup")
+      throw restaurantError("WRONG_STATUS", LEAVES);
+    return order;
+  };
   const allOf = (order: string): readonly LineRow[] =>
     lines.list({
       where: "order_id = ?",
@@ -251,7 +279,8 @@ const createOrders = (
     (
       db
         .prepare(
-          "SELECT COALESCE(MAX(sort), 0) + 1 AS next FROM restaurant_order_line WHERE order_id = ?"
+          `SELECT COALESCE(MAX(sort), 0) + 1 AS next FROM restaurant_order_line
+            WHERE order_id = ? AND product_id IS NOT NULL`
         )
         .get(order) as { next: number }
     ).next;
@@ -594,7 +623,7 @@ const createOrders = (
   };
 
   const voidLine: Orders["voidLine"] = ({ line: id, qty }, given) => {
-    const line = lineOf(id);
+    const line = dishOf(id);
     const order = editable(line.order_id);
     if (line.prep_status === "draft")
       throw restaurantError(
@@ -624,8 +653,8 @@ const createOrders = (
   const merge: Orders["merge"] = (fromId, intoId) => {
     if (fromId === intoId)
       throw restaurantError("INVALID", "Başka bir adisyon seçin.", "into");
-    const from = editable(fromId);
-    const into = editable(intoId);
+    const from = atPlace(fromId);
+    const into = atPlace(intoId);
     if (view(fromId).paid !== 0)
       throw restaurantError(
         "CONFLICT",
@@ -651,6 +680,40 @@ const createOrders = (
       staffId: into.waiter_id,
     });
     return tickets.moved(before.name, headOf(intoId), waitingAt(intoId));
+  };
+
+  const setFee: Orders["setFee"] = (id, amount) => {
+    const line = allOf(id).find(
+      ({ product_id, void_of_id }) => product_id === null && void_of_id === null
+    );
+    if ((line?.amount ?? 0) === amount) return;
+    const order = editable(id);
+    if (amount === 0 && line !== undefined) lines.remove(line.id, line.version);
+    else if (line !== undefined)
+      patch(line, { list_price: amount, unit_price: amount, amount });
+    else {
+      const at = now();
+      lines.insert({
+        order_id: id,
+        // After every dish, whenever it is ordered.
+        sort: FEE_SORT,
+        name: FEE_NAME,
+        kitchen_name: FEE_NAME,
+        tax_rate: feeRate(),
+        options_json: [],
+        qty: ONE,
+        list_price: amount,
+        unit_price: amount,
+        amount,
+        discount: 0,
+        // The kitchen has nothing to do with it.
+        prep_status: "served",
+        sent_at: at,
+        served_at: at,
+      });
+    }
+    covered(id);
+    reopen(order);
   };
 
   /** The stations that still make something of an order. */
@@ -716,8 +779,13 @@ const createOrders = (
     send,
     voidLine,
     merge,
+    setFee,
+    join: (id, table) => {
+      editable(id);
+      seat(id, table);
+    },
     change: (id, { course, delta, held, note }) => {
-      const line = lineOf(id);
+      const line = dishOf(id);
       editable(line.order_id);
       if (line.prep_status !== "draft")
         throw restaurantError(
@@ -746,7 +814,7 @@ const createOrders = (
       covered(line.order_id);
     },
     drop: (id) => {
-      const line = lineOf(id);
+      const line = dishOf(id);
       const order = editable(line.order_id);
       if (line.prep_status !== "draft")
         throw restaurantError(
@@ -756,12 +824,14 @@ const createOrders = (
       for (const row of [...partsOf(id), line])
         lines.remove(row.id, row.version);
       covered(order.id);
-      if (allOf(order.id).length > 0) return;
+      if (allOf(order.id).some(({ product_id }) => product_id !== null)) return;
+      // Bringing alone is no order.
+      setFee(order.id, 0);
       for (const row of seatsOf(order.id)) seats.remove(row.id, row.version);
       close(order, "cancelled");
     },
     comp: ({ line: id, qty }, given) => {
-      const line = lineOf(id);
+      const line = dishOf(id);
       const order = editable(line.order_id);
       const isComp = given !== null;
       if (line.is_comp === isComp) return;
@@ -788,6 +858,7 @@ const createOrders = (
         (line) =>
           line.void_of_id === null &&
           line.menu_line_id === null &&
+          line.product_id !== null &&
           !line.is_comp &&
           (asked === null || asked.includes(line.id))
       );
@@ -826,7 +897,7 @@ const createOrders = (
       covered(id);
     },
     price: (id, unitPrice, given) => {
-      const line = lineOf(id);
+      const line = dishOf(id);
       const order = editable(line.order_id);
       const reason = audit.reasonOf("price_override", given);
       const before = leftOf(line);
@@ -854,7 +925,7 @@ const createOrders = (
       covered(order.id);
     },
     moveTable: (id, table) => {
-      const order = editable(id);
+      const order = atPlace(id);
       const before = headOf(id);
       release(id, now());
       seat(id, table);
@@ -871,7 +942,7 @@ const createOrders = (
       return tickets.moved(before.name, after, waitingAt(id));
     },
     moveLines: (id, parts, to) => {
-      const order = editable(id);
+      const order = atPlace(id);
       const target =
         "order" in to
           ? to.order
@@ -883,10 +954,10 @@ const createOrders = (
             }));
       if (target === id)
         throw restaurantError("INVALID", "Başka bir masa seçin.", "table");
-      reopen(editable(target));
+      reopen(atPlace(target));
       let sort = nextSort(target);
       for (const { line, qty } of parts) {
-        const given = lineOf(line);
+        const given = dishOf(line);
         if (given.order_id !== id)
           throw restaurantError("NOT_FOUND", "Satır bulunamadı.");
         const moved = portionOff(given, qty);
@@ -909,12 +980,6 @@ const createOrders = (
     },
     cancel: (id, given) => {
       const order = editable(id);
-      const rows = allOf(id).filter(
-        (line) => line.void_of_id === null && line.menu_line_id === null
-      );
-      const sent = rows.filter(
-        (line) => line.prep_status !== "draft" && leftOf(line).qty > 0
-      );
       const reason = audit.reasonOf("cancel", given);
       const head = headOf(id);
       const { paid, total } = view(id);
@@ -923,6 +988,13 @@ const createOrders = (
           "CONFLICT",
           "Ödeme alınmış; iptal etmeden önce ödemeyi geri alın."
         );
+      setFee(id, 0);
+      const rows = allOf(id).filter(
+        (line) => line.void_of_id === null && line.menu_line_id === null
+      );
+      const sent = rows.filter(
+        (line) => line.prep_status !== "draft" && leftOf(line).qty > 0
+      );
       const gone = sent.flatMap((line) =>
         takeBack(line, leftOf(line).qty, reason)
       );

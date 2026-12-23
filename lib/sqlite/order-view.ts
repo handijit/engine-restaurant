@@ -32,7 +32,7 @@ type LineRow = {
   readonly version: number;
   readonly order_id: string;
   readonly sort: number;
-  readonly product_id: string;
+  readonly product_id: string | null;
   readonly portion_id: string | null;
   readonly name: string;
   readonly portion: string;
@@ -115,6 +115,7 @@ const createOrderView = ({
         return {
           id: row.id,
           productId: row.product_id,
+          isFee: row.product_id === null,
           name: row.name,
           portion: row.portion,
           options: row.options_json,

@@ -15,15 +15,18 @@ import { billingModule } from "./modules/billing";
 import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
+import { deliveryModule } from "./modules/delivery";
 import { floorModule } from "./modules/floor";
 import { kitchenModule } from "./modules/kitchen";
 import { ordersModule } from "./modules/orders";
 import { partyModule } from "./modules/party";
+import { reservationsModule } from "./modules/reservations";
 import { sampleModule } from "./modules/sample";
 import { shellModule } from "./modules/shell";
 import { staffModule } from "./modules/staff";
 import { transferModule } from "./modules/transfer";
 import { treasuryModule } from "./modules/treasury";
+import { registerDeliveryPapers } from "./delivery-papers";
 import { registerOutputs } from "./outputs";
 import { installPresets } from "./presets";
 import { ENGINE } from "./schema";
@@ -88,6 +91,7 @@ const createRestaurantDataHost = ({
       });
       const accounts = createAccounts(world);
       registerOutputs(world, accounts);
+      registerDeliveryPapers(world);
       const operations = {
         ...coreModule(world),
         ...staffModule(world),
@@ -98,6 +102,8 @@ const createRestaurantDataHost = ({
         ...treasuryModule(world),
         ...ordersModule(world),
         ...billingModule(world),
+        ...deliveryModule(world),
+        ...reservationsModule(world),
         ...shellModule(world, { sources: [], hasRecords: () => false }),
         ...dashboardModule(world),
         ...transferModule(world),

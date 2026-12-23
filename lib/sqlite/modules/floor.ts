@@ -1,4 +1,5 @@
 import { createStore } from "@handijitcom/data/sqlite";
+import { addMinutes } from "@handijitcom/domain-scheduling";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
   inClause,
@@ -16,7 +17,7 @@ import {
 import type { PlanTable } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
-import { minutesSince, nothing } from "../input";
+import { minutesSince, nothing, wallNow } from "../input";
 import { freeKey, placeSort } from "../names";
 import { RESTAURANT_TABLE } from "../schema";
 import type { RestaurantWorld } from "../world";
@@ -50,6 +51,7 @@ const hallRecord = ({ data }: RestaurantWorld): RecordService =>
   });
 
 const tableRow = ({
+  clock,
   data,
   services: { scheduling },
 }: RestaurantWorld): RecordService => {
@@ -95,6 +97,20 @@ const tableRow = ({
           "CONFLICT",
           "Masada açık adisyon var; önce hesabı kapatın."
         );
+      if (
+        data.db
+          .prepare(
+            `SELECT 1 FROM restaurant_reservation_table m JOIN restaurant_reservation r
+              ON r.id = m.reservation_id AND r.deleted_at IS NULL
+              WHERE m.table_id = ? AND m.deleted_at IS NULL
+                AND r.status IN ('booked', 'confirmed') AND r.starts_at > ?`
+          )
+          .get(id, wallNow(clock.now())) !== undefined
+      )
+        throw restaurantError(
+          "CONFLICT",
+          "Masaya rezervasyon yazılmış; önce rezervasyonun masasını değiştirin."
+        );
     },
     write: ({ previous, value }) => {
       const name = value("name") as string;
@@ -136,7 +152,7 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
   );
   const table = tableRow(world);
   const withOrders = (
-    rows: readonly Omit<PlanTable, "order">[]
+    rows: readonly Omit<PlanTable, "order" | "reserved">[]
   ): readonly PlanTable[] => {
     const long = settings.read(SETTING.longOpen) as number;
     const now = clock.now();
@@ -172,7 +188,41 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
         ];
       })
     );
-    return rows.map((row) => ({ ...row, order: open.get(row.id) ?? null }));
+    const wall = wallNow(now);
+    const before = settings.read(SETTING.reservedBefore) as number;
+    // The nearest one first: it is the one the table shows.
+    const kept = new Map(
+      (
+        data.db
+          .prepare(
+            `SELECT m.table_id AS tableId, r.id AS id, substr(r.starts_at, 12) AS at, c.name AS name,
+                r.guests AS guests, r.starts_at AS startsAt, r.minutes AS minutes
+              FROM restaurant_reservation_table m
+              JOIN restaurant_reservation r ON r.id = m.reservation_id AND r.deleted_at IS NULL
+              JOIN party_contact c ON c.id = r.contact_id
+              WHERE m.deleted_at IS NULL AND r.status IN ('booked', 'confirmed')
+                AND r.starts_at BETWEEN ? AND ? ORDER BY r.starts_at DESC`
+          )
+          .all(
+            addMinutes(wall, -1_440),
+            addMinutes(wall, before)
+          ) as (NonNullable<PlanTable["reserved"]> & {
+          tableId: string;
+          startsAt: string;
+          minutes: number;
+        })[]
+      )
+        .filter(({ minutes, startsAt }) => addMinutes(startsAt, minutes) > wall)
+        .map(({ at, guests, id, name, tableId }) => [
+          tableId,
+          { id, at, name, guests },
+        ])
+    );
+    return rows.map((row) => ({
+      ...row,
+      order: open.get(row.id) ?? null,
+      reserved: kept.get(row.id) ?? null,
+    }));
   };
   return {
     ...bridge(HALL, hallRecord(world)),
@@ -193,7 +243,7 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
                 `SELECT id, version, hall_id AS hallId, name, capacity, shape, x, y
                 FROM restaurant_table WHERE deleted_at IS NULL ORDER BY y, x, name_sort`
               )
-              .all() as Omit<PlanTable, "order">[]
+              .all() as Omit<PlanTable, "order" | "reserved">[]
           ),
         }),
       }),

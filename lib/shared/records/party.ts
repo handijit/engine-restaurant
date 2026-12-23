@@ -46,5 +46,81 @@ const CONTACT = defineRecord({
   },
 });
 
+/** Adres (`party.address`): where an order is brought to; a customer may have several. */
+const ADDRESS = defineRecord({
+  id: "address",
+  module: "delivery",
+  class: "main",
+  channel: "party.address",
+  terms: { one: "address", many: "address.plural" },
+  fields: {
+    contact: {
+      kind: "ref",
+      label: { term: "contact" },
+      record: "contact",
+      display: "name",
+      required: true,
+    },
+    label: {
+      kind: "text",
+      label: "Adres adı",
+      required: true,
+      maxLength: 60,
+      default: "Ev",
+      search: true,
+      help: "Ev, İş gibi.",
+    },
+    neighborhood: { kind: "text", label: "Mahalle", maxLength: 80 },
+    address: {
+      kind: "text",
+      label: "Adres",
+      required: true,
+      multiline: true,
+      maxLength: 300,
+      search: true,
+      help: "Cadde, sokak, bina, kat ve daire.",
+    },
+    district: { kind: "text", label: "İlçe", maxLength: 60 },
+    city: { kind: "text", label: "İl", maxLength: 60 },
+    access_note: {
+      kind: "text",
+      label: "Adres tarifi",
+      multiline: true,
+      maxLength: 300,
+      help: "Kuryeye yazılır: zil, kapı kodu, yakındaki yer.",
+    },
+  },
+  title: "label",
+  list: {
+    columns: [
+      { field: "label" },
+      { field: "address", sortable: false },
+      { field: "neighborhood", sortable: false },
+    ],
+    defaultSort: { field: "label", direction: "asc" },
+    filters: [
+      {
+        id: "contact",
+        label: { term: "contact" },
+        field: "contact",
+        kind: "ref",
+      },
+    ],
+  },
+  import: false,
+  export: {
+    columns: [
+      "contact",
+      "label",
+      "neighborhood",
+      "address",
+      "district",
+      "city",
+      "access_note",
+    ],
+  },
+  print: false,
+});
+
 export type { ContactKindId };
-export { CONTACT, CONTACT_KINDS };
+export { ADDRESS, CONTACT, CONTACT_KINDS };

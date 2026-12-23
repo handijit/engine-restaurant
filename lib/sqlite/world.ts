@@ -23,7 +23,7 @@ import type {
   OperationWorld,
   SettingStore,
 } from "@handijitcom/engine-kit/sqlite";
-import { SETTING_DEFAULTS } from "@handijitcom/engine-restaurant";
+import { SETTING, SETTING_DEFAULTS } from "@handijitcom/engine-restaurant";
 import type { RestaurantProgramDefinition } from "@handijitcom/engine-restaurant";
 
 import { createAudit } from "./audit";
@@ -32,10 +32,16 @@ import { createBusinessDays } from "./business-day";
 import type { BusinessDays } from "./business-day";
 import { createCatalog } from "./catalog";
 import type { Catalog } from "./catalog";
+import { createCouriers } from "./couriers";
+import type { Couriers } from "./couriers";
+import { createDeliveries } from "./deliveries";
+import type { Deliveries } from "./deliveries";
 import { createOrderList } from "./order-list";
 import type { OrderList } from "./order-list";
 import { createOrders } from "./orders";
 import type { Orders } from "./orders";
+import { createPapers } from "./papers";
+import type { Papers } from "./papers";
 import { createPayments } from "./payments";
 import type { Payments } from "./payments";
 import { createTickets } from "./tickets";
@@ -83,6 +89,11 @@ type RestaurantWorld = EngineWorld & {
   /** The orders' money: payments, debts and what is given back. */
   readonly payments: Payments;
   readonly tips: Tips;
+  /** The orders that leave the place, and the couriers' cash. */
+  readonly deliveries: Deliveries;
+  readonly couriers: Couriers;
+  /** The bills and the address slips, each kept as it was printed. */
+  readonly papers: Papers;
   /** The domain packages' services. */
   readonly services: RestaurantServices;
   /**
@@ -117,6 +128,10 @@ const createWorld = (
   const audit = createAudit(data, { clock, days });
   const catalog = createCatalog(data, days);
   const services = createServices(context, clock);
+  const settings = createSettingStore(data, {
+    table: SETTING_TABLE,
+    defaults: SETTING_DEFAULTS,
+  });
   const till = createTill(data, { days, treasury: services.treasury });
   const orders = createOrders(data, {
     audit,
@@ -124,9 +139,18 @@ const createWorld = (
     days,
     now: clock.now,
     emit: context.events.emit as never,
+    feeRate: () => settings.read(SETTING.vatFood) as number,
     tickets: createTickets(data, clock.now),
   });
-  const money = { audit, days, now: clock.now, orders, services, till };
+  const outputs = createOutputs({
+    data,
+    store: createDocTemplateStore(data),
+    company: () => companyLetterhead(data),
+    stylesheet,
+  });
+  const work = { audit, days, now: clock.now, orders, services, till };
+  const deliveries = createDeliveries(data, { ...work, settings });
+  const money = { ...work, deliveries };
   return {
     ...engine,
     definition,
@@ -135,16 +159,8 @@ const createWorld = (
     operations,
     takeBack,
     clock,
-    settings: createSettingStore(data, {
-      table: SETTING_TABLE,
-      defaults: SETTING_DEFAULTS,
-    }),
-    outputs: createOutputs({
-      data,
-      store: createDocTemplateStore(data),
-      company: () => companyLetterhead(data),
-      stylesheet,
-    }),
+    settings,
+    outputs,
     days,
     audit,
     catalog,
@@ -153,6 +169,9 @@ const createWorld = (
     till,
     payments: createPayments(data, money),
     tips: createTips(data, money),
+    deliveries,
+    couriers: createCouriers(data, money),
+    papers: createPapers(data, { now: clock.now, outputs }),
     services,
     bridge: (record, service) => {
       records.set(record.id, service);

@@ -51,6 +51,13 @@ const TILL_KINDS = (
     ["tip_return", "Bahşiş ödemesi", "out", false],
     ["cash_in", "Kasaya para koyma", "in", false],
     ["cash_out", "Kasadan para alma", "out", false],
+    // What a courier takes from the till and hands over to it: two sides of one move.
+    ["courier_float", "Kuryeye para üstü", "out", false],
+    ["courier_float_in", "Kasadan alınan para üstü", "in", false],
+    ["courier_handover", "Kasaya teslim", "out", false],
+    ["courier_handover_in", "Kuryeden teslim alınan", "in", false],
+    ["courier_short", "Kurye hesabı eksiği", "out", true],
+    ["courier_over", "Kurye hesabı fazlası", "in", true],
   ] as const
 ).map(([id, label, sign, pnl]) => ({
   id,

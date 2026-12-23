@@ -23,6 +23,7 @@ const BUSINESS_KINDS: readonly SetupKind[] = Object.freeze([
     label: "Kafe",
     description: "Hızlı satış ve masa bir arada.",
     start: "sale",
+    without: ["reservations"],
     terms: COUNTER_WORDS,
   },
   {
@@ -30,7 +31,7 @@ const BUSINESS_KINDS: readonly SetupKind[] = Object.freeze([
     label: "Fast food",
     description: "Tezgâhta satış, sipariş numarası ve paket.",
     start: "sale",
-    without: ["floor"],
+    without: ["floor", "reservations"],
     terms: COUNTER_WORDS,
   },
 ]);

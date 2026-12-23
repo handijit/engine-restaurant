@@ -1,0 +1,146 @@
+import { searchWords } from "@handijitcom/data";
+import type { DataContext, SqlValue } from "@handijitcom/data/sqlite";
+import type { DeliveryView } from "@handijitcom/engine-restaurant";
+
+/** The tabs of Paket servis. */
+const DELIVERY_TABS = [
+  "new",
+  "preparing",
+  "on_the_way",
+  "delivered",
+  "all",
+] as const;
+type DeliveryTab = (typeof DELIVERY_TABS)[number];
+
+type DeliveryQuery = {
+  readonly tab?: DeliveryTab | undefined;
+  readonly order?: string | undefined;
+  readonly search?: string | undefined;
+  readonly offset?: number | undefined;
+  readonly limit?: number | undefined;
+};
+type DeliveryList = {
+  readonly list: (query: DeliveryQuery) => {
+    readonly rows: readonly DeliveryView[];
+    readonly total: number;
+  };
+  readonly counts: () => Readonly<Record<string, number>>;
+};
+
+/** The dishes of an order that are made somewhere and were not taken back whole. */
+const dishes = (where: string): string =>
+  `EXISTS (SELECT 1 FROM restaurant_order_line l WHERE l.order_id = o.id AND l.deleted_at IS NULL
+    AND l.product_id IS NOT NULL AND l.void_of_id IS NULL AND ${where}
+    AND l.qty + COALESCE((SELECT SUM(v.qty) FROM restaurant_order_line v
+      WHERE v.void_of_id = l.id AND v.deleted_at IS NULL), 0) > 0)`;
+
+/** Where it stands: what is written of it, and before it leaves what the kitchen says. */
+const STATUS_SQL = `CASE WHEN o.status = 'cancelled' THEN 'cancelled'
+  WHEN d.status <> 'waiting' THEN d.status
+  WHEN NOT ${dishes("l.prep_status <> 'draft'")} THEN 'new'
+  WHEN ${dishes("l.prep_status IN ('draft', 'sent')")} THEN 'preparing' ELSE 'ready' END`;
+/** What is going on, and what arrived on the open day; the rest is under "Tümü". */
+const TAB_SQL: Readonly<Record<DeliveryTab, string>> = {
+  new: "status = 'new'",
+  preparing: "status IN ('preparing', 'ready')",
+  on_the_way: "status IN ('on_the_way', 'returned')",
+  delivered:
+    "status = 'delivered' AND day IN (SELECT id FROM restaurant_business_day WHERE status = 'open')",
+  all: "1 = 1",
+};
+const ROWS = `(SELECT d.id AS id, o.id AS orderId, o.no AS no, o.kind = 'pickup' AS isPickup,
+    ${STATUS_SQL} AS status, d.business_day_id AS day,
+    c.id AS contactId, c.name AS contact, NULLIF(c.phone_e164, '') AS phone,
+    c.search || ' ' || CAST(o.no AS TEXT) || ' ' || lower(o.external_ref) AS search,
+    d.address_id AS addressId, d.address AS address, d.address_note AS addressNote,
+    z.id AS zoneId, z.name AS zone, COALESCE(z.min_order, 0) AS minOrder,
+    o.channel AS channel, o.external_ref AS externalRef, o.note AS note,
+    d.courier_id AS courierId, e.name AS courier, o.opened_at AS openedAt, d.due_at AS dueAt,
+    d.out_at AS outAt, d.delivered_at AS deliveredAt,
+    COALESCE((SELECT SUM(CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END)
+      FROM restaurant_order_line l WHERE l.order_id = o.id AND l.deleted_at IS NULL), 0) AS total,
+    COALESCE((SELECT SUM(y.amount) FROM restaurant_payment y WHERE y.order_id = o.id), 0) AS paid,
+    ${dishes("l.prep_status = 'draft'")} AS hasUnsent
+  FROM restaurant_delivery d JOIN restaurant_order o ON o.id = d.order_id
+  JOIN party_contact c ON c.id = o.contact_id
+  LEFT JOIN restaurant_delivery_zone z ON z.id = d.zone_id
+  LEFT JOIN employee_staff e ON e.id = d.courier_id
+  WHERE d.deleted_at IS NULL AND o.deleted_at IS NULL)`;
+
+type Raw = Omit<DeliveryView, "due" | "hasUnsent" | "isLate" | "isPickup"> & {
+  readonly day: string;
+  readonly search: string;
+  readonly paid: number;
+  readonly isPickup: number;
+  readonly hasUnsent: number;
+};
+
+/** The orders that leave the place, the ones that wait the longest first. */
+const createDeliveryList = (
+  { db }: Pick<DataContext, "db">,
+  now: () => string
+): DeliveryList => {
+  const viewOf = ({
+    day: _day,
+    hasUnsent,
+    isPickup,
+    paid,
+    search: _search,
+    ...row
+  }: Raw): DeliveryView => ({
+    ...row,
+    isPickup: isPickup === 1,
+    hasUnsent: hasUnsent === 1,
+    due: row.total - paid,
+    isLate:
+      row.dueAt !== null &&
+      row.dueAt < now() &&
+      row.status !== "delivered" &&
+      row.status !== "cancelled",
+  });
+  return {
+    list: ({ limit = 100, offset = 0, order, search = "", tab = "all" }) => {
+      const where = [TAB_SQL[tab]];
+      const params: SqlValue[] = [];
+      if (order !== undefined) {
+        where.push("orderId = ?");
+        params.push(order);
+      }
+      for (const word of searchWords(search)) {
+        where.push("search LIKE ?");
+        params.push(`%${word}%`);
+      }
+      const filter = `FROM ${ROWS} WHERE ${where.join(" AND ")}`;
+      const isDone = tab === "all" || tab === "delivered";
+      return {
+        total: (
+          db.prepare(`SELECT COUNT(*) AS total ${filter}`).get(...params) as {
+            total: number;
+          }
+        ).total,
+        rows: (
+          db
+            .prepare(
+              `SELECT * ${filter} ORDER BY openedAt ${isDone ? "DESC" : "ASC"}, no ${isDone ? "DESC" : "ASC"}
+                LIMIT ? OFFSET ?`
+            )
+            .all(...params, limit, offset) as Raw[]
+        ).map(viewOf),
+      };
+    },
+    counts: () =>
+      db
+        .prepare(
+          `SELECT ${DELIVERY_TABS.filter((tab) => tab !== "all")
+            .map(
+              (tab) =>
+                `COALESCE(SUM(CASE WHEN ${TAB_SQL[tab]} THEN 1 ELSE 0 END), 0) AS ${tab}`
+            )
+            .join(", ")} FROM ${ROWS}`
+        )
+        .get() as Record<string, number>,
+  };
+};
+
+export type { DeliveryList, DeliveryTab };
+export { createDeliveryList, DELIVERY_TABS };

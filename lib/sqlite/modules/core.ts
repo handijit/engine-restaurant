@@ -9,13 +9,14 @@ import {
 } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
+  OUT_OF_ZONE_RULES,
   ROLL_PAPERS,
   REASON,
   restaurantError,
   SETTING,
   STOCK_REASONS,
 } from "@handijitcom/engine-restaurant";
-import type { RollPaper } from "@handijitcom/engine-restaurant";
+import type { OutOfZoneRule, RollPaper } from "@handijitcom/engine-restaurant";
 import type { ReasonKind } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
@@ -49,6 +50,11 @@ const RULES: Readonly<Record<string, z.ZodType>> = {
   [SETTING.vatFood]: rate,
   [SETTING.vatAlcohol]: rate,
   [SETTING.longOpen]: z.number().int().min(1).max(1_440),
+  [SETTING.outOfZone]: z.enum(
+    OUT_OF_ZONE_RULES.map(({ value }) => value) as [OutOfZoneRule]
+  ),
+  [SETTING.reservedBefore]: z.number().int().min(0).max(720),
+  [SETTING.reservedFor]: z.number().int().min(15).max(1_440),
   [SETTING.printers]: z.object({
     receipt: z.object({ printer, paper }),
     stations: z.record(
@@ -116,6 +122,7 @@ const coreModule = (world: RestaurantWorld): OperationTable => {
     operations,
     outputs,
     program,
+    services,
     settings,
     takeBack,
     undo,
@@ -177,6 +184,13 @@ const coreModule = (world: RestaurantWorld): OperationTable => {
               "Ardından başka bir değişiklik yapıldı; bu değişiklik artık geri alınmaz."
             );
           undo.undo();
+          // Which table is taken when is worked out from the reservations, never undone itself.
+          if (
+            data.journal
+              .read({ after: last.from, limit: last.to - last.from })
+              .some(({ table }) => table === "scheduling_appointment")
+          )
+            services.scheduling.rebuild();
           return { label: last.label };
         },
       }),
