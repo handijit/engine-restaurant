@@ -1,12 +1,12 @@
 import { uniqueKey } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
-import { lineAmount } from "@handijitcom/decimal";
 import type { Kurus, Pct2, Price4, Qty4 } from "@handijitcom/decimal";
 import type { CommercialDocument } from "@handijitcom/domain-commercial-document";
 import type { MovementId } from "@handijitcom/domain-treasury";
 import type { CompanyClock } from "@handijitcom/engine-kit/sqlite";
 import {
+  goodsLineTotal,
   omit,
   ONE,
   qtyText,
@@ -165,7 +165,6 @@ const createGoods = (
           "lines"
         );
       const factor = packOf(material, pack);
-      const amount = lineAmount(qty as Qty4, unitPrice as Price4) as number;
       const net = pricesIncludeVat
         ? (unitPrice * ONE) / (ONE + vatRate)
         : unitPrice;
@@ -177,9 +176,7 @@ const createGoods = (
         qty,
         unit_price: unitPrice,
         vat_rate: vatRate,
-        total: pricesIncludeVat
-          ? amount
-          : amount + Math.round((amount * vatRate) / ONE),
+        total: goodsLineTotal({ pricesIncludeVat, qty, unitPrice, vatRate }),
         unit_cost: Math.round((net * ONE) / factor),
         expiresOn: material.expires ? expiresOn : null,
       };
@@ -358,8 +355,11 @@ const createGoods = (
           lot_id:
             expiresOn === null
               ? null
-              : (stock.lots.find(row.material.id as never, expiresOn)?.id ??
-                null),
+              : (
+                  stock.lots.find(row.material.id as never, expiresOn) as {
+                    id: string;
+                  }
+                ).id,
         }))
       );
       for (const { material, unit_cost } of rows)

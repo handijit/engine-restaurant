@@ -162,7 +162,7 @@ const CAMPAIGN = defineRecord({
   },
   print: false,
   rules: ({ buy, kind, pay, time_from, time_to, valid_from, valid_to }) => [
-    ...(kind === "buy_pay" && (pay ?? 0) >= (buy ?? 0)
+    ...(kind === "buy_pay" && Number(pay) >= Number(buy)
       ? [{ field: "pay" as const, message: "Alınan adetten az olmalı." }]
       : []),
     ...((time_from ?? null) === null && (time_to ?? null) !== null

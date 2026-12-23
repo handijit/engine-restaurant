@@ -1,3 +1,6 @@
+import { lineAmount } from "@handijitcom/decimal";
+import type { Price4, Qty4 } from "@handijitcom/decimal";
+
 /** What a material is counted in: its own unit, and the smaller one a recipe is written in. */
 const MATERIAL_UNITS = Object.freeze([
   { value: "kg", label: "Kilogram (kg)", small: "g", parts: 1_000 },
@@ -8,7 +11,9 @@ const MATERIAL_UNITS = Object.freeze([
 type MaterialUnit = (typeof MATERIAL_UNITS)[number]["value"];
 
 const unitOf = (unit: string): (typeof MATERIAL_UNITS)[number] =>
-  MATERIAL_UNITS.find(({ value }) => value === unit) ?? MATERIAL_UNITS[2];
+  MATERIAL_UNITS.find(
+    ({ value }) => value === unit
+  ) as (typeof MATERIAL_UNITS)[number];
 
 /** A quantity (`Qty4`) as a sentence writes it: 1,5 kg. */
 const qtyText = (qty: number, unit = ""): string =>
@@ -18,6 +23,25 @@ const qtyText = (qty: number, unit = ""): string =>
 const smallText = (qty: number, unit: string): string => {
   const { parts, small } = unitOf(unit);
   return `${((qty * parts) / 10_000).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${small}`;
+};
+
+/** What a line of a supplier's paper comes to with its VAT, in kuruş. */
+const goodsLineTotal = ({
+  pricesIncludeVat,
+  qty,
+  unitPrice,
+  vatRate,
+}: {
+  readonly qty: number;
+  /** `Price4`, of one of what it is bought in. */
+  readonly unitPrice: number;
+  readonly vatRate: number;
+  readonly pricesIncludeVat: boolean;
+}): number => {
+  const amount = lineAmount(qty as Qty4, unitPrice as Price4) as number;
+  return pricesIncludeVat
+    ? amount
+    : amount + Math.round((amount * vatRate) / 10_000);
 };
 
 /** How a material stands, the most pressing first. */
@@ -43,6 +67,7 @@ type CountStatus = (typeof COUNT_STATUSES)[number]["value"];
 export type { CountStatus, MaterialUnit, StockState };
 export {
   COUNT_STATUSES,
+  goodsLineTotal,
   MATERIAL_UNITS,
   qtyText,
   smallText,

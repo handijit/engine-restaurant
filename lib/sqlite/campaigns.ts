@@ -97,7 +97,7 @@ const createCampaigns = (
           orderedAt
         ).applied)
           for (const { amount, key } of given)
-            if (amount > 0) off.set(key, { id: ruleId, name, amount });
+            off.set(key, { id: ruleId, name, amount });
       }
       return off;
     },

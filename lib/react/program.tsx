@@ -20,9 +20,13 @@ import { DevicesProvider } from "./devices";
 import { HELP } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
+import { CampaignPage, CampaignsPage } from "./pages/CampaignPages";
+import { CountPage } from "./pages/CountPage";
 import { DeliveryPage } from "./pages/DeliveryPage";
+import { GoodsPage, ReceivePage } from "./pages/GoodsPages";
 import { KitchenPage } from "./pages/KitchenPage";
 import { InvoicePage } from "./pages/InvoicePage";
+import { MaterialPage } from "./pages/MaterialPage";
 import { MenuPage } from "./pages/MenuPage";
 import { OrderPage } from "./pages/OrderPage";
 import { SalePage, TablePage } from "./pages/OrderPages";
@@ -33,6 +37,7 @@ import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
 import { ReservationsPage } from "./pages/ReservationsPage";
 import { SettingsScreen } from "./pages/SettingsScreen";
 import { StaffPage } from "./pages/StaffPage";
+import { StockPage } from "./pages/StockPage";
 import { TablesPage } from "./pages/TablesPage";
 import { TodayPage } from "./pages/TodayPage";
 import type { Route } from "./routes";
@@ -172,8 +177,33 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
             key={route.id}
             id={route.id}
             isMenu={route.isMenu === true}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
+      case "stock":
+        return (
+          <StockPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "material":
+        return <MaterialPage key={route.id} id={route.id} />;
+      case "receive":
+        return <ReceivePage />;
+      case "goods":
+        return <GoodsPage key={route.id} id={route.id} />;
+      case "count":
+        return <CountPage key={route.id} id={route.id} />;
+      case "campaigns":
+        return (
+          <CampaignsPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "campaign":
+        return <CampaignPage key={route.id} id={route.id} />;
       case "cash":
         return (
           <CashPage

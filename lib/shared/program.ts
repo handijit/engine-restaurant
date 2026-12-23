@@ -15,6 +15,8 @@ const MENU_ITEMS = Object.freeze([
   "delivery",
   "reservations",
   "menu",
+  "stock",
+  "campaigns",
   "people",
   "cash",
   "staff",
@@ -29,6 +31,8 @@ const MENU_MODULES: Partial<Readonly<Record<MenuItemId, string>>> =
     tables: "floor",
     delivery: "delivery",
     reservations: "reservations",
+    stock: "inventory",
+    campaigns: "pricing",
   });
 
 const isInMenu = (item: MenuItemId, modules: readonly string[]): boolean => {

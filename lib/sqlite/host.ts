@@ -31,6 +31,7 @@ import { staffModule } from "./modules/staff";
 import { transferModule } from "./modules/transfer";
 import { treasuryModule } from "./modules/treasury";
 import { registerDeliveryPapers } from "./delivery-papers";
+import { registerStockPapers } from "./stock-papers";
 import { registerOutputs } from "./outputs";
 import { installPresets } from "./presets";
 import { ENGINE } from "./schema";
@@ -97,6 +98,7 @@ const createRestaurantDataHost = ({
       const accounts = createAccounts(world);
       registerOutputs(world, accounts);
       registerDeliveryPapers(world);
+      registerStockPapers(world);
       const operations = {
         ...coreModule(world),
         ...staffModule(world),

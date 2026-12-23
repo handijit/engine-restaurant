@@ -20,7 +20,7 @@ type Stamps = {
   /** A customer's cards: every rule they have stamps of, and every one that gives them. */
   readonly cards: (contact: string) => readonly StampCard[];
   readonly history: (contact: string) => readonly StampHistory[];
-  /** Puts a full card's gift on the order. */
+  /** Puts a full card's gift on the order, one of it. */
   readonly redeem: (order: string, rule: string, gift: NewLine) => void;
   /** Stamps what is paid for, and takes back what goes back. */
   readonly follow: (event: LineEvent) => void;
@@ -118,8 +118,8 @@ const createStamps = (
           `${EARNING} AND g.rule_id = ?1 AND (l.order_id = ?2 OR l.void_of_id IN (
             SELECT x.id FROM restaurant_order_line x WHERE x.order_id = ?2))`
         )
-        .get(rule, order) as { qty: number | null };
-      const gone = Math.max(0, Math.floor((left.qty ?? 0) / ONE)) - delta;
+        .get(rule, order) as { qty: number };
+      const gone = Math.max(0, Math.floor(left.qty / ONE)) - delta;
       if (gone < 0)
         write({
           contact_id: contact,
@@ -165,7 +165,11 @@ const createStamps = (
           `Bu kartın ödülü ${card.reward}.`,
           "line"
         );
-      const line = orders.gift(order, gift, `${card.name} ödülü`);
+      const line = orders.gift(
+        order,
+        { ...gift, qty: ONE },
+        `${card.name} ödülü`
+      );
       write({
         contact_id: contactId,
         rule_id: rule,

@@ -2,6 +2,7 @@ import type { MenuItemId } from "@handijitcom/engine-restaurant";
 import type { ReactNode } from "react";
 import {
   BarChart,
+  BoxSeam,
   Basket,
   Bicycle,
   CalendarCheck,
@@ -12,6 +13,7 @@ import {
   JournalText,
   People,
   PersonLinesFill,
+  Tags,
 } from "react-bootstrap-icons";
 
 import type { Route } from "./routes";
@@ -55,6 +57,18 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     route: { view: "menu" },
     matches: ["product"],
     icon: <JournalText />,
+  },
+  stock: {
+    label: "Stok",
+    route: { view: "stock" },
+    matches: ["material", "receive", "goods", "count"],
+    icon: <BoxSeam />,
+  },
+  campaigns: {
+    label: "Kampanyalar",
+    route: { view: "campaigns" },
+    matches: ["campaign"],
+    icon: <Tags />,
   },
   people: {
     label: "Müşteriler",

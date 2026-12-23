@@ -39,6 +39,7 @@ import { MergeDialog } from "../merge-dialog";
 import { CollectFor } from "../parts/collect";
 import { SmallList } from "../parts/small-list";
 import { ADDRESS_FIELDS } from "../delivery/destination";
+import { PersonStamps } from "../stamps";
 import type { PeopleTab, PersonTab, Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
@@ -503,6 +504,16 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
                         label: "Adresler",
                         frame: "cards" as const,
                         content: <PersonAddresses contact={id} />,
+                      },
+                    ]
+                  : []),
+                ...(has("loyalty")
+                  ? [
+                      {
+                        id: "stamps",
+                        label: "Damga kartı",
+                        frame: "cards" as const,
+                        content: <PersonStamps contact={id} />,
                       },
                     ]
                   : []),

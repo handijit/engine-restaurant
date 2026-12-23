@@ -1,4 +1,8 @@
-import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
+import {
+  ReasonDialog,
+  useEngine,
+  useLoad,
+} from "@handijitcom/app-kit/program-react";
 import {
   PatternState,
   TableCard,
@@ -17,7 +21,6 @@ import {
   EmptyState,
   Field,
   FormGridItem,
-  Input,
   MoneyInput,
   StatusBadge,
   toast,
@@ -173,57 +176,11 @@ const SettleDialog = ({
   );
 };
 
-const ReverseDialog = ({
-  onClose,
-  onDone,
-  settlement: { counted, courier, id },
-}: {
-  readonly settlement: CourierSettlement;
-  readonly onDone: () => void;
-  readonly onClose: () => void;
-}): ReactElement => {
-  const write = useWrite();
-  const [reason, setReason] = useState("");
-  return (
-    <ActionDialog
-      title="Kurye hesabını geri al"
-      description={`${courier}, ${moneyText(counted)}`}
-      submitLabel="Geri al"
-      fields={["reason"]}
-      isDirty={reason !== ""}
-      missing={reason.trim() === "" ? "Nedenini yazın." : undefined}
-      onClose={onClose}
-      onSubmit={async () => {
-        await write(
-          "delivery.settle.reverse",
-          { settlement: id, reason: reason.trim() },
-          { done: "Kurye hesabı geri alındı." }
-        );
-        onDone();
-      }}
-    >
-      {(problem) => (
-        <FormGridItem span={12}>
-          <Field label="Neden" isRequired error={problem("reason")}>
-            {(control) => (
-              <Input
-                {...control}
-                value={reason}
-                maxLength={200}
-                onChange={(event) => setReason(event.target.value)}
-              />
-            )}
-          </Field>
-        </FormGridItem>
-      )}
-    </ActionDialog>
-  );
-};
-
 /** Kurye hesapları: the cash of the doors by courier, and what was handed over today. */
 const Couriers = (): ReactElement => {
   const { call } = useEngine();
   const print = usePrintPaper();
+  const write = useWrite();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const load = useLoad(() => call<CourierState>("delivery.couriers"), []);
   const close = (): void => setDialog(null);
@@ -415,10 +372,20 @@ const Couriers = (): ReactElement => {
         />
       )}
       {dialog?.kind === "reverse" && (
-        <ReverseDialog
-          settlement={dialog.of}
-          onDone={load.reload}
+        <ReasonDialog
+          title="Kurye hesabını geri al"
+          description={`${dialog.of.courier}, ${moneyText(dialog.of.counted)}`}
+          submitLabel="Geri al"
           onClose={close}
+          onSubmit={async (reason) => {
+            await write(
+              "delivery.settle.reverse",
+              { settlement: dialog.of.id, reason },
+              { done: "Kurye hesabı geri alındı." }
+            );
+            close();
+            load.reload();
+          }}
         />
       )}
     </PatternState>

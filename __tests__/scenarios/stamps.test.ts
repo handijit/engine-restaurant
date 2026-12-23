@@ -121,6 +121,30 @@ describe("a stamp card", () => {
     expect(holders("yok")).toEqual({ total: 0, rows: [] });
   });
 
+  it("counts whole pieces, and only of its own groups", () => {
+    const place = cafe();
+    const other = place.save("catalog.group", { name: "Yemekler 2" });
+    const soup = place.product("Çorba", 80 * TL, { group: other.id });
+    place.buy(0.5);
+    expect(place.account().history).toEqual([]);
+    const order = place.order({ product: place.coffee.id }, null, {
+      kind: "counter",
+      contactId: place.guest.id,
+    });
+    const both = place.order({ product: soup.id }, order.id);
+    place.pay(both);
+    place.call("billing.refund", {
+      order: order.id,
+      lines: [{ line: both.lines[1]?.id, qty: KG }],
+      tender: place.tender("cash"),
+      reason: { reasonId: place.reason("refund") },
+    });
+    expect(place.account()).toMatchObject({
+      cards: [{ stamps: 1 }],
+      history: [{ kind: "earned" }],
+    });
+  });
+
   it("never gives alcohol, nor stamps for it", () => {
     const place = cafe();
     const beer = place.product("Bira", 150 * TL, { is_alcohol: true });

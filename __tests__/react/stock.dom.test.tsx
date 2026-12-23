@@ -1,0 +1,245 @@
+import { today } from "@handijitcom/date";
+import type { GoodsRowView } from "@handijitcom/engine-restaurant";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+
+import { KG, larder } from "../support/larder";
+import { click, fill, openProgram, takeBack } from "../support/screen";
+import { TL } from "../support/shop";
+
+const inDialog = async () => within(await screen.findByRole("dialog"));
+const submit = async (name: string): Promise<void> => {
+  fireEvent.click(await (await inDialog()).findByRole("button", { name }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+};
+const choose = async (box: string | RegExp, option: string | RegExp) => {
+  fireEvent.click(await screen.findByRole("combobox", { name: box }));
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+};
+const tab = async (name: string | RegExp): Promise<void> => {
+  fireEvent.click(await screen.findByRole("tab", { name }));
+};
+const chip = async (name: string | RegExp): Promise<void> => {
+  fireEvent.click(await screen.findByRole("radio", { name }));
+};
+
+it("adds a material, takes a delivery of it, sends a part back and takes it all back", async () => {
+  const place = larder();
+  place.at(`${today()}T12:00`);
+  place.save("party.contact", { name: "Mandıra", kind: "supplier" });
+  await openProgram("Stok", { venue: place });
+  await click("Yeni malzeme");
+  await fill(/^Ad/, "Süt");
+  await submit("Kaydet");
+  await screen.findByRole("heading", { name: "Süt" });
+  const [milk] = place.rows("inventory.material") as [{ id: string }];
+  place.save(
+    "inventory.material",
+    { packs: [{ name: "Bidon", factor: 10 * KG }], critical: 5 * KG },
+    milk as never
+  );
+
+  fireEvent.click(screen.getByRole("link", { name: "Stok" }));
+  await tab(/^Mal kabul/);
+  await click("Yeni mal kabul");
+  await choose(/^Tedarikçi/, "Mandıra");
+  await fill(/^Belge no/, "M-7");
+  await choose(/^Malzeme/, "Süt");
+  await fill(/^Gelen miktar/, "2");
+  expect(
+    (await screen.findByRole("button", { name: "Listeye ekle" })).ariaDisabled
+  ).toBe("true");
+  await fill(/^Birim fiyat/, "300");
+  await click("Listeye ekle");
+  await screen.findByText("2 Bidon");
+  await screen.findAllByText(/606,00/);
+  await click("Çıkar: Süt");
+  await screen.findByText("Henüz malzeme eklenmedi.");
+  await choose(/^Malzeme/, "Süt");
+  await choose(/^Birim(?! f)/, "kg");
+  await fill(/^Gelen miktar/, "20");
+  await fill(/^Birim fiyat/, "30");
+  await click("Listeye ekle");
+  await click("Kaydet");
+  await screen.findByRole("heading", { name: "Mal kabul M-7" });
+  await screen.findByText("Tedarikçinin hesabına yazıldı");
+  expect(place.stock(milk as never)).toBe(20);
+
+  await click("Tedarikçiye iade et");
+  await fill("İade: Süt", "5");
+  await submit("İade et");
+  await screen.findByRole("heading", { name: /^Tedarikçiye iade/ });
+  await click("Mal kabulü aç");
+  await screen.findByText("Bu mal kabulden iadeler");
+  await click("Geri al");
+  await fill(/^Neden/, "Yanlış girildi");
+  const ask = await inDialog();
+  fireEvent.click(ask.getByRole("button", { name: "Geri al" }));
+  await ask.findByText(/önce iadeyi geri alın/);
+  const [back] = place.call<{ rows: GoodsRowView[] }>("inventory.goods", {})
+    .rows as [GoodsRowView];
+  expect(back.kind).toBe("return");
+  place.call("inventory.goods.reverse", { goods: back.id, reason: "Yanlış" });
+  await submit("Geri al");
+  await screen.findByText("Bu kayıt geri alındı: Yanlış girildi");
+  expect(place.stock(milk as never)).toBe(0);
+}, 20_000);
+
+it("throws away what is out of date, puts the stock right and takes that back", async () => {
+  const place = larder();
+  const milk = place.material("Süt", {
+    unit: "lt",
+    expires: true,
+    critical: 9 * KG,
+  });
+  place.receive([
+    { material: milk.id, qty: 2 * KG, expiresOn: "2026-12-20" },
+    { material: milk.id, qty: 3 * KG, expiresOn: "2026-12-30" },
+  ]);
+  await openProgram("Stok", { venue: place });
+  await screen.findByText("1 malzemenin son kullanma tarihi geçti.");
+  await click("Süz");
+  fireEvent.click(await screen.findByRole("button", { name: "Yeterli" }));
+  await submit("Uygula");
+  await click("Süzgeci temizle");
+  fireEvent.click(await screen.findByText("Süt"));
+  await screen.findByText("Tarihi geçti");
+  await click("Fire yaz");
+  await fill(/^Miktar/, "2");
+  await chip("Bozuldu");
+  await submit("Fireyi yaz");
+  await waitFor(() => expect(place.stock(milk)).toBe(3));
+  await click("Stok düzelt");
+  await fill(/^Eldeki miktar/, "2,5");
+  await submit("Düzelt");
+  await waitFor(() => expect(place.stock(milk)).toBe(2.5));
+  await tab("Hareketler");
+  await screen.findByText("−0,5 lt");
+  await click("Geri al: Stok düzeltme");
+  await waitFor(() => expect(place.stock(milk)).toBe(3));
+  await click("Sil");
+  await submit("Malzemeyi sil");
+});
+
+it("counts what is on the shelf and says what is to be bought", async () => {
+  const place = larder();
+  const rice = place.material("Pirinç", {
+    critical: 5 * KG,
+    purchase_price: 60 * KG,
+  });
+  place.material("Bulgur");
+  place.call("inventory.adjust", { material: rice.id, stock: 10 * KG });
+  await openProgram("Stok", { venue: place });
+  await tab(/^Sayım/);
+  await click("Sayım başlat");
+  await screen.findByText("0 / 2 malzeme sayıldı");
+  fireEvent.change(
+    await screen.findByRole("textbox", { name: "Malzeme ara" }),
+    {
+      target: { value: "pir" },
+    }
+  );
+  await waitFor(() => expect(screen.queryByText("Bulgur")).toBeNull());
+  const grid = screen.getByRole("grid", { name: "Sayılan malzemeler" });
+  const [, row] = within(grid).getAllByRole("row") as [
+    HTMLElement,
+    HTMLElement,
+  ];
+  const cell = within(row).getAllByRole("gridcell")[1] as HTMLElement;
+  fireEvent.mouseDown(cell);
+  fireEvent.click(cell);
+  fireEvent.doubleClick(cell);
+  const editor = await within(grid).findByRole("textbox");
+  fireEvent.change(editor, { target: { value: "4" } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await screen.findByText("1 / 2 malzeme sayıldı");
+  await screen.findByText(/360,00.*eksik/);
+  await click("Sayımı tamamla");
+  await submit("Sayımı tamamla");
+  await screen.findByText("Tamamlandı");
+  expect(place.stock(rice)).toBe(4);
+  await click("Sayımlar");
+  await tab(/^Alınacaklar/);
+  await screen.findByText("Pirinç");
+  await screen.findByText("5 kg");
+  await tab(/^Sayım/);
+  fireEvent.click(await screen.findByText("Tamamlandı"));
+  await click("Sayımı geri al");
+  await submit("Sayımı geri al");
+  await screen.findByText("Geri alındı");
+  expect(place.stock(rice)).toBe(10);
+  await click("Sayımlar");
+  await click("Sayım başlat");
+  await click("Sayımdan vazgeç");
+  await submit("Vazgeç ve kapat");
+  await screen.findByText("Vazgeçildi");
+});
+
+it("writes a dish's recipe and its options' materials, and shows what it costs", async () => {
+  const place = larder();
+  const milk = place.material("Süt", {
+    unit: "lt",
+    purchase_price: 40 * KG,
+  });
+  place.material("Yulaf sütü", { unit: "lt" });
+  const options = place.save("catalog.option-group", {
+    name: "Süt seçimi",
+    options: [
+      { name: "Yulaf sütü", effect: "choose" },
+      { name: "Sütsüz", effect: "remove" },
+    ],
+  });
+  place.product("Su", 20 * TL);
+  const latte = place.product("Latte", 0, {
+    has_portions: true,
+    portions: [
+      { name: "Küçük", price: 100 * TL },
+      { name: "Büyük", price: 130 * TL, factor: 15_000 },
+    ],
+    option_groups: [options.id],
+  });
+  await openProgram("Menü", { venue: place });
+  await tab("Reçeteler");
+  await chip("Reçetesi yok");
+  fireEvent.click(await screen.findByText("Latte"));
+  await click("Reçete yaz");
+  await choose(/^Malzeme ekle/, "Süt");
+  await fill("Miktar: Süt", "200");
+  await fill("Fire oranı: Süt", "10");
+  await submit("Kaydet");
+  await screen.findByText("200 ml");
+  await screen.findAllByText("8,80 TL");
+  expect(place.dish(latte).recipes[0]?.lines).toMatchObject([
+    { material: milk.id, qty: 2_000, waste: 1_000 },
+  ]);
+  await click("Porsiyona ayrı reçete yaz");
+  await choose(/^Malzeme ekle/, "Süt");
+  await fill("Miktar: Süt", "350");
+  await submit("Kaydet");
+  await click("Sil: Reçete · Küçük");
+  await takeBack("Reçete silindi.");
+  await screen.findByRole("button", { name: "Sil: Reçete · Küçük" });
+  await click("Düzenle: Reçete");
+  await fill("Miktar: Süt", "220");
+  await submit("Kaydet");
+  await screen.findByText("220 ml");
+
+  fireEvent.click(screen.getByRole("link", { name: "Menü" }));
+  await tab("Seçenekler");
+  await click("Malzemeleri: Süt seçimi");
+  await choose(/^Malzeme ekle/, "Yulaf sütü");
+  await fill("Miktar: Yulaf sütü", "200");
+  await choose(/^Malzeme ekle/, "Süt");
+  await fill("Miktar: Süt", "-220");
+  await submit("Kaydet");
+  expect(place.call("recipes.options", { group: options.id })).toMatchObject([
+    { lines: [{ qty: 2_000 }, { qty: -2_200 }] },
+    {},
+  ]);
+
+  await tab("Reçeteler");
+  await fill("Ürün ara", "su");
+  fireEvent.click(await screen.findByText("Su"));
+  await click("Olduğu gibi satılıyor, stoktan say");
+  await screen.findByText("1 adet");
+});

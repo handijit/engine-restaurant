@@ -26,6 +26,7 @@ import { useState } from "react";
 import { Fact, labelIn, moneyText, useRun } from "../kit";
 import { PRODUCT_EDITORS } from "../parts/product-form";
 import type { Route } from "../routes";
+import { RecipeTab } from "../stock/recipe-tab";
 
 type Portion = {
   readonly name: string;
@@ -184,10 +185,12 @@ const Choices = ({
 const ProductPage: FC<{
   readonly id: string;
   readonly isMenu?: boolean;
-}> = ({ id, isMenu = false }) => {
+  readonly tab?: "recipe" | "summary";
+}> = ({ id, isMenu = false, tab = "summary" }) => {
   const navigation = useNavigation<Route>();
   const { call } = useEngine();
   const run = useRun();
+  const [current, setCurrent] = useState<string>(tab);
   const [dialog, setDialog] = useState<Section | "close" | "remove" | null>(
     null
   );
@@ -317,6 +320,8 @@ const ProductPage: FC<{
             onSelect: () => setDialog("remove"),
           },
         ]}
+        activeTabId={current}
+        onTabChange={setCurrent}
         tabs={[
           {
             id: "summary",
@@ -398,6 +403,16 @@ const ProductPage: FC<{
               </>
             ),
           },
+          ...(isMenu
+            ? []
+            : [
+                {
+                  id: "recipe",
+                  label: "Reçete",
+                  frame: "cards" as const,
+                  content: <RecipeTab product={id} />,
+                },
+              ]),
         ]}
       />
       {section !== undefined && (

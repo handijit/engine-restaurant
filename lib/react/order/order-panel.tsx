@@ -23,6 +23,7 @@ import type { ReactElement, ReactNode } from "react";
 import { Dash, Plus, ThreeDots } from "react-bootstrap-icons";
 
 import { moneyText } from "../kit";
+import { StampStrip } from "../stamps";
 import type { Exception } from "./line-dialogs";
 import type { Move } from "./move-dialog";
 import type { OrderWork } from "./use-order";
@@ -85,7 +86,7 @@ const lineActions = (
     ...(line.isComp
       ? []
       : [
-          line.discount > 0
+          line.discount > line.campaignAmount
             ? {
                 id: "discount",
                 label: "İndirimi kaldır",
@@ -168,6 +169,7 @@ const Line = ({
       <div className="restaurant-line__text">
         <strong>{name}</strong>
         {details.length > 0 && <span>{details.join(", ")}</span>}
+        {line.campaign !== "" && <span>{line.campaign}</span>}
         {line.note !== "" && <span>{`Not: ${line.note}`}</span>}
         {line.voided > 0 && !isGone && (
           <span>{`${qtyText(line.voided)} adet iptal edildi`}</span>
@@ -258,7 +260,7 @@ const OrderPanel = ({
   readonly hasTables: boolean;
   readonly onDialog: (dialog: OrderDialogOf) => void;
 }): ReactElement => {
-  const { term } = useEngine();
+  const { has, term } = useEngine();
   const { order } = work;
   if (order === null)
     return (
@@ -367,6 +369,9 @@ const OrderPanel = ({
         />
       </header>
       {order.note !== "" && <Text>{`Not: ${order.note}`}</Text>}
+      {has("loyalty") && order.contactId !== null && (
+        <StampStrip contact={order.contactId} order={order} work={work} />
+      )}
       <ul className="restaurant-lines">
         {order.lines.map((line) => (
           <Line

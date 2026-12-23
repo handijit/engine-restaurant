@@ -266,6 +266,24 @@ describe("a campaign", () => {
     expect(list("ended")).toHaveLength(1);
   });
 
+  it("comes back from the bin, and is not written on what costs nothing", () => {
+    const place = open();
+    const water = place.product("Su", 0);
+    const rule = place.campaign("Yarısı", { kind: "percent", percent: 5_000 });
+    expect(off(place.order({ product: water.id }))).toEqual([["", 0, 0]]);
+    place.call("pricing.promotion:remove", {
+      id: rule.id,
+      version: rule.version,
+    });
+    expect(place.rows("pricing.promotion")).toEqual([]);
+    expect(
+      place.call("pricing.promotion:restore", {
+        id: rule.id,
+        version: rule.version + 1,
+      })
+    ).toMatchObject({ name: "Yarısı", summary: "%50" });
+  });
+
   it.each([
     [{ kind: "buy_pay", buy: 2, pay: 2 }, "Alınan adetten az olmalı."],
     [{ time_from: "12:00" }, "Bitiş saatini de yazın."],

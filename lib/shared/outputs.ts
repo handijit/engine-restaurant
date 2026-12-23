@@ -9,6 +9,9 @@ const OUTPUT = Object.freeze({
   addressSlip: "address-slip",
   courierStatement: "courier-statement",
   reservationList: "reservation-list",
+  countSheet: "count-sheet",
+  recipeCard: "recipe-card",
+  toBuy: "to-buy",
 } as const);
 
 /** Each output's name, on screen and as a file, by the code a page asks for it with. */
@@ -22,6 +25,9 @@ const OUTPUT_NAMES: Readonly<Record<string, string>> = Object.freeze({
   [OUTPUT.addressSlip]: "Adres fişi",
   [OUTPUT.courierStatement]: "Kurye hesabı",
   [OUTPUT.reservationList]: "Rezervasyon listesi",
+  [OUTPUT.countSheet]: "Sayım listesi",
+  [OUTPUT.recipeCard]: "Reçete kartı",
+  [OUTPUT.toBuy]: "Alınacaklar listesi",
 });
 
 export { OUTPUT, OUTPUT_NAMES };

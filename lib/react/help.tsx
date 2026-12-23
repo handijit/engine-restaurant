@@ -310,6 +310,122 @@ const HELP: readonly HelpArticle<Route>[] = [
     route: { view: "tables", tab: "layout" },
   },
   {
+    id: "stock",
+    title: "Malzemeleri ve stoğu izlemek",
+    summary: "Malzeme eklemek, mal kabul, fire ve stok düzeltme.",
+    body: (
+      <>
+        <p>
+          Stok &gt; Malzemeler’de aldıklarınızı ekleyin: kıyma, süt, kutu kola.
+          Kritik seviyesini yazarsanız azaldığında Alınacaklar sekmesine girer.
+          Koliyle ya da tenekeyle alıyorsanız alış birimini de ekleyin.
+        </p>
+        <p>
+          Mal gelince “Yeni mal kabul” deyip tedarikçiyi, miktarı ve fiyatı
+          yazın. Stok artar, tedarikçiye borcunuz oluşur. Hemen ödediyseniz
+          ödeme türünü seçin; para kasadan düşer. Yanlış yazılan mal kabul
+          sayfasından geri alınır.
+        </p>
+        <p>
+          Bozulan ya da dökülen malzemeyi kendi sayfasında “Fire yaz” ile
+          nedeniyle yazın. Stok yetmese de satış durmaz; malzeme eksiye düşer ve
+          sayımda düzeltilir.
+        </p>
+      </>
+    ),
+    keywords: [
+      "stok",
+      "malzeme",
+      "mal kabul",
+      "fire",
+      "alınacaklar",
+      "kritik seviye",
+      "son kullanma",
+      "tedarikçi",
+    ],
+    screens: ["stock", "material", "receive", "goods"],
+    route: { view: "stock" },
+  },
+  {
+    id: "count",
+    title: "Sayım yapmak",
+    summary: "Raftakini saymak ve reçetelere göre eksikleri görmek.",
+    body: (
+      <p>
+        Stok &gt; Sayım’da “Sayım başlat” deyin. Listeyi yazdırıp rafta
+        doldurabilir ya da miktarları doğrudan yazabilirsiniz; yazdığınız her
+        miktar kaydedilir, sayıma sonra devam edebilirsiniz. “Sayımı tamamla”
+        deyince yalnız saydığınız malzemelerin stoğu düzeltilir. Eksik çıkan,
+        reçetelerin açıklamadığı kullanımdır.
+      </p>
+    ),
+    keywords: ["sayım", "eksik", "fark", "envanter"],
+    screens: ["count", "stock"],
+    route: { view: "stock", tab: "counts" },
+  },
+  {
+    id: "recipes",
+    title: "Reçete yazmak ve maliyeti görmek",
+    summary: "Ürünün malzemeleri, porsiyon, seçenek ve maliyet.",
+    body: (
+      <>
+        <p>
+          Ürünün sayfasındaki Reçete sekmesinde malzemeleri gram, mililitre ya
+          da adetle yazın. Ürün mutfağa gönderilince ya da ödemesi alınınca
+          stoktan düşer. Büyük porsiyon, porsiyonun malzeme katıyla çarpılır;
+          isterseniz porsiyona ayrı reçete yazarsınız.
+        </p>
+        <p>
+          Sos, hamur gibi kendiniz hazırladıklarınızı malzeme olarak ekleyip
+          “İşletmede hazırlanır” deyin ve onun da reçetesini yazın. Su, kola
+          gibi olduğu gibi sattıklarınız için “Olduğu gibi satılıyor, stoktan
+          say” yeter.
+        </p>
+        <p>
+          “Yulaf sütü”, “soğansız” gibi seçeneklerin malzemesini Menü &gt;
+          Seçenekler’de “Malzemeleri” düğmesiyle yazın. Menü &gt; Reçeteler her
+          ürünün maliyetini ve fiyata oranını gösterir.
+        </p>
+      </>
+    ),
+    keywords: ["reçete", "maliyet", "porsiyon", "yarı mamul", "seçenek"],
+    screens: ["menu", "product", "material"],
+    route: { view: "menu", tab: "recipes" },
+  },
+  {
+    id: "campaigns",
+    title: "Kampanya yapmak",
+    summary: "Öğle indirimi, mutlu saatler, 2 al 1 öde.",
+    body: (
+      <p>
+        Kampanyalar &gt; Yeni kampanya’da indirimi, ürünleri, günleri ve
+        saatleri yazın. Siparişte kendiliğinden uygulanır; bir ürüne en çok
+        indirim sağlayan tek kampanya işler. Saati içinde eklenen ürün, hesap
+        sonra ödense de kampanyalı kalır. İkram edilen ve fiyatı elle değişen
+        ürün ile alkollü içecek kampanyaya girmez.
+      </p>
+    ),
+    keywords: ["kampanya", "indirim", "mutlu saatler", "öğle menüsü"],
+    screens: ["campaigns", "campaign"],
+    route: { view: "campaigns" },
+  },
+  {
+    id: "stamps",
+    title: "Damga kartı kullanmak",
+    summary: "9 kahveye 1 kahve gibi kartlar ve ödülleri.",
+    body: (
+      <p>
+        Kampanyalar &gt; Damga kartları’nda kaç damgada hangi ürünün hediye
+        olduğunu yazın. Siparişe müşteri seçin; ödeme alınınca damgalar kartına
+        işlenir. Kart dolunca siparişin üstünde “Ödülü ekle” düğmesi çıkar ve
+        hediye ücretsiz eklenir.
+      </p>
+    ),
+    keywords: ["damga", "sadakat", "hediye", "kart", "müşteri"],
+    screens: ["campaigns", "sale", "person"],
+    route: { view: "campaigns", tab: "stamps" },
+  },
+  {
     id: "backup",
     title: "Yedek almak ve geri yüklemek",
     summary: "Ayarlar > Yedekleme: otomatik yedek, şimdi yedek al, geri yükle.",

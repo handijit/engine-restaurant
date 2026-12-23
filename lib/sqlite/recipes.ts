@@ -187,10 +187,10 @@ const createRecipes = (
 
   const sent = (id: string): void => {
     const { options_json, portion_id, product_id, qty } = lineOf(id);
-    if (product_id === null) return;
     const { date } = days.need();
     const needs = needsOf({
-      product: product_id,
+      // A line with no product, the delivery fee, is never sent.
+      product: product_id as string,
       portion: portion_id,
       options: (JSON.parse(options_json) as { id: string }[]).map(
         (option) => option.id

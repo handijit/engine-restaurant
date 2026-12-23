@@ -258,6 +258,48 @@ const materialRecord = ({
   };
 };
 
+/** What is at its critical level or under it, and how much of it to buy. */
+const whatToBuy = ({
+  clock,
+  data: { db },
+  stockroom,
+}: RestaurantWorld): readonly ToBuy[] => {
+  const rows = db
+    .prepare(
+      `SELECT p.id AS id, p.name AS name, u.symbol AS unit, COALESCE(s.quantity, 0) AS stock,
+                  o.min_qty AS critical, COALESCE((SELECT SUM(k.qty) FROM restaurant_consumption k
+                    WHERE k.material_id = p.id AND k.at >= ?1), 0) AS weekly,
+                  (SELECT g.contact_id FROM restaurant_goods_line l JOIN restaurant_goods g ON g.id = l.goods_id
+                    WHERE l.material_id = p.id AND g.kind = 'receipt' AND g.reversed_at IS NULL
+                      AND g.contact_id IS NOT NULL ORDER BY g.date DESC, g.created_at DESC LIMIT 1) AS supplierId
+                FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
+                JOIN product_unit u ON u.id = p.base_unit_id
+                JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
+                JOIN stock_item_policy o ON o.variant_id = v.id AND o.deleted_at IS NULL
+                LEFT JOIN stock_item_total s ON s.variant_id = v.id
+                WHERE f.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'active'
+                  AND COALESCE(s.quantity, 0) <= o.min_qty ORDER BY p.name_sort, p.id`
+    )
+    .all(`${addDays(clock.today(), -7)}T00:00:00.000Z`) as Omit<
+    ToBuy,
+    "amount" | "suggested" | "supplier"
+  >[];
+  const nameOf = db.prepare("SELECT name FROM party_contact WHERE id = ?");
+  return rows.map((row): ToBuy => {
+    // Up to the critical level again, and a week's use over it.
+    const suggested = row.critical - row.stock + Math.max(row.weekly, 0);
+    return {
+      ...row,
+      supplier:
+        row.supplierId === null
+          ? null
+          : (nameOf.get(row.supplierId) as { name: string }).name,
+      suggested,
+      amount: stockroom.worth(stockroom.material(row.id), suggested),
+    };
+  });
+};
+
 /** `inventory`: what there is of each material, what comes, what is lost and what is counted. */
 const inventoryModule = (world: RestaurantWorld): OperationTable => {
   const {
@@ -577,45 +619,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
       }),
       "inventory.toBuy": operation({
         input: nothing,
-        run: () => {
-          const rows = db
-            .prepare(
-              `SELECT p.id AS id, p.name AS name, u.symbol AS unit, COALESCE(s.quantity, 0) AS stock,
-                  o.min_qty AS critical, COALESCE((SELECT SUM(k.qty) FROM restaurant_consumption k
-                    WHERE k.material_id = p.id AND k.at >= ?1), 0) AS weekly,
-                  (SELECT g.contact_id FROM restaurant_goods_line l JOIN restaurant_goods g ON g.id = l.goods_id
-                    WHERE l.material_id = p.id AND g.kind = 'receipt' AND g.reversed_at IS NULL
-                      AND g.contact_id IS NOT NULL ORDER BY g.date DESC, g.created_at DESC LIMIT 1) AS supplierId
-                FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
-                JOIN product_unit u ON u.id = p.base_unit_id
-                JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
-                JOIN stock_item_policy o ON o.variant_id = v.id AND o.deleted_at IS NULL
-                LEFT JOIN stock_item_total s ON s.variant_id = v.id
-                WHERE f.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'active'
-                  AND COALESCE(s.quantity, 0) <= o.min_qty ORDER BY p.name_sort, p.id`
-            )
-            .all(`${addDays(clock.today(), -7)}T00:00:00.000Z`) as Omit<
-            ToBuy,
-            "amount" | "suggested" | "supplier"
-          >[];
-          const nameOf = db.prepare(
-            "SELECT name FROM party_contact WHERE id = ?"
-          );
-          return rows.map((row): ToBuy => {
-            // Up to the critical level again, and a week's use over it.
-            const suggested =
-              row.critical - row.stock + Math.max(row.weekly, 0);
-            return {
-              ...row,
-              supplier:
-                row.supplierId === null
-                  ? null
-                  : (nameOf.get(row.supplierId) as { name: string }).name,
-              suggested,
-              amount: stockroom.worth(stockroom.material(row.id), suggested),
-            };
-          });
-        },
+        run: () => whatToBuy(world),
       }),
       "inventory.count.start": operation({
         input: nothing,
@@ -670,4 +674,4 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
   };
 };
 
-export { inventoryModule, materialRecord };
+export { inventoryModule, materialRecord, whatToBuy };

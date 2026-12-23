@@ -36,6 +36,17 @@ All notable changes to this package are documented here. The format follows
   change they left with, what is short or over, and a settlement taken back.
 - Rezervasyonlar: tables kept for a guest at an hour, once; shown on the plan before it, seated as
   an order, confirmed by a WhatsApp text the user sends, and the day's list on paper.
+- Kampanyalar: a percent, a price or "2 al 1 öde" by days, hours and dates, taken off by itself; one
+  campaign on a line, the best for the guest, kept by what was ordered in its hours. Alcohol, option
+  differences, what is given free and what was priced by hand stay out.
+- Stok: materials with the units they are bought in, their critical level and dates; deliveries that
+  make the debt to a supplier or are paid at once, sent back in part or taken back whole; waste with
+  its reason, a stock put right by hand, a count kept line by line, and what is to be bought.
+- Reçeteler: what a dish, a portion, an option or something made in the kitchen uses, in grams and
+  millilitres, and what it costs beside its price. A dish takes its materials when it is sent, once; a
+  sale never waits for the stock, and what is past its date is never used.
+- Damga kartı in a café and a fast food place: stamps by what is paid, a gift from a full card.
+- The count, the recipe and the shopping list on paper.
 - "Geri al" beside a message takes back that change and no other.
 - The cards and accounts of domain-party; a merge of two cards moves every row that names the one
   that goes, and a test proves it over the file's own tables (`auditPartyMerge`).

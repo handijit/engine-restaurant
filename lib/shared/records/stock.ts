@@ -123,7 +123,17 @@ const MATERIAL = defineRecord({
       { id: "active", label: "Kullanımda", field: "active", kind: "boolean" },
     ],
   },
-  import: false,
+  import: {
+    key: "name",
+    headers: {
+      name: ["malzeme", "malzeme adı", "ad"],
+      unit: ["birim"],
+      critical: ["kritik seviye", "en az"],
+      purchase_price: ["alış fiyatı", "maliyet"],
+      vat_rate: ["kdv", "alış kdv"],
+      barcode: ["barkod"],
+    },
+  },
   export: {
     columns: [
       "name",

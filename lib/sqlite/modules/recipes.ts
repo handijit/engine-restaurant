@@ -125,21 +125,39 @@ const recipeRecord = ({
   });
 };
 
-/** `recipes`: what a dish is made of, what it costs, and what was used against it. */
-const recipesModule = (world: RestaurantWorld): OperationTable => {
-  const { bridge, data, operations, recipes, stockroom } = world;
-  const { db } = data;
-  const recipe = recipeRecord(world);
-  const portionsOf = db.prepare(
+type PortionRow = {
+  readonly id: string;
+  readonly name: string;
+  readonly price: number;
+};
+
+type Dishes = {
+  readonly portions: (product: string) => readonly PortionRow[];
+  readonly costed: (
+    product: string,
+    vatRate: number,
+    portion: PortionRow
+  ) => Pick<RecipeRowView, "cost" | "ratio">;
+  readonly dish: (product: string) => DishRecipe;
+};
+
+/** What a dish, or a material made here, is made of and what it costs. */
+const createDishes = ({
+  data: { db },
+  recipes,
+  stockroom,
+}: RestaurantWorld): Dishes => {
+  const portionRows = db.prepare(
     `SELECT id, name, price FROM restaurant_portion
       WHERE product_id = ? AND deleted_at IS NULL ORDER BY sort`
   );
-  type PortionRow = { id: string; name: string; price: number };
+  const portions: Dishes["portions"] = (product) =>
+    portionRows.all(product) as PortionRow[];
   /** What a portion costs, and its share of the price without VAT. */
-  const costed = (
-    product: string,
-    vatRate: number,
-    { id: portion, price }: PortionRow
+  const costed: Dishes["costed"] = (
+    product,
+    vatRate,
+    { id: portion, price }
   ) => {
     const cost = recipes.costOf({ product, portion, options: [] });
     const net = shareOf(price, ONE, ONE + vatRate);
@@ -187,13 +205,22 @@ const recipesModule = (world: RestaurantWorld): OperationTable => {
       })),
       portions:
         card.isMade === null
-          ? (portionsOf.all(product) as PortionRow[]).map((row) => ({
+          ? portions(product).map((row) => ({
               ...row,
               ...costed(product, card.vatRate, row),
             }))
           : [],
     };
   };
+  return { costed, dish, portions };
+};
+
+/** `recipes`: what a dish is made of, what it costs, and what was used against it. */
+const recipesModule = (world: RestaurantWorld): OperationTable => {
+  const { bridge, data, operations, stockroom } = world;
+  const { db } = data;
+  const recipe = recipeRecord(world);
+  const { costed, dish, portions } = createDishes(world);
   const optionRecipe = (option: string, name: string): OptionRecipe => ({
     id: option,
     name,
@@ -241,7 +268,7 @@ const recipesModule = (world: RestaurantWorld): OperationTable => {
               words.every((word) => foldTurkish(name).includes(word))
             )
             .map(({ vatRate, ...row }): RecipeRowView => {
-              const [portion] = portionsOf.all(row.id) as [PortionRow];
+              const [portion] = portions(row.id) as readonly [PortionRow];
               return {
                 ...row,
                 price: portion.price,
@@ -381,4 +408,4 @@ const recipesModule = (world: RestaurantWorld): OperationTable => {
   };
 };
 
-export { recipesModule };
+export { createDishes, recipesModule };

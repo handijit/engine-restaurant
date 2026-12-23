@@ -4,7 +4,7 @@ type StaffTab = "active" | "left" | "all";
 type CashTab =
   "orders" | "movements" | "invoices" | "tips" | "tenders" | "reasons";
 type PeopleTab = "customers" | "debtors" | "suppliers";
-type PersonTab = "summary" | "account" | "addresses" | "orders";
+type PersonTab = "summary" | "account" | "addresses" | "orders" | "stamps";
 type DeliveryTab =
   | "new"
   | "preparing"
@@ -16,7 +16,16 @@ type DeliveryTab =
   | "rules";
 type ReservationTab = "day" | "list" | "rules";
 type MenuTab =
-  "products" | "menus" | "options" | "groups" | "stations" | "notes" | "rules";
+  | "products"
+  | "menus"
+  | "recipes"
+  | "options"
+  | "groups"
+  | "stations"
+  | "notes"
+  | "rules";
+type StockTab = "materials" | "buy" | "goods" | "counts";
+type CampaignTab = "campaigns" | "stamps" | "holders";
 
 /** Every screen of the program: one route per screen, a record's page carries its id. */
 type Route =
@@ -47,7 +56,17 @@ type Route =
       readonly id: string;
       /** The card is a menu's (`catalog.menu`). */
       readonly isMenu?: boolean;
+      readonly tab?: "recipe" | "summary";
     }
+  | { readonly view: "stock"; readonly tab?: StockTab }
+  | { readonly view: "material"; readonly id: string }
+  /** What came from a supplier, being written. */
+  | { readonly view: "receive" }
+  /** What came or was sent back, as it was written. */
+  | { readonly view: "goods"; readonly id: string }
+  | { readonly view: "count"; readonly id: string }
+  | { readonly view: "campaigns"; readonly tab?: CampaignTab }
+  | { readonly view: "campaign"; readonly id: string }
   | { readonly view: "people"; readonly tab?: PeopleTab }
   | { readonly view: "person"; readonly id: string; readonly tab?: PersonTab }
   | { readonly view: "cash"; readonly tab?: CashTab }
@@ -61,6 +80,7 @@ type Route =
   | { readonly view: "settings"; readonly section?: SettingsSectionId };
 
 export type {
+  CampaignTab,
   CashTab,
   DeliveryTab,
   MenuTab,
@@ -69,4 +89,5 @@ export type {
   ReservationTab,
   Route,
   StaffTab,
+  StockTab,
 };

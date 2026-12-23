@@ -2,9 +2,13 @@ import {
   ProgramRecordDialog,
   useNumberSettings,
 } from "@handijitcom/app-kit/program-react";
-import { RulesPanel, useNavigation } from "@handijitcom/app-kit/react";
+import {
+  RulesPanel,
+  useNavigation,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
 import { SETTING } from "@handijitcom/engine-restaurant";
-import { formatPercent, StatusBadge } from "@handijitcom/ui";
+import { formatPercent, StatusBadge, UISize, UIVariant } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 import { useState } from "react";
@@ -12,6 +16,8 @@ import { useState } from "react";
 import { moneyText } from "../kit";
 import { TabbedList } from "../parts/list";
 import { SmallList } from "../parts/small-list";
+import { OptionRecipesDialog } from "../stock/option-recipes";
+import { RecipesPanel } from "../stock/recipes-panel";
 import type { MenuTab, Route } from "../routes";
 
 type Row = { readonly id: string; readonly version: number };
@@ -62,44 +68,73 @@ const CARD_COLUMNS: readonly DataTableColumn<Card>[] = [
   },
 ];
 
-const Options = (): ReactElement => (
-  <SmallList<
-    Row & {
-      readonly name: string;
-      readonly min_select: number;
-      readonly max_select: number;
-      readonly product_count: number;
-    }
-  >
-    record="option_group"
-    channel="catalog.option-group"
-    nameOf={({ name }) => name}
-    label="Seçenekler"
-    addLabel="Yeni seçenek grubu"
-    emptyMessage="Henüz seçenek grubu yok. Boy, pişme derecesi, çıkarılacak ve eklenecek malzeme gibi soruları burada yazın."
-    fields={["name", "sort", "min_select", "max_select", "options"]}
-    columns={[
-      {
-        key: "name",
-        label: "Ad",
-        isAlwaysVisible: true,
-        render: ({ name }) => name,
-      },
-      {
-        key: "select",
-        label: "Seçim",
-        render: ({ max_select, min_select }) =>
-          `${min_select === 0 ? "İsteğe bağlı" : `En az ${String(min_select)}`}, en çok ${String(max_select)}`,
-      },
-      {
-        key: "products",
-        label: "Ürün",
-        isNumeric: true,
-        render: ({ product_count }) => String(product_count),
-      },
-    ]}
-  />
-);
+type OptionGroup = Row & {
+  readonly name: string;
+  readonly min_select: number;
+  readonly max_select: number;
+  readonly product_count: number;
+};
+
+const Options = (): ReactElement => {
+  const [asked, setAsked] = useState<OptionGroup | null>(null);
+  return (
+    <>
+      <SmallList<OptionGroup>
+        record="option_group"
+        channel="catalog.option-group"
+        nameOf={({ name }) => name}
+        label="Seçenekler"
+        addLabel="Yeni seçenek grubu"
+        emptyMessage="Henüz seçenek grubu yok. Boy, pişme derecesi, çıkarılacak ve eklenecek malzeme gibi soruları burada yazın."
+        fields={["name", "sort", "min_select", "max_select", "options"]}
+        columns={[
+          {
+            key: "name",
+            label: "Ad",
+            isAlwaysVisible: true,
+            render: ({ name }) => name,
+          },
+          {
+            key: "select",
+            label: "Seçim",
+            render: ({ max_select, min_select }) =>
+              `${min_select === 0 ? "İsteğe bağlı" : `En az ${String(min_select)}`}, en çok ${String(max_select)}`,
+          },
+          {
+            key: "products",
+            label: "Ürün",
+            isNumeric: true,
+            render: ({ product_count }) => String(product_count),
+          },
+          {
+            key: "materials",
+            srLabel: "Malzemeleri",
+            align: "end",
+            isPrintHidden: true,
+            render: (group) => (
+              <WriteButton
+                type="button"
+                size={UISize.SMALL}
+                variant={UIVariant.GHOST}
+                aria-label={`Malzemeleri: ${group.name}`}
+                onClick={(event) => {
+                  // The row under it opens on a click.
+                  event.stopPropagation();
+                  setAsked(group);
+                }}
+              >
+                Malzemeleri
+              </WriteButton>
+            ),
+          },
+        ]}
+      />
+      {asked !== null && (
+        <OptionRecipesDialog group={asked} onClose={() => setAsked(null)} />
+      )}
+    </>
+  );
+};
 
 const Groups = (): ReactElement => (
   <SmallList<
@@ -221,6 +256,11 @@ const Rules = (): ReactElement => {
 };
 
 const PANELS = [
+  {
+    id: "recipes",
+    label: "Reçeteler",
+    content: <RecipesPanel key="recipes" />,
+  },
   { id: "options", label: "Seçenekler", content: <Options key="options" /> },
   { id: "groups", label: "Gruplar", content: <Groups key="groups" /> },
   {

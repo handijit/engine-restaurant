@@ -200,6 +200,42 @@ describe("a dish that is sent", () => {
   });
 });
 
+describe("a trace of a material", () => {
+  it("is taken once it comes to something, and a fee takes nothing", () => {
+    const place = larder();
+    const saffron = place.material("Safran");
+    const rice = place.product("Safranlı pilav", 100 * TL);
+    // A tenth of the smallest quantity there is, for one plate.
+    place.recipe(rice, [[saffron, 1]], { yield: 10 * KG });
+    const left = () => place.detail(saffron).stock;
+    place.send(place.order({ product: rice.id, qty: 3 * KG }).id);
+    expect(left()).toBe(0);
+    const guest = place.customer("Ayşe Yılmaz").id;
+    const order = place.order({ product: rice.id, qty: 10 * KG }, null, {
+      kind: "delivery",
+      contactId: guest,
+      delivery: { address: place.address(guest).id, fee: 25 * TL },
+    });
+    place.send(order.id);
+    // The fee is a line that was sent, too.
+    expect(order.lines).toHaveLength(2);
+    expect(left()).toBe(-1);
+    const line = order.lines[0]?.id;
+    place.call("orders.line.void", {
+      line,
+      qty: KG,
+      reasonId: place.reason("void", "Yanlış girildi"),
+    });
+    expect(left()).toBe(-1);
+    place.call("orders.line.comp", {
+      line,
+      qty: KG,
+      reason: { reasonId: place.reason("comp") },
+    });
+    expect(left()).toBe(-1);
+  });
+});
+
 describe("what goes out of date", () => {
   it("is used by its day, and never after it (S20)", () => {
     const place = larder();
@@ -253,9 +289,7 @@ describe("what goes out of date", () => {
     });
     expect(place.stock(milk)).toBe(3);
     const [old] = place.detail(milk).lots;
-    const [reason] = place.call<{ id: string; name: string }[]>(
-      "inventory.reasons"
-    ) as [{ id: string }];
+    const [reason] = place.call<[{ id: string }]>("inventory.reasons");
     const waste = (qty: number, lot?: string) => ({
       material: milk.id,
       qty: qty * KG,
@@ -424,6 +458,35 @@ describe("goods from a supplier", () => {
     ).toContain("“Kasa” birimi yok");
   });
 
+  it("may be paid by transfer, with a note on the paper", () => {
+    const place = larder();
+    const egg = place.material("Yumurta", { unit: "adet" });
+    const supplier = place.save("party.contact", {
+      name: "Çiftlik",
+      kind: "supplier",
+    });
+    const goods = place.receive(
+      [{ material: egg.id, qty: 30 * KG, unitPrice: 5 * LIRA4, vatRate: 0 }],
+      {
+        supplier: supplier.id,
+        tender: place.tender("transfer"),
+        note: "Kapıda teslim",
+      }
+    );
+    expect(goods).toMatchObject({
+      isPaid: true,
+      note: "Kapıda teslim",
+      total: 150 * TL,
+    });
+    expect(place.till().cash).toBe(0);
+    expect(
+      place.refused("inventory.goods.return", {
+        goods: goods.id,
+        lines: [{ line: goods.lines[0]?.id, qty: 31 * KG }],
+      })
+    ).toBe("Yumurta: en çok 30 adet iade edilir.");
+  });
+
   it("send back only what is there", () => {
     const place = larder();
     const flour = place.material("Un");
@@ -531,6 +594,34 @@ describe("a material's card", () => {
     expect(place.refused("inventory.detail", { material: fresh.id })).toBe(
       "Malzeme bulunamadı."
     );
+  });
+
+  it("is known again by its name, and comes back from the bin", () => {
+    const place = larder();
+    const salt = place.material("Tuz");
+    const load = (name: string) =>
+      place.answer<{ batchId: number }>("inventory.material:import-commit", {
+        fileName: "malzeme.xlsx",
+        rows: [[name, "kg"]],
+        mapping: { name: 0, unit: 1 },
+      }).batchId;
+    load("Tuz");
+    expect(place.rows("inventory.material")).toHaveLength(1);
+    const batch = load("Nane");
+    expect(place.rows("inventory.material")).toHaveLength(2);
+    place.answer("inventory.material:import-undo", batch);
+    const [row] = place.rows("inventory.material") as [AnyRow];
+    expect(row.id).toBe(salt.id);
+    place.call("inventory.material:remove", {
+      id: row.id,
+      version: row.version,
+    });
+    expect(
+      place.call("inventory.material:restore", {
+        id: row.id,
+        version: row.version + 1,
+      })
+    ).toMatchObject({ name: "Tuz", unit: "kg" });
   });
 
   it("is put right by hand, and that is taken back", () => {
@@ -658,6 +749,22 @@ describe("a count", () => {
     );
   });
 
+  it("writes nothing where the shelf agrees", () => {
+    const place = larder();
+    const tea = place.material("Çay");
+    place.receive([{ material: tea.id, qty: 2 * KG }]);
+    const { id } = place.call<{ id: string }>("inventory.count.start");
+    place.call("inventory.count.set", {
+      count: id,
+      material: tea.id,
+      counted: 2 * KG,
+    });
+    place.call("inventory.count.post", { count: id });
+    expect(
+      place.call("inventory.movements", { material: tea.id })
+    ).toMatchObject({ total: 1, rows: [{ label: "Mal kabul" }] });
+  });
+
   it("says what is to be bought", () => {
     const place = larder();
     const cheese = place.material("Peynir", {
@@ -766,5 +873,53 @@ describe("a recipe", () => {
         ],
       })
     ).toContain("iki kez");
+  });
+});
+
+describe("the store room's papers", () => {
+  it("print the count, the recipe and what is to be bought", () => {
+    const place = larder();
+    const rice = place.material("Pirinç", {
+      critical: KG,
+      purchase_price: 60 * LIRA4,
+    });
+    const broth = place.material("Et suyu", { unit: "lt", is_made: true });
+    const pilaf = place.product("Pilav", 90 * TL, {
+      has_portions: true,
+      portions: [
+        { name: "Tam", price: 90 * TL },
+        { name: "Yarım", price: 50 * TL, factor: 5_000 },
+      ],
+    });
+    place.recipe(broth, [[rice, 100]], { yield: 5 * KG });
+    place.recipe(pilaf, [
+      [rice, 1_500, 500],
+      [broth, 2_000],
+    ]);
+    place.recipe(pilaf, [[rice, 800]], {
+      portion: place.dish(pilaf).portions[1]?.id,
+    });
+    const paper = (output: string, record: string) =>
+      place.call<{ title: string; html: string }>("outputs.render", {
+        output,
+        record,
+      });
+    const card = paper("recipe-card", pilaf.id);
+    expect(card.title).toBe("Reçete · Pilav");
+    for (const said of ["150 g", "%5", "200 ml", "Yarım · Çıkan miktar: 1"])
+      expect(card.html).toContain(said);
+    expect(paper("recipe-card", broth.id).html).toContain("5 lt");
+    const { id } = place.call<{ id: string }>("inventory.count.start");
+    expect(paper("count-sheet", id).html).toContain("................");
+    place.call("inventory.count.set", {
+      count: id,
+      material: rice.id,
+      counted: 2 * KG,
+    });
+    expect(paper("count-sheet", id).html).toContain("2 kg");
+    place.call("inventory.count.post", { count: id });
+    expect(paper("count-sheet", id).html).toMatch(/Fazla çıkan.*120,00/s);
+    place.call("inventory.adjust", { material: rice.id, stock: 0 });
+    expect(paper("to-buy", "2026-12-23").html).toMatch(/Pirinç.*1 kg/s);
   });
 });

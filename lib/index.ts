@@ -129,6 +129,7 @@ export { SETTING, SETTING_DEFAULTS } from "./shared/settings";
 export { ENGINE_TERMS } from "./shared/terms";
 export {
   COUNT_STATUSES,
+  goodsLineTotal,
   MATERIAL_UNITS,
   qtyText,
   smallText,

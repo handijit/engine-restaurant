@@ -137,10 +137,13 @@ const PartFields = ({
 /** What a product asks before it is added: its portion, its options, a menu's dishes. */
 const ChoiceDialog = ({
   card,
+  isOne = false,
   onAdd,
   onClose,
 }: {
   readonly card: SaleCard;
+  /** A gift: one of it, whatever is chosen. */
+  readonly isOne?: boolean;
   readonly onAdd: (line: Readonly<Record<string, unknown>>) => Promise<void>;
   readonly onClose: () => void;
 }): ReactElement => {
@@ -224,20 +227,22 @@ const ChoiceDialog = ({
               }
             />
           ))}
-          <FormGridItem span={6}>
-            <Field label="Adet">
-              {(control) => (
-                <Stepper
-                  {...control}
-                  label="Adet"
-                  min={1}
-                  max={999}
-                  value={count}
-                  onChange={touch(setCount)}
-                />
-              )}
-            </Field>
-          </FormGridItem>
+          {!isOne && (
+            <FormGridItem span={6}>
+              <Field label="Adet">
+                {(control) => (
+                  <Stepper
+                    {...control}
+                    label="Adet"
+                    min={1}
+                    max={999}
+                    value={count}
+                    onChange={touch(setCount)}
+                  />
+                )}
+              </Field>
+            </FormGridItem>
+          )}
           <FormGridItem span={6}>
             <Field label="Mutfağa not">
               {(control) => (

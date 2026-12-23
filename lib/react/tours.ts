@@ -61,6 +61,23 @@ const TOURS: readonly GuidedTour<Route>[] = [
         route: { view: "menu" },
       },
       {
+        id: "stock",
+        target: menu("Stok"),
+        title: "Stok",
+        content:
+          "Malzemeler, mal kabul, alınacaklar ve sayım. Reçetesi yazılan ürün satıldıkça malzemesi buradan düşer.",
+        placement: "right",
+        route: { view: "stock" },
+      },
+      {
+        id: "campaigns",
+        target: menu("Kampanyalar"),
+        title: "Kampanyalar",
+        content: "Gününe ve saatine göre kendiliğinden uygulanan indirimler.",
+        placement: "right",
+        route: { view: "campaigns" },
+      },
+      {
         id: "people",
         target: menu("Müşteriler"),
         title: "Müşteriler",
