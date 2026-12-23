@@ -6,12 +6,14 @@ import {
   RESTAURANT_CHANNELS,
 } from "@handijitcom/engine-restaurant";
 
+import { createRestaurantExtension } from "./printing";
+
 type RestaurantProgramOptions = ReturnType<typeof engineProgramOptions> &
-  Required<Pick<ProgramOptions, "outputs">>;
+  Required<Pick<ProgramOptions, "extension" | "outputs">>;
 
 /**
  * The engine's part of app-kit's `startProgram`: the page's channels, those the licence guard
- * refuses in read-only mode, and the outputs' names.
+ * refuses in read-only mode, the printing and the outputs' names.
  */
 const restaurantProgramOptions = (
   program: RestaurantProgramDefinition
@@ -20,6 +22,7 @@ const restaurantProgramOptions = (
     channels: RESTAURANT_CHANNELS,
     modules: program.modules,
   }),
+  extension: createRestaurantExtension(),
   outputs: () => ({ titleOf: (output: string) => OUTPUT_NAMES[output] }),
 });
 

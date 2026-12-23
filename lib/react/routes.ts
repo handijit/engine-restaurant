@@ -10,8 +10,13 @@ type Route =
   /** The page the kind of business opens on (`forKind().start`), before any is chosen. */
   | { readonly view: "start" }
   | { readonly view: "today" }
-  /** `tab`: a hall's id, or `layout`. */
+  /** `tab`: a hall's id, `layout` or `rules`. */
   | { readonly view: "tables"; readonly tab?: string }
+  /** The order of a table, or the empty table one is about to open on. */
+  | { readonly view: "table"; readonly id: string }
+  /** `order`: one of the open orders that stand on no table. */
+  | { readonly view: "sale"; readonly order?: string }
+  | { readonly view: "kitchen"; readonly station?: string }
   | { readonly view: "menu"; readonly tab?: MenuTab }
   | {
       readonly view: "product";

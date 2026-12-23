@@ -2,6 +2,7 @@ import type { MenuItemId } from "@handijitcom/engine-restaurant";
 import type { ReactNode } from "react";
 import {
   BarChart,
+  Basket,
   CashStack,
   Gear,
   Grid3x3Gap,
@@ -26,7 +27,14 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
   tables: {
     label: "Masalar",
     route: { view: "tables" },
+    matches: ["table"],
     icon: <Grid3x3Gap />,
+  },
+  sale: {
+    label: "Satış",
+    route: { view: "sale" },
+    matches: ["kitchen"],
+    icon: <Basket />,
   },
   menu: {
     label: "Menü",

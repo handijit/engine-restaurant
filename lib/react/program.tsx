@@ -16,10 +16,13 @@ import type { RestaurantProgramDefinition } from "@handijitcom/engine-restaurant
 import { useEffect, useMemo, useState } from "react";
 import type { FC, ReactElement, ReactNode } from "react";
 
+import { DevicesProvider } from "./devices";
 import { HELP } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
+import { KitchenPage } from "./pages/KitchenPage";
 import { MenuPage } from "./pages/MenuPage";
+import { SalePage, TablePage } from "./pages/OrderPages";
 import { ProductPage } from "./pages/ProductPage";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
 import { SettingsScreen } from "./pages/SettingsScreen";
@@ -114,6 +117,23 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
+      case "table":
+        return (
+          <TablePage key={`${route.id}:${String(imports)}`} id={route.id} />
+        );
+      case "sale":
+        return (
+          <SalePage
+            key={`${route.order ?? ""}:${String(imports)}`}
+            {...(route.order === undefined ? {} : { order: route.order })}
+          />
+        );
+      case "kitchen":
+        return (
+          <KitchenPage
+            {...(route.station === undefined ? {} : { station: route.station })}
+          />
+        );
       case "menu":
         return (
           <MenuPage
@@ -202,9 +222,11 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
           terms={face.lookup}
           records={ALL_RECORDS}
         >
-          <KindGate kind={kind} onKind={setKind}>
-            {screenOf(route)}
-          </KindGate>
+          <DevicesProvider bridge={bridge}>
+            <KindGate kind={kind} onKind={setKind}>
+              {screenOf(route)}
+            </KindGate>
+          </DevicesProvider>
         </EngineProvider>
       )}
     </ProgramFrame>

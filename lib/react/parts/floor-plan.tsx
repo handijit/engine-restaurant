@@ -1,25 +1,7 @@
-import type { TableShape } from "@handijitcom/engine-restaurant";
+import type { PlanTable } from "@handijitcom/engine-restaurant";
+import type { StatusTone } from "@handijitcom/ui";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
-type PlanTable = {
-  readonly id: string;
-  readonly version: number;
-  readonly hallId: string;
-  readonly name: string;
-  readonly capacity: number;
-  readonly shape: TableShape;
-  readonly x: number;
-  readonly y: number;
-};
-type Plan = {
-  readonly columns: number;
-  readonly halls: readonly {
-    readonly id: string;
-    readonly version: number;
-    readonly name: string;
-  }[];
-  readonly tables: readonly PlanTable[];
-};
 type Square = { readonly x: number; readonly y: number };
 
 const placeOf = ({ x, y }: Square): CSSProperties =>
@@ -37,6 +19,7 @@ const FloorPlan = ({
   onTable,
   onSquare,
   detail = ({ capacity }) => `${String(capacity)} kişi`,
+  toneOf,
 }: {
   readonly label: string;
   readonly columns: number;
@@ -46,6 +29,8 @@ const FloorPlan = ({
   readonly onSquare?: (square: Square) => void;
   /** What stands under a table's name. */
   readonly detail?: (table: PlanTable) => ReactNode;
+  /** The colour a table is shown in (`ux/restaurant.md` section 3). */
+  readonly toneOf?: (table: PlanTable) => StatusTone;
 }): ReactElement => {
   const taken = new Set(tables.map(({ x, y }) => `${String(x)}:${String(y)}`));
   // While tables are moved two empty rows stand under the last one.
@@ -66,6 +51,7 @@ const FloorPlan = ({
             type="button"
             className="restaurant-table"
             data-shape={table.shape}
+            data-tone={toneOf?.(table)}
             style={placeOf(table)}
             {...(selected === undefined
               ? {}
@@ -91,5 +77,4 @@ const FloorPlan = ({
   );
 };
 
-export type { Plan, PlanTable };
 export { FloorPlan };

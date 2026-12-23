@@ -175,3 +175,18 @@ describe("the engine's one stylesheet", () => {
     ]);
   });
 });
+
+it("uses only the design's own tokens: an unknown one would draw nothing", () => {
+  const tokens = readFileSync(
+    join(ROOT, "node_modules/@handijitcom/ui/build/design/tokens.css"),
+    "utf8"
+  );
+  const used = readFileSync(join(ROOT, "lib/styles.css"), "utf8").matchAll(
+    /var\((--hd-[\w-]+)/g
+  );
+  expect(
+    [...new Set([...used].map(([, name]) => name as string))].filter(
+      (name) => !new RegExp(`${name}\\s*:`).test(tokens)
+    )
+  ).toEqual([]);
+});

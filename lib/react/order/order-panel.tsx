@@ -1,0 +1,418 @@
+import { useEngine } from "@handijitcom/app-kit/program-react";
+import { WriteButton } from "@handijitcom/app-kit/react";
+import {
+  courseName,
+  ONE,
+  ORDER_STATUSES,
+  PREP_STATUSES,
+} from "@handijitcom/engine-restaurant";
+import type { OrderLine, OrderView } from "@handijitcom/engine-restaurant";
+import {
+  EmptyState,
+  formatNumber,
+  IconButton,
+  Menu,
+  StatusBadge,
+  Text,
+  TotalsList,
+  UISize,
+  UIVariant,
+} from "@handijitcom/ui";
+import type { MenuItem } from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { Dash, Plus, ThreeDots } from "react-bootstrap-icons";
+
+import { moneyText } from "../kit";
+import type { Exception } from "./line-dialogs";
+import type { Move } from "./move-dialog";
+import type { OrderWork } from "./use-order";
+
+/** The dialog open over the order. */
+type OrderDialogOf =
+  | { readonly kind: "exception"; readonly of: Exception }
+  | { readonly kind: "move"; readonly of: Move }
+  | { readonly kind: "line"; readonly line: OrderLine }
+  | { readonly kind: "order" };
+
+const qtyText = (qty: number): string => formatNumber(qty / ONE, 2);
+
+/** What can be done with a line, by how far it is on its way. */
+const lineActions = (
+  line: OrderLine,
+  order: OrderView,
+  work: OrderWork,
+  onDialog: (dialog: OrderDialogOf) => void
+): MenuItem[] => {
+  const ask = (of: Exception) => (): void =>
+    onDialog({ kind: "exception", of });
+  const isDraft = line.status === "draft";
+  return [
+    ...(isDraft
+      ? [
+          {
+            id: "edit",
+            label: "Not ve servis sırası",
+            onSelect: () => onDialog({ kind: "line", line }),
+          },
+        ]
+      : []),
+    ...(line.status === "ready"
+      ? [
+          {
+            id: "served",
+            label: "Servis edildi",
+            onSelect: () => void work.serve([line.id]),
+          },
+        ]
+      : []),
+    line.isComp
+      ? {
+          id: "comp",
+          label: "İkramı kaldır",
+          onSelect: () =>
+            void work.attempt(
+              "orders.line.comp",
+              { line: line.id, reason: null },
+              { text: "İkram kaldırıldı." }
+            ),
+        }
+      : { id: "comp", label: "İkram et", onSelect: ask({ act: "comp", line }) },
+    ...(line.isComp
+      ? []
+      : [
+          line.discount > 0
+            ? {
+                id: "discount",
+                label: "İndirimi kaldır",
+                onSelect: () =>
+                  void work.attempt(
+                    "orders.discount",
+                    {
+                      order: order.id,
+                      lines: [line.id],
+                      amount: 0,
+                      reason: null,
+                    },
+                    { text: "İndirim kaldırıldı." }
+                  ),
+              }
+            : {
+                id: "discount",
+                label: "İndirim yap",
+                onSelect: ask({ act: "discount", line }),
+              },
+          {
+            id: "price",
+            label: "Fiyatı değiştir",
+            onSelect: ask({ act: "price", line }),
+          },
+        ]),
+    {
+      id: "move",
+      label: "Başka hesaba taşı",
+      onSelect: () =>
+        onDialog({ kind: "move", of: { to: "lines", line: line.id } }),
+    },
+    isDraft
+      ? {
+          id: "drop",
+          label: "Sil",
+          isDanger: true,
+          onSelect: () =>
+            void work.attempt(
+              "orders.line.drop",
+              { line: line.id },
+              { text: `${line.name} silindi.`, canTakeBack: true }
+            ),
+        }
+      : {
+          id: "void",
+          label: "İptal et",
+          isDanger: true,
+          onSelect: ask({ act: "void", line }),
+        },
+  ];
+};
+
+const Line = ({
+  line,
+  onDialog,
+  order,
+  work,
+}: {
+  readonly line: OrderLine;
+  readonly order: OrderView;
+  readonly work: OrderWork;
+  readonly onDialog: (dialog: OrderDialogOf) => void;
+}): ReactElement => {
+  const isGone = line.qty === 0;
+  const prep = PREP_STATUSES.find(({ value }) => value === line.status);
+  const details = [
+    ...line.options.map(({ name }) => name),
+    ...line.parts.map(({ name, options }) =>
+      [name, ...options.map((option) => option.name)].join(" ")
+    ),
+  ];
+  const name = [line.name, line.portion].filter(Boolean).join(" · ");
+  return (
+    <li className="restaurant-line" data-gone={isGone}>
+      <div className="restaurant-line__text">
+        <strong>{name}</strong>
+        {details.length > 0 && <span>{details.join(", ")}</span>}
+        {line.note !== "" && <span>{`Not: ${line.note}`}</span>}
+        {line.voided > 0 && !isGone && (
+          <span>{`${qtyText(line.voided)} adet iptal edildi`}</span>
+        )}
+        <span className="restaurant-line__marks">
+          {isGone ? (
+            <StatusBadge tone="neutral">İptal</StatusBadge>
+          ) : (
+            <StatusBadge
+              tone={line.held ? "warning" : (prep?.tone ?? "neutral")}
+            >
+              {line.held ? "Bekletiliyor" : prep?.label}
+            </StatusBadge>
+          )}
+          {line.course > 0 && <span>{courseName(line.course)}</span>}
+          {line.isComp && <StatusBadge tone="info">İkram</StatusBadge>}
+        </span>
+      </div>
+      {line.status === "draft" ? (
+        <div className="restaurant-line__qty">
+          <WriteButton
+            type="button"
+            size={UISize.SMALL}
+            variant={UIVariant.SECONDARY}
+            aria-label={`Azalt: ${name}`}
+            onClick={() => void work.less(line.id)}
+          >
+            <Dash aria-hidden />
+          </WriteButton>
+          <span>{qtyText(line.qty)}</span>
+          <WriteButton
+            type="button"
+            size={UISize.SMALL}
+            variant={UIVariant.SECONDARY}
+            aria-label={`Artır: ${name}`}
+            onClick={() =>
+              void work.attempt("orders.line.change", {
+                line: line.id,
+                delta: ONE,
+              })
+            }
+          >
+            <Plus aria-hidden />
+          </WriteButton>
+        </div>
+      ) : (
+        <span className="restaurant-line__qty">{`${qtyText(isGone ? line.voided : line.qty)} x`}</span>
+      )}
+      <span className="restaurant-line__total">
+        {moneyText(line.total)}
+        {line.discount > 0 && !line.isComp && <s>{moneyText(line.amount)}</s>}
+      </span>
+      {isGone ? (
+        <span />
+      ) : (
+        <Menu
+          label={`İşlemler: ${name}`}
+          align="end"
+          trigger={
+            <IconButton
+              label={`İşlemler: ${name}`}
+              icon={<ThreeDots />}
+              size="sm"
+            />
+          }
+          items={lineActions(line, order, work, onDialog)}
+        />
+      )}
+    </li>
+  );
+};
+
+/** The order beside the products: its lines, what they come to and what is done with it. */
+const OrderPanel = ({
+  hasTables,
+  onDialog,
+  work,
+}: {
+  readonly work: OrderWork;
+  readonly hasTables: boolean;
+  readonly onDialog: (dialog: OrderDialogOf) => void;
+}): ReactElement => {
+  const { term } = useEngine();
+  const { order } = work;
+  if (order === null)
+    return (
+      <aside className="restaurant-order" aria-label={term("order")}>
+        <EmptyState
+          title="Henüz ürün yok."
+          description="Soldan bir ürüne tıklayın; ilk ürünle birlikte açılır."
+        />
+      </aside>
+    );
+  const status = ORDER_STATUSES.find(({ value }) => value === order.status);
+  const facts = [
+    `No ${String(order.no)}`,
+    ...(order.guests === null ? [] : [`${String(order.guests)} kişi`]),
+    ...(order.waiterName === null ? [] : [order.waiterName]),
+  ];
+  const canServe = order.lines.filter((line) => line.status === "ready");
+  return (
+    <aside className="restaurant-order" aria-label={term("order")}>
+      <header className="restaurant-order__head">
+        <div>
+          <strong>{order.name}</strong>
+          <Text>{facts.join(" · ")}</Text>
+        </div>
+        <StatusBadge tone={status?.tone ?? "neutral"}>
+          {status?.label}
+        </StatusBadge>
+        <Menu
+          label={`${term("order")} işlemleri`}
+          align="end"
+          trigger={
+            <IconButton
+              label={`${term("order")} işlemleri`}
+              icon={<ThreeDots />}
+              size="sm"
+            />
+          }
+          items={[
+            {
+              id: "order",
+              label: `Kişi, ${term("waiter").toLocaleLowerCase("tr")} ve not`,
+              onSelect: () => onDialog({ kind: "order" }),
+            },
+            {
+              id: "discount",
+              label: "Hepsine indirim yap",
+              onSelect: () =>
+                onDialog({
+                  kind: "exception",
+                  of: { act: "discount", line: null },
+                }),
+            },
+            ...(hasTables
+              ? [
+                  {
+                    id: "table",
+                    label:
+                      order.kind === "table" ? "Masa değiştir" : "Masaya al",
+                    onSelect: () =>
+                      onDialog({ kind: "move", of: { to: "table" } }),
+                  },
+                ]
+              : []),
+            {
+              id: "lines",
+              label: "Ürün taşı",
+              onSelect: () =>
+                onDialog({ kind: "move", of: { to: "lines", line: null } }),
+            },
+            {
+              id: "merge",
+              label: "Başka hesapla birleştir",
+              onSelect: () => onDialog({ kind: "move", of: { to: "merge" } }),
+            },
+            {
+              id: "cancel",
+              label: `${term("order")} iptali`,
+              isDanger: true,
+              onSelect: () =>
+                onDialog({
+                  kind: "exception",
+                  of: { act: "cancel", line: null },
+                }),
+            },
+          ]}
+        />
+      </header>
+      {order.note !== "" && <Text>{`Not: ${order.note}`}</Text>}
+      <ul className="restaurant-lines">
+        {order.lines.map((line) => (
+          <Line
+            key={line.id}
+            line={line}
+            order={order}
+            work={work}
+            onDialog={onDialog}
+          />
+        ))}
+      </ul>
+      <footer className="restaurant-order__foot">
+        <TotalsList
+          items={[
+            ...(order.discount + order.comp > 0
+              ? [{ term: "Ara toplam", description: moneyText(order.gross) }]
+              : []),
+            ...(order.discount > 0
+              ? [
+                  {
+                    term: "İndirim",
+                    description: moneyText(0 - order.discount),
+                  },
+                ]
+              : []),
+            ...(order.comp > 0
+              ? [{ term: "İkram", description: moneyText(0 - order.comp) }]
+              : []),
+            {
+              term: "Toplam",
+              description: moneyText(order.total),
+              isTotal: true,
+            },
+          ]}
+        />
+        <div className="restaurant-actions">
+          {order.heldCourses.map((course) => (
+            <WriteButton
+              key={course}
+              type="button"
+              variant={UIVariant.SECONDARY}
+              onClick={() =>
+                void work.attempt(
+                  "orders.send",
+                  { order: order.id, course },
+                  { text: "Mutfağa gönderildi." }
+                )
+              }
+            >
+              {course === 0
+                ? "Bekleyenleri gönder"
+                : `${courseName(course)}: sırası geldi`}
+            </WriteButton>
+          ))}
+          {canServe.length > 0 && (
+            <WriteButton
+              type="button"
+              variant={UIVariant.SECONDARY}
+              onClick={() => void work.serve(canServe.map(({ id }) => id))}
+            >
+              Hazırlar servis edildi
+            </WriteButton>
+          )}
+          <WriteButton
+            type="button"
+            variant={UIVariant.PRIMARY}
+            disabled={!order.hasDrafts}
+            disabledReason="Gönderilecek yeni ürün yok."
+            onClick={() =>
+              void work.attempt(
+                "orders.send",
+                { order: order.id },
+                { text: "Mutfağa gönderildi." }
+              )
+            }
+          >
+            Mutfağa gönder
+          </WriteButton>
+        </div>
+      </footer>
+    </aside>
+  );
+};
+
+export type { OrderDialogOf };
+export { OrderPanel };

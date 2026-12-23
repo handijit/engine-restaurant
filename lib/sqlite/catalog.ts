@@ -1,82 +1,17 @@
 import { uniqueKey } from "@handijitcom/data";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import { restaurantError } from "@handijitcom/engine-restaurant";
-import type { OptionEffect } from "@handijitcom/engine-restaurant";
+import type {
+  GridProduct,
+  MenuPart,
+  Option,
+  OptionGroup,
+  Portion,
+  SaleCard,
+  SalesGrid,
+} from "@handijitcom/engine-restaurant";
 
 import type { BusinessDays } from "./business-day";
-
-/** A portion as it is sold; the first is chosen by itself. */
-type Portion = {
-  readonly id: string;
-  /** Empty for the one portion of a product without others. */
-  readonly name: string;
-  /** Kuruş, VAT included. */
-  readonly price: number;
-  /** `Qty4`: what the recipe is multiplied by. */
-  readonly factor: number;
-};
-
-type Option = {
-  readonly id: string;
-  readonly name: string;
-  readonly priceDelta: number;
-  readonly effect: OptionEffect;
-  /** What the kitchen slip says; the name when it says nothing of its own. */
-  readonly kitchenLabel: string;
-};
-
-type OptionGroup = {
-  readonly id: string;
-  readonly name: string;
-  readonly min: number;
-  readonly max: number;
-  readonly options: readonly Option[];
-};
-
-/** A part of a menu: one of its products is chosen; a part with one product has it. */
-type MenuPart = {
-  readonly name: string;
-  readonly products: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly extra: number;
-    readonly isSoldOut: boolean;
-  }[];
-};
-
-/** A product with everything the sale and the kitchen ask of it. */
-type SaleCard = {
-  readonly id: string;
-  readonly name: string;
-  readonly kitchenName: string;
-  readonly groupId: string;
-  readonly vatRate: number;
-  /** Where it is made: its own place, else its group's. */
-  readonly stationId: string | null;
-  readonly isAlcohol: boolean;
-  readonly isMenu: boolean;
-  readonly isSoldOut: boolean;
-  readonly portions: readonly Portion[];
-  readonly optionGroups: readonly OptionGroup[];
-  readonly parts: readonly MenuPart[];
-};
-
-/** A button of the sales screen. */
-type GridProduct = {
-  readonly id: string;
-  readonly name: string;
-  readonly groupId: string;
-  readonly price: number;
-  readonly pinned: boolean;
-  readonly isSoldOut: boolean;
-  /** Choosing it asks something: a portion, an option, a menu's parts. */
-  readonly asks: boolean;
-};
-
-type SalesGrid = {
-  readonly groups: readonly { readonly id: string; readonly name: string }[];
-  readonly products: readonly GridProduct[];
-};
 
 type Catalog = {
   /** A product on sale; a missing or closed one is refused. */
@@ -228,14 +163,5 @@ const createCatalog = ({ db }: DataContext, days: BusinessDays): Catalog => {
   };
 };
 
-export type {
-  Catalog,
-  GridProduct,
-  MenuPart,
-  Option,
-  OptionGroup,
-  Portion,
-  SaleCard,
-  SalesGrid,
-};
+export type { Catalog };
 export { createCatalog };

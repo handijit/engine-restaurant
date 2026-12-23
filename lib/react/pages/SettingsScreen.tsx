@@ -19,6 +19,7 @@ import {
 import type { FC } from "react";
 
 import type { Route } from "../routes";
+import { useDeviceSettings } from "./device-settings";
 
 type SettingsScreenProps = {
   readonly bridge: ProgramBridge;
@@ -38,6 +39,7 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
 }) => {
   const navigation = useNavigation<Route>();
   const company = useCompanySettings();
+  const devices = useDeviceSettings();
   const messages = useMessageTextSettings({ texts: MESSAGE_TEXTS });
   return (
     <SettingsPage
@@ -51,6 +53,7 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
                 ...messages,
               },
             ]),
+        { id: "devices", ...devices },
         {
           id: "transfer",
           content: (

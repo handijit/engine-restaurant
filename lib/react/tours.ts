@@ -25,6 +25,15 @@ const TOURS: readonly GuidedTour<Route>[] = [
         route: { view: "today" },
       },
       {
+        id: "sale",
+        target: menu("Satış"),
+        title: "Satış",
+        content:
+          "Masasız sipariş buradan alınır. Masanın siparişi Masalar’da masaya tıklayınca açılır.",
+        placement: "right",
+        route: { view: "sale" },
+      },
+      {
         id: "menu",
         target: menu("Menü"),
         title: "Menü",

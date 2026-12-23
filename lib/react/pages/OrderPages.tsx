@@ -1,0 +1,312 @@
+import {
+  sayError,
+  useEngine,
+  useLoad,
+} from "@handijitcom/app-kit/program-react";
+import { Page, PatternState, useNavigation } from "@handijitcom/app-kit/react";
+import type {
+  FloorPlan,
+  GridProduct,
+  OrderView,
+  SaleCard,
+  SalesGrid,
+} from "@handijitcom/engine-restaurant";
+import {
+  Button,
+  ChipGroup,
+  EmptyState,
+  SegmentedControl,
+  toast,
+  UIVariant,
+} from "@handijitcom/ui";
+import type { FC, ReactElement, ReactNode } from "react";
+import { useState } from "react";
+
+import { moneyText } from "../kit";
+import { ChoiceDialog } from "../order/choice-dialog";
+import { ExceptionDialog, LineDialog } from "../order/line-dialogs";
+import { MoveDialog } from "../order/move-dialog";
+import { OrderDialog } from "../order/order-dialog";
+import { OrderPanel } from "../order/order-panel";
+import type { OrderDialogOf } from "../order/order-panel";
+import { ProductGrid } from "../order/product-grid";
+import { useOrder } from "../order/use-order";
+import type { Opening, OrderWork } from "../order/use-order";
+import type { Route } from "../routes";
+import { useRepeat } from "../use-repeat";
+
+const EVERY_SECONDS = 20;
+
+/** Where an order is taken: the products on the left, the order on the right. */
+const Register = ({
+  children,
+  grid,
+  work,
+}: {
+  readonly grid: SalesGrid;
+  readonly work: OrderWork;
+  /** What stands over the products. */
+  readonly children?: ReactNode;
+}): ReactElement => {
+  const { call, has } = useEngine();
+  const navigation = useNavigation<Route>();
+  const [asked, setAsked] = useState<SaleCard | null>(null);
+  const [dialog, setDialog] = useState<OrderDialogOf | null>(null);
+  const hasTables = has("floor");
+  const { order } = work;
+  // The kitchen marks dishes ready meanwhile.
+  useRepeat(EVERY_SECONDS, () => void work.reload().catch(() => undefined));
+  const choose = async ({ asks, id }: GridProduct): Promise<void> => {
+    try {
+      if (asks) setAsked(await call<SaleCard>("catalog.card", { product: id }));
+      else await work.add({ product: id });
+    } catch (error) {
+      toast.error(sayError(error));
+    }
+  };
+  const close = (): void => setDialog(null);
+  const goTo = (moved: OrderView): void => {
+    const [table] = moved.tables;
+    navigation.replace(
+      table === undefined
+        ? { view: "sale", order: moved.id }
+        : { view: "table", id: table.id }
+    );
+  };
+  if (grid.products.length === 0)
+    return (
+      <EmptyState
+        title="Menüde satılacak ürün yok."
+        description="Önce Menü bölümünde ürünlerinizi ekleyin."
+        action={
+          <Button
+            type="button"
+            variant={UIVariant.PRIMARY}
+            onClick={() => navigation.navigate({ view: "menu" })}
+          >
+            Menüyü aç
+          </Button>
+        }
+      />
+    );
+  return (
+    <div className="restaurant-register">
+      <div className="restaurant-register__products">
+        {children}
+        <ProductGrid
+          grid={grid}
+          onProduct={(product) => void choose(product)}
+        />
+      </div>
+      <OrderPanel work={work} hasTables={hasTables} onDialog={setDialog} />
+      {asked !== null && (
+        <ChoiceDialog
+          card={asked}
+          onAdd={work.add}
+          onClose={() => setAsked(null)}
+        />
+      )}
+      {order !== null && dialog?.kind === "exception" && (
+        <ExceptionDialog
+          exception={dialog.of}
+          order={order}
+          work={work}
+          onClose={close}
+        />
+      )}
+      {order !== null && dialog?.kind === "move" && (
+        <MoveDialog
+          move={dialog.of}
+          order={order}
+          hasTables={hasTables}
+          work={work}
+          onMoved={goTo}
+          onClose={close}
+        />
+      )}
+      {dialog?.kind === "line" && (
+        <LineDialog
+          line={dialog.line}
+          groupId={
+            grid.products.find(({ id }) => id === dialog.line.productId)
+              ?.groupId
+          }
+          work={work}
+          onClose={close}
+        />
+      )}
+      {order !== null && dialog?.kind === "order" && (
+        <OrderDialog order={order} work={work} onClose={close} />
+      )}
+    </div>
+  );
+};
+
+const KitchenButton = (): ReactElement => {
+  const navigation = useNavigation<Route>();
+  return (
+    <Button
+      type="button"
+      variant={UIVariant.SECONDARY}
+      onClick={() => navigation.navigate({ view: "kitchen" })}
+    >
+      Mutfak ekranı
+    </Button>
+  );
+};
+
+const TableRegister = ({
+  first,
+  grid,
+  table,
+}: {
+  readonly table: string;
+  readonly first: OrderView | null;
+  readonly grid: SalesGrid;
+}): ReactElement => (
+  <Register
+    grid={grid}
+    work={useOrder(first, { kind: "table", tableId: table })}
+  />
+);
+
+/** A table's order; the first dish opens it. */
+const TablePage: FC<{ readonly id: string }> = ({ id }) => {
+  const { call } = useEngine();
+  const load = useLoad(async () => {
+    const [plan, grid] = await Promise.all([
+      call<FloorPlan>("floor.plan"),
+      call<SalesGrid>("catalog.sales-grid"),
+    ]);
+    const table = plan.tables.find((each) => each.id === id);
+    const order = table?.order ?? null;
+    return {
+      name: table?.name ?? "Masa",
+      grid,
+      order:
+        order === null
+          ? null
+          : await call<OrderView>("orders.get", { order: order.id }),
+    };
+  }, [id]);
+  return (
+    <Page
+      title={load.data?.name ?? "Masa"}
+      actions={<KitchenButton />}
+      layout="fill"
+      testId="table"
+    >
+      <PatternState
+        isLoading={load.data === null}
+        error={load.error}
+        onRetry={load.reload}
+      >
+        {load.data !== null && (
+          <TableRegister
+            table={id}
+            first={load.data.order}
+            grid={load.data.grid}
+          />
+        )}
+      </PatternState>
+    </Page>
+  );
+};
+
+const CounterRegister = ({
+  first,
+  grid,
+  onOrder,
+  waiting,
+}: {
+  readonly first: OrderView | null;
+  readonly grid: SalesGrid;
+  /** Goes to another open order, or to a new one. */
+  readonly onOrder: (order: string | null) => void;
+  /** The orders open at the counter when the screen opened. */
+  readonly waiting: readonly OrderView[];
+}): ReactElement => {
+  const [kind, setKind] = useState<Opening["kind"]>("counter");
+  const work = useOrder(first, { kind });
+  const { order } = work;
+  const others = waiting.filter(({ id }) => id !== order?.id);
+  return (
+    <Register grid={grid} work={work}>
+      <div className="restaurant-actions">
+        {order === null ? (
+          <SegmentedControl
+            label="Nerede yenecek"
+            options={[
+              { value: "counter", label: "Burada" },
+              { value: "takeaway", label: "Paket" },
+            ]}
+            value={kind}
+            onChange={setKind}
+          />
+        ) : (
+          <Button
+            type="button"
+            variant={UIVariant.SECONDARY}
+            onClick={() => onOrder(null)}
+          >
+            Yeni sipariş
+          </Button>
+        )}
+        {others.length > 0 && (
+          <ChipGroup
+            label="Açık siparişler"
+            isScrollable
+            options={others.map(({ id, name, total }) => ({
+              value: id,
+              label: `${name}, ${moneyText(total)}`,
+            }))}
+            value={null}
+            onChange={onOrder}
+          />
+        )}
+      </div>
+    </Register>
+  );
+};
+
+/** Satış: an order without a table, eaten here or taken along. */
+const SalePage: FC<{ readonly order?: string | null }> = ({ order = null }) => {
+  const { call } = useEngine();
+  const [asked, setAsked] = useState<{ order: string | null; round: number }>({
+    order,
+    round: 0,
+  });
+  const load = useLoad(async () => {
+    const [waiting, grid] = await Promise.all([
+      call<readonly OrderView[]>("orders.active"),
+      call<SalesGrid>("catalog.sales-grid"),
+    ]);
+    return {
+      round: asked.round,
+      first: waiting.find(({ id }) => id === asked.order) ?? null,
+      waiting,
+      grid,
+    };
+  }, [asked]);
+  return (
+    <Page title="Satış" actions={<KitchenButton />} layout="fill" testId="sale">
+      <PatternState
+        isLoading={load.data === null}
+        error={load.error}
+        onRetry={load.reload}
+      >
+        {load.data !== null && (
+          <CounterRegister
+            key={load.data.round}
+            first={load.data.first}
+            grid={load.data.grid}
+            waiting={load.data.waiting}
+            onOrder={(id) => setAsked({ order: id, round: asked.round + 1 })}
+          />
+        )}
+      </PatternState>
+    </Page>
+  );
+};
+
+export { SalePage, TablePage };

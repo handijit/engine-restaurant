@@ -1,11 +1,10 @@
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { ONE, ORDER_KINDS } from "@handijitcom/engine-restaurant";
-import type { OrderKind } from "@handijitcom/engine-restaurant";
+import type { OrderAnswer, OrderKind } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import { nothing } from "../input";
-import type { OrderView } from "../order-view";
 import type { RestaurantWorld } from "../world";
 
 const id = z.string().min(1);
@@ -45,12 +44,6 @@ const newLine = z.object({
   course: course.optional(),
   held: z.boolean().optional(),
 });
-
-/** What a change answers: the order as it is now, and the slips it wrote for the kitchen. */
-type OrderAnswer = {
-  readonly order: OrderView;
-  readonly tickets: readonly string[];
-};
 
 /** `orders`: the order from its first dish to the bill. */
 const ordersModule = ({
@@ -228,5 +221,4 @@ const ordersModule = ({
   });
 };
 
-export type { OrderAnswer };
 export { ordersModule };

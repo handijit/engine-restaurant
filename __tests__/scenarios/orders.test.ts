@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { OrderAnswer } from "../../lib/sqlite/modules/orders";
-import type { OrderView } from "../../lib/sqlite/order-view";
+import type { OrderAnswer, OrderView } from "@handijitcom/engine-restaurant";
 import { openVenue } from "../support/restaurant";
 import type { AnyRow, Venue } from "../support/restaurant";
 

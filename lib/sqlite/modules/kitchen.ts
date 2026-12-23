@@ -13,15 +13,15 @@ import {
   STATION,
 } from "@handijitcom/engine-restaurant";
 import type {
+  BoardCard,
   ChosenOption,
-  OrderKind,
   PrepStatus,
   PrinterSettings,
   StationPrinter,
 } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
-import { nothing } from "../input";
+import { minutesSince, nothing } from "../input";
 import { registerKitchenTicket } from "../kitchen-ticket";
 import { freeKey } from "../names";
 import { RESTAURANT_TABLE } from "../schema";
@@ -62,27 +62,7 @@ const stationRecord = ({ data }: RestaurantWorld): RecordService =>
     },
   });
 
-/** What one place still makes of one order. */
-type BoardCard = {
-  readonly orderId: string;
-  readonly name: string;
-  readonly kind: OrderKind;
-  readonly stationId: string;
-  readonly station: string;
-  /** When the oldest of its dishes was sent. */
-  readonly sentAt: string;
-  readonly targetMin: number | null;
-  readonly lines: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly portion: string;
-    readonly qty: number;
-    readonly options: readonly ChosenOption[];
-    readonly note: string;
-    readonly status: PrepStatus;
-  }[];
-};
-type BoardRow = Omit<BoardCard, "lines" | "name"> & {
+type BoardRow = Omit<BoardCard, "lines" | "minutes" | "name"> & {
   readonly no: number;
   readonly tables: string | null;
   readonly id: string;
@@ -150,6 +130,7 @@ const kitchenModule = (world: RestaurantWorld): OperationTable => {
         stationId: row.stationId,
         station: row.station,
         sentAt: row.sentAt,
+        minutes: minutesSince(row.sentAt, clock.now()),
         targetMin: row.targetMin,
         name: tables ?? orderName({ no, tables: [] }),
         lines: [],
@@ -245,5 +226,5 @@ const kitchenModule = (world: RestaurantWorld): OperationTable => {
   };
 };
 
-export type { BoardCard, PrintJob };
+export type { PrintJob };
 export { kitchenModule };

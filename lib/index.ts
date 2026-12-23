@@ -79,3 +79,20 @@ export type { Duty } from "./shared/records/staff";
 export { REPORT_GROUPS, REPORTS } from "./shared/reports";
 export { SETTING, SETTING_DEFAULTS } from "./shared/settings";
 export { ENGINE_TERMS } from "./shared/terms";
+export type {
+  BoardCard,
+  FloorPlan,
+  GridProduct,
+  MenuPart,
+  Option,
+  OptionGroup,
+  OrderAnswer,
+  OrderLine,
+  OrderTotals,
+  OrderView,
+  PlanTable,
+  Portion,
+  SaleCard,
+  SalesGrid,
+  UnprintedSlip,
+} from "./shared/views";

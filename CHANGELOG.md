@@ -17,6 +17,10 @@ All notable changes to this package are documented here. The format follows
 - Menü: products with their portions, options, allergens and "Tükendi" for the day, menus at one
   price, ready notes and the places orders are made; alcohol is never part of a menu.
 - Masalar: halls and their tables on a plan, added many at once and moved on it.
+- The order: opened by its first dish at a table or at the counter, sent to the kitchen, held back by
+  course, voided, given free, discounted and repriced with a reason, moved, split off and merged.
+- The kitchen's slip on each place's printer with a backup printer, the slips no printer took, and
+  Mutfak ekranı with what waits at each place.
 - "Geri al" beside a message takes back that change and no other.
 - The cards and accounts of domain-party; a merge of two cards moves every row that names the one
   that goes, and a test proves it over the file's own tables (`auditPartyMerge`).

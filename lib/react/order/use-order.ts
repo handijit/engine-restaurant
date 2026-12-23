@@ -1,0 +1,161 @@
+import { sayError, useEngine } from "@handijitcom/app-kit/program-react";
+import { ONE } from "@handijitcom/engine-restaurant";
+import type {
+  OrderAnswer,
+  OrderKind,
+  OrderView,
+} from "@handijitcom/engine-restaurant";
+import { toast } from "@handijitcom/ui";
+import { useRef, useState } from "react";
+
+import { usePrintSlips } from "../devices";
+import { useWrite } from "../kit";
+
+/** What the first dish opens an order with. */
+type Opening = { readonly kind: OrderKind; readonly tableId?: string };
+
+type OrderWork = {
+  readonly order: OrderView | null;
+  /**
+   * Does a change after those before it: two quick presses are two dishes, and the second one goes
+   * to the order the first opened. A refusal is thrown.
+   */
+  readonly change: (
+    channel: string,
+    input: Readonly<Record<string, unknown>>,
+    done?: { readonly text: string; readonly canTakeBack?: boolean }
+  ) => Promise<OrderAnswer>;
+  /** The same from a button: a refusal is said in a message. */
+  readonly attempt: (
+    ...asked: Parameters<OrderWork["change"]>
+  ) => Promise<void>;
+  readonly add: (line: Readonly<Record<string, unknown>>) => Promise<void>;
+  /** One less of a line that still waits; the last one takes the line with it. */
+  readonly less: (line: string) => Promise<void>;
+  /** Marks what is ready as given. */
+  readonly serve: (lines: readonly string[]) => Promise<void>;
+  /** Moves some lines to another order; this one stays on the screen. */
+  readonly moveLines: (
+    input: Readonly<Record<string, unknown>>,
+    done: string
+  ) => Promise<void>;
+  /** Reads the order again as it is in the file. */
+  readonly reload: () => Promise<void>;
+};
+
+const isOpen = ({ status }: OrderView): boolean =>
+  status === "open" || status === "bill_requested";
+
+/** The order on the screen and its changes, one after the other. */
+const useOrder = (first: OrderView | null, opening: Opening): OrderWork => {
+  const { call } = useEngine();
+  const write = useWrite();
+  const print = usePrintSlips();
+  const [order, setOrder] = useState(first);
+  /** The last order as it is after the changes done, also a closed one: "Geri al" may open it again. */
+  const latest = useRef(first);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const next = <T>(work: () => Promise<T>): Promise<T> => {
+    const done = queue.current.then(work);
+    queue.current = done.catch(() => undefined);
+    return done;
+  };
+  const show = (now: OrderView): void => {
+    latest.current = now;
+    setOrder(isOpen(now) ? now : null);
+  };
+  const reload = (): Promise<void> =>
+    next(async () => {
+      if (latest.current === null) return;
+      show(await call<OrderView>("orders.get", { order: latest.current.id }));
+    });
+  const ask = async (
+    ...[channel, input, done]: Parameters<OrderWork["change"]>
+  ): Promise<OrderAnswer> => {
+    const answer = await write<OrderAnswer>(
+      channel,
+      input,
+      done === undefined
+        ? {}
+        : {
+            done: done.text,
+            onUndone:
+              done.canTakeBack === true ? () => void reload() : undefined,
+          }
+    );
+    void print(answer.tickets);
+    return answer;
+  };
+  const change: OrderWork["change"] = (...asked) =>
+    next(async () => {
+      const answer = await ask(...asked);
+      show(answer.order);
+      return answer;
+    });
+  const said = async (work: Promise<unknown>): Promise<void> => {
+    try {
+      await work;
+    } catch (error) {
+      toast.error(sayError(error));
+    }
+  };
+  const add = (line: Readonly<Record<string, unknown>>): Promise<void> =>
+    next(async () => {
+      const { order: now } = await call<OrderAnswer>("orders.line.add", {
+        order:
+          latest.current !== null && isOpen(latest.current)
+            ? latest.current.id
+            : null,
+        open: opening,
+        line,
+      });
+      show(now);
+    });
+  return {
+    order,
+    change,
+    attempt: (...asked) => said(change(...asked)),
+    add,
+    less: (id) =>
+      said(
+        next(async () => {
+          const line = latest.current?.lines.find((each) => each.id === id);
+          // Pressed once more than there were.
+          if (line === undefined) return;
+          show(
+            (
+              await (line.qty > ONE
+                ? ask("orders.line.change", { line: id, delta: -ONE })
+                : ask(
+                    "orders.line.drop",
+                    { line: id },
+                    { text: `${line.name} silindi.`, canTakeBack: true }
+                  ))
+            ).order
+          );
+        })
+      ),
+    serve: (lines) =>
+      said(
+        next(async () => {
+          const { id } = latest.current as OrderView;
+          await write(
+            "kitchen.mark",
+            { lines, status: "served" },
+            { done: "Servis edildi.", onUndone: () => void reload() }
+          );
+          show(await call<OrderView>("orders.get", { order: id }));
+        })
+      ),
+    moveLines: (input, text) =>
+      next(async () => {
+        const { id } = latest.current as OrderView;
+        await ask("orders.move-lines", { order: id, ...input }, { text });
+        show(await call<OrderView>("orders.get", { order: id }));
+      }),
+    reload,
+  };
+};
+
+export type { Opening, OrderWork };
+export { useOrder };

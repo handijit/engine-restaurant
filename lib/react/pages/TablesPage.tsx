@@ -2,17 +2,23 @@ import {
   ProgramRecordDialog,
   useEngine,
   useLoad,
+  useNumberSettings,
 } from "@handijitcom/app-kit/program-react";
 import {
   ContentCard,
   ListPage,
   PatternState,
+  RulesPanel,
   useNavigation,
   WriteButton,
   WriteFormDialog,
 } from "@handijitcom/app-kit/react";
-import { TABLE_SHAPES } from "@handijitcom/engine-restaurant";
-import type { TableShape } from "@handijitcom/engine-restaurant";
+import { SETTING, TABLE_SHAPES } from "@handijitcom/engine-restaurant";
+import type {
+  FloorPlan as Plan,
+  PlanTable,
+  TableShape,
+} from "@handijitcom/engine-restaurant";
 import {
   ChipGroup,
   EmptyState,
@@ -26,17 +32,21 @@ import {
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
+import type { StatusTone } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
-import { useRun } from "../kit";
+import { moneyText, useRun } from "../kit";
 import { FloorPlan } from "../parts/floor-plan";
-import type { Plan, PlanTable } from "../parts/floor-plan";
 import { RemoveButton } from "../parts/remove-button";
 import type { Route } from "../routes";
+import { useRepeat } from "../use-repeat";
 
-/** The tab after the halls: where the tables stand. */
+/** The tabs after the halls: where the tables stand, and when one is open too long. */
 const LAYOUT = "layout";
+const RULES = "rules";
+/** How often the tables are read again: the kitchen marks dishes ready meanwhile. */
+const EVERY_SECONDS = 20;
 
 type Hall = Plan["halls"][number];
 type Dialog =
@@ -290,12 +300,71 @@ const Layout = ({
   );
 };
 
+/** The colour of a table, the most pressing first. */
+const toneOf = ({ order }: PlanTable): StatusTone =>
+  order === null
+    ? "neutral"
+    : order.isLong
+      ? "danger"
+      : order.status === "bill_requested"
+        ? "warning"
+        : order.hasReady
+          ? "success"
+          : "info";
+
+const lasted = (minutes: number): string =>
+  minutes < 60
+    ? `${String(minutes)} dk`
+    : `${String(Math.floor(minutes / 60))} sa ${String(minutes % 60)} dk`;
+
+/** What stands under a table's name: how many it seats, or what is open on it. */
+const detailOf = ({ capacity, order }: PlanTable): ReactElement =>
+  order === null ? (
+    <>{`${String(capacity)} kişi`}</>
+  ) : (
+    <>
+      {moneyText(order.total)}
+      <br />
+      {order.status === "bill_requested"
+        ? "Hesap istendi"
+        : order.hasReady
+          ? "Yemeği hazır"
+          : lasted(order.minutes)}
+    </>
+  );
+
+/** What the colours say, under the plan. */
+const LEGEND = [
+  { tone: "neutral", label: "Boş" },
+  { tone: "info", label: "Dolu" },
+  { tone: "success", label: "Yemeği hazır" },
+  { tone: "warning", label: "Hesap istendi" },
+  { tone: "danger", label: "Uzun süredir açık" },
+] as const;
+
+const Rules = (): ReactElement => {
+  const open = useNumberSettings([
+    {
+      key: SETTING.longOpen,
+      label: "Uzun süredir açık sayılır (dakika)",
+      hint: "Bu süreyi geçen masa kırmızı görünür.",
+      min: 15,
+      max: 1_440,
+      refusal: "15 ile 1.440 dakika arasında yazın.",
+    },
+  ]);
+  return (
+    <RulesPanel sections={[{ id: "open", label: "Masa süresi", ...open }]} />
+  );
+};
+
 /** Masalar: a tab a hall with its tables as they stand, then where they stand. */
 const TablesPage: FC<{ readonly tab?: string }> = ({ tab }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const load = useLoad(() => call<Plan>("floor.plan"), []);
+  useRepeat(EVERY_SECONDS, load.reload);
   const plan = load.data;
   const halls = plan?.halls ?? [];
   const isLayout = tab === LAYOUT;
@@ -322,7 +391,7 @@ const TablesPage: FC<{ readonly tab?: string }> = ({ tab }) => {
                 onClick: () => setDialog({ kind: "table", row: null }),
               },
               tabs: {
-                activeId: isLayout ? LAYOUT : hall.id,
+                activeId: isLayout || tab === RULES ? tab : hall.id,
                 onChange: go,
                 items: [
                   ...halls.map(({ id, name }) => ({
@@ -333,6 +402,7 @@ const TablesPage: FC<{ readonly tab?: string }> = ({ tab }) => {
                     ).length,
                   })),
                   { id: LAYOUT, label: "Salon düzeni" },
+                  { id: RULES, label: "Kurallar" },
                 ],
               },
             })}
@@ -362,6 +432,8 @@ const TablesPage: FC<{ readonly tab?: string }> = ({ tab }) => {
                 onChanged={load.reload}
                 onDialog={setDialog}
               />
+            ) : tab === RULES ? (
+              <Rules />
             ) : tables.length === 0 ? (
               <EmptyState
                 title="Bu salonda henüz masa yok."
@@ -382,8 +454,19 @@ const TablesPage: FC<{ readonly tab?: string }> = ({ tab }) => {
                   label={hall.name}
                   columns={plan.columns}
                   tables={tables}
-                  onTable={() => go(LAYOUT)}
+                  toneOf={toneOf}
+                  detail={detailOf}
+                  onTable={({ id }) =>
+                    navigation.navigate({ view: "table", id })
+                  }
                 />
+                <ul className="restaurant-legend">
+                  {LEGEND.map(({ label, tone }) => (
+                    <li key={tone} data-tone={tone}>
+                      {label}
+                    </li>
+                  ))}
+                </ul>
               </ContentCard>
             )}
           </PatternState>

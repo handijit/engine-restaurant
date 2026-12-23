@@ -13,14 +13,16 @@ import type {
   ChosenOption,
   OrderKind,
   OrderStatus,
+  OrderView,
   PrepStatus,
+  SaleCard,
 } from "@handijitcom/engine-restaurant";
 
 import type { Audit, GivenReason, KnownReason } from "./audit";
 import type { BusinessDays } from "./business-day";
-import type { Catalog, SaleCard } from "./catalog";
+import type { Catalog } from "./catalog";
 import { createOrderView } from "./order-view";
-import type { LineRow, OrderRow, OrderView } from "./order-view";
+import type { LineRow, OrderRow } from "./order-view";
 import type { KitchenLine, Tickets } from "./tickets";
 import { RESTAURANT_TABLE } from "./schema";
 

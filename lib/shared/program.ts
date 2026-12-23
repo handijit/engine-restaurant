@@ -11,6 +11,7 @@ import { ENGINE_TERMS } from "./terms";
 const MENU_ITEMS = Object.freeze([
   "today",
   "tables",
+  "sale",
   "menu",
   "cash",
   "staff",

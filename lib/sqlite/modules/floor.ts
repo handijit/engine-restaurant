@@ -13,39 +13,16 @@ import {
   SETTING,
   TABLE,
 } from "@handijitcom/engine-restaurant";
-import type { OrderStatus, TableShape } from "@handijitcom/engine-restaurant";
+import type { PlanTable } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
-import { nothing } from "../input";
+import { minutesSince, nothing } from "../input";
 import { freeKey, placeSort } from "../names";
 import { RESTAURANT_TABLE } from "../schema";
 import type { RestaurantWorld } from "../world";
 
 /** The widest a hall's plan is, in squares. */
 const PLAN_COLUMNS = 12;
-
-type PlanTable = {
-  readonly id: string;
-  readonly version: number;
-  readonly hallId: string;
-  readonly name: string;
-  readonly capacity: number;
-  readonly shape: TableShape;
-  readonly x: number;
-  readonly y: number;
-  /** The order open on it; null on an empty one. */
-  readonly order: {
-    readonly id: string;
-    readonly no: number;
-    readonly status: OrderStatus;
-    readonly guests: number | null;
-    readonly openedAt: string;
-    readonly total: number;
-    /** Something of it waits to be taken to the table. */
-    readonly hasReady: boolean;
-    readonly isLong: boolean;
-  } | null;
-};
 
 const hallRecord = ({ data }: RestaurantWorld): RecordService =>
   tableRecord(data, {
@@ -161,8 +138,8 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
   const withOrders = (
     rows: readonly Omit<PlanTable, "order">[]
   ): readonly PlanTable[] => {
-    const longMs = (settings.read(SETTING.longOpen) as number) * 60_000;
-    const now = Date.parse(clock.now());
+    const long = settings.read(SETTING.longOpen) as number;
+    const now = clock.now();
     const open = new Map(
       (
         data.db
@@ -180,16 +157,20 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
           )
           .all() as (Omit<
           NonNullable<PlanTable["order"]>,
-          "hasReady" | "isLong"
+          "hasReady" | "isLong" | "minutes"
         > & { tableId: string; hasReady: number })[]
-      ).map(({ hasReady, tableId, ...order }) => [
-        tableId,
-        {
-          ...order,
-          hasReady: hasReady === 1,
-          isLong: now - Date.parse(order.openedAt) > longMs,
-        },
-      ])
+      ).map(({ hasReady, tableId, ...order }) => {
+        const minutes = minutesSince(order.openedAt, now);
+        return [
+          tableId,
+          {
+            ...order,
+            hasReady: hasReady === 1,
+            minutes,
+            isLong: minutes > long,
+          },
+        ];
+      })
     );
     return rows.map((row) => ({ ...row, order: open.get(row.id) ?? null }));
   };
@@ -294,5 +275,4 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
   };
 };
 
-export type { PlanTable };
 export { floorModule };

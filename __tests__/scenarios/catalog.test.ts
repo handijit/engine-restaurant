@@ -1,4 +1,4 @@
-import type { SaleCard, SalesGrid } from "../../lib/sqlite/catalog";
+import type { SaleCard, SalesGrid } from "@handijitcom/engine-restaurant";
 import { describe, expect, it } from "vitest";
 
 import { openVenue } from "../support/restaurant";

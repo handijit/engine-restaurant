@@ -3,7 +3,9 @@ import { orderName } from "@handijitcom/engine-restaurant";
 import type {
   ChosenOption,
   OrderKind,
+  OrderLine,
   OrderStatus,
+  OrderView,
   PrepStatus,
 } from "@handijitcom/engine-restaurant";
 
@@ -55,67 +57,6 @@ type LineRow = {
   readonly served_at: string | null;
   readonly void_of_id: string | null;
   readonly reason_id: string | null;
-};
-
-/** A line as the screens show it: what was taken back of it is taken off. */
-type OrderLine = {
-  readonly id: string;
-  readonly productId: string;
-  readonly name: string;
-  readonly portion: string;
-  readonly options: readonly ChosenOption[];
-  /** A menu's dishes. */
-  readonly parts: readonly {
-    readonly name: string;
-    readonly options: readonly ChosenOption[];
-    readonly status: PrepStatus;
-  }[];
-  readonly note: string;
-  readonly course: number;
-  readonly held: boolean;
-  /** What is left of it (`Qty4`); 0 when it is taken back whole. */
-  readonly qty: number;
-  readonly voided: number;
-  readonly unitPrice: number;
-  readonly listPrice: number;
-  /** Before the discount. */
-  readonly amount: number;
-  readonly discount: number;
-  /** What is asked for it; 0 when it is given free. */
-  readonly total: number;
-  readonly isComp: boolean;
-  readonly taxRate: number;
-  readonly status: PrepStatus;
-};
-
-type OrderTotals = {
-  readonly gross: number;
-  readonly discount: number;
-  readonly comp: number;
-  readonly total: number;
-};
-
-type OrderView = OrderTotals & {
-  readonly id: string;
-  readonly no: number;
-  readonly name: string;
-  readonly kind: OrderKind;
-  readonly status: OrderStatus;
-  readonly date: string;
-  readonly tables: readonly { readonly id: string; readonly name: string }[];
-  readonly guests: number | null;
-  readonly waiterId: string | null;
-  readonly waiterName: string | null;
-  readonly contactId: string | null;
-  readonly contactName: string | null;
-  readonly channel: string;
-  readonly externalRef: string;
-  readonly note: string;
-  readonly openedAt: string;
-  readonly closedAt: string | null;
-  readonly lines: readonly OrderLine[];
-  readonly hasDrafts: boolean;
-  readonly heldCourses: readonly number[];
 };
 
 /** Reads an order's row and its lines as the screens show them. */
@@ -229,5 +170,5 @@ const createOrderView = ({
   };
 };
 
-export type { LineRow, OrderLine, OrderRow, OrderView };
+export type { LineRow, OrderRow };
 export { createOrderView };

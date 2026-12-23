@@ -64,11 +64,14 @@ const openProgram = async (
     venue = openVenue(),
     sheet = [],
     printer = () => ({ printed: true, error: null }),
+    slips = () => ({ onBackup: [], failed: [] }),
   }: {
     readonly venue?: Venue;
     readonly sheet?: readonly (readonly string[])[];
     /** What the system's print dialog answers. */
     readonly printer?: () => { printed: boolean; error: string | null };
+    /** What main says of the kitchen's slips it was given. */
+    readonly slips?: (tickets: readonly string[]) => unknown;
   } = {}
 ): Promise<Venue> => {
   venue.call("shell.firstRun.done");
@@ -100,6 +103,24 @@ const openProgram = async (
       }
       if (channel === "document:preview")
         return Promise.resolve({ url: "about:blank" });
+      if (channel === "backup:list") return Promise.resolve([]);
+      if (channel === "backup:settings")
+        return Promise.resolve({
+          autoEnabled: true,
+          keepAuto: 5,
+          extraFolder: null,
+          lastAutoAt: null,
+          extraFolderError: null,
+        });
+      if (channel === "hardware:printers")
+        return Promise.resolve([
+          { name: "epson", displayName: "Epson TM-T20" },
+          { name: "xprinter", displayName: "Xprinter 80" },
+        ]);
+      if (channel === "hardware:slips")
+        return new Promise((resolve) => {
+          resolve(slips((input as { tickets: string[] }).tickets));
+        });
       if (channel === "document:print") return Promise.resolve(printer());
       if (channel === "document:save-pdf")
         return Promise.resolve({ fileName: "Belge.pdf", error: null });
