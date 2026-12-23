@@ -61,6 +61,7 @@ const RULES: Readonly<Record<string, z.ZodType>> = {
   ),
   [SETTING.reservedBefore]: z.number().int().min(0).max(720),
   [SETTING.reservedFor]: z.number().int().min(15).max(1_440),
+  [SETTING.callBefore]: z.number().int().min(0).max(72),
   [SETTING.printers]: z.object({
     receipt: z.object({ printer, paper }),
     stations: z.record(

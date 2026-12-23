@@ -11,6 +11,7 @@ import {
   useNavigation,
 } from "@handijitcom/app-kit/react";
 import type { HomeListItem } from "@handijitcom/app-kit/react";
+import { formatPhone } from "@handijitcom/ui";
 import { today } from "@handijitcom/date";
 import { COMPANY_CHANNELS } from "@handijitcom/engine-kit";
 import { labelOfReservation, SETTING } from "@handijitcom/engine-restaurant";
@@ -64,12 +65,19 @@ const TodayPage: FC = () => {
           return [...(away?.rows ?? []), ...(ready?.rows ?? [])];
         }),
       guests: () =>
-        of("reservations", () =>
-          call<Page<ReservationView>>("reservations.list", {
-            from: today(),
-            to: today(),
-          })
-        ),
+        of("reservations", async () => {
+          const [calls, guests] = await Promise.all(
+            [{ toCall: true }, { from: today(), to: today() }].map((asked) =>
+              call<Page<ReservationView>>("reservations.list", asked)
+            )
+          );
+          return {
+            calls: calls?.rows ?? [],
+            waited: (guests?.rows ?? []).filter(
+              ({ status }) => status === "booked" || status === "confirmed"
+            ),
+          };
+        }),
       materials: () =>
         call<Readonly<Record<StockState, number>>>("inventory.states"),
       debtors: () =>
@@ -97,9 +105,11 @@ const TodayPage: FC = () => {
   const late = (data?.kitchen ?? []).filter(
     ({ minutes, targetMin }) => targetMin !== null && minutes > targetMin
   );
-  const waited = (data?.guests?.rows ?? []).filter(
-    ({ status }) => status === "booked" || status === "confirmed"
-  );
+  const waited = data?.guests?.waited ?? [];
+  const guests = [
+    ...(data?.guests?.calls ?? []).toReversed(),
+    ...waited.filter(({ isToCall }) => !isToCall),
+  ];
   const materials = data?.materials ?? null;
   const short =
     materials === null
@@ -164,18 +174,21 @@ const TodayPage: FC = () => {
         status: { label: "Gecikti", tone: "danger" },
         onOpen: to({ view: "packet", id: packet.orderId }),
       })),
-    ...waited.slice(0, WAITING).map((guest): HomeListItem => ({
+    ...guests.slice(0, WAITING).map((guest): HomeListItem => ({
       id: guest.id,
       title: guest.contact,
       meta: [
-        guest.startsAt.slice(-5),
+        guest.startsAt.startsWith(today())
+          ? guest.startsAt.slice(-5)
+          : `${formatDay(guest.startsAt.slice(0, 10))} ${guest.startsAt.slice(-5)}`,
         `${String(guest.guests)} kişi`,
+        guest.isToCall && guest.phone !== null && formatPhone(guest.phone),
         guest.tables.map(({ name }) => name).join(" + "),
       ]
         .filter(Boolean)
         .join(" · "),
       status: {
-        label: labelOfReservation(guest.status),
+        label: guest.isToCall ? "Aranacak" : labelOfReservation(guest.status),
         tone: guest.status === "confirmed" ? "info" : "warning",
       },
       onOpen: to({ view: "reservations" }),

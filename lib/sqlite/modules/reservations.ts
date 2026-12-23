@@ -1,3 +1,4 @@
+import type { TaskId } from "@handijitcom/domain-reminder";
 import { searchWords } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
 import type { SqlValue } from "@handijitcom/data/sqlite";
@@ -11,6 +12,7 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
   RESERVATION_STATUSES,
   restaurantError,
+  SETTING,
 } from "@handijitcom/engine-restaurant";
 import type {
   ReservationStatus,
@@ -34,11 +36,22 @@ type Row = {
   readonly note: string;
   readonly appointment_id: string | null;
   readonly order_id: string | null;
+  readonly created_at: string;
 };
 
+/** The task of calling the guests who have not confirmed. */
+const CALL = "reservation.call";
+const CALL_TARGET = "restaurant.reservation";
+/** The most calls one look opens; the next look goes on. */
+const MOST_CALLS = 500;
+
+const IS_TO_CALL = `r.status = 'booked' AND EXISTS (SELECT 1 FROM reminder_task t WHERE t.kind = '${CALL}'
+      AND t.target_type = '${CALL_TARGET}' AND t.target_id = r.id AND t.status = 'open'
+      AND t.deleted_at IS NULL)`;
 const SELECT = `SELECT r.id AS id, r.version AS version, c.id AS contactId, c.name AS contact,
     NULLIF(c.phone_e164, '') AS phone, r.starts_at AS startsAt, r.minutes AS minutes,
-    r.guests AS guests, r.status AS status, r.note AS note, r.order_id AS orderId`;
+    r.guests AS guests, r.status AS status, r.note AS note, r.order_id AS orderId,
+    (${IS_TO_CALL}) AS isToCall`;
 const FROM =
   "FROM restaurant_reservation r JOIN party_contact c ON c.id = r.contact_id";
 
@@ -48,7 +61,8 @@ const reservationsModule = ({
   data,
   operations,
   orders,
-  services: { party, scheduling },
+  services: { party, scheduling, tasks },
+  settings,
 }: RestaurantWorld): OperationTable => {
   const { db } = data;
   const store = createStore<Row>(data, RESTAURANT_TABLE.reservation);
@@ -64,6 +78,7 @@ const reservationsModule = ({
     row: Omit<ReservationView, "tables">
   ): ReservationView => ({
     ...row,
+    isToCall: Boolean(row.isToCall),
     tables: tablesOf(row.id).map(({ id: table, name }) => ({
       id: table,
       name,
@@ -134,13 +149,16 @@ const reservationsModule = ({
             ]
           )
           .optional(),
+        /** Only those to be called now. */
+        toCall: z.boolean().default(false),
         search: z.string().max(200).default(""),
         offset: z.number().int().min(0).default(0),
         limit: z.number().int().min(1).max(500).default(100),
       }),
-      run: ({ from, limit, offset, search, status, to }) => {
+      run: ({ from, limit, offset, search, status, to, toCall }) => {
         const where = ["r.deleted_at IS NULL"];
         const params: SqlValue[] = [];
+        if (toCall) where.push(IS_TO_CALL);
         const add = (sql: string, value: string | undefined): void => {
           if (value === undefined) return;
           where.push(sql);
@@ -276,6 +294,70 @@ const reservationsModule = ({
         const row = waited(reservation);
         free(row.appointment_id);
         return patch(row, { status: "cancelled" });
+      },
+    }),
+    "reservations.called": operation({
+      input: z.object({ id }),
+      undo: "Rezervasyon araması",
+      run: ({ id: reservation }) => {
+        waited(reservation);
+        for (const task of tasks.listTasks({
+          kind: CALL,
+          target: { type: CALL_TARGET, id: reservation },
+        }).items)
+          tasks.completeTask(task.id, task.version, "Arandı");
+        return viewOf(reservation);
+      },
+    }),
+    // Looked at while the program is open: whom to call now, and whose call is no longer needed.
+    "reservations.calls.scan": operation({
+      input: z.object({}),
+      write: true,
+      run: () => {
+        const now = wallNow(clock.now());
+        const hours = settings.read(SETTING.callBefore) as number;
+        const over = db
+          .prepare(
+            `SELECT t.id AS id, t.version AS version FROM reminder_task t
+              JOIN restaurant_reservation r ON r.id = t.target_id
+              WHERE t.kind = ? AND t.status = 'open' AND t.deleted_at IS NULL
+                AND (r.status <> 'booked' OR r.starts_at < ? OR r.deleted_at IS NOT NULL)`
+          )
+          .all(CALL, now) as { id: string; version: number }[];
+        for (const { id: task, version } of over)
+          tasks.cancelTask(task as TaskId, version);
+        const due = db
+          .prepare(
+            `SELECT r.id AS id, r.starts_at AS starts_at, r.created_at AS created_at,
+                c.name AS name FROM restaurant_reservation r
+              JOIN party_contact c ON c.id = r.contact_id
+              WHERE r.deleted_at IS NULL AND r.status = 'booked'
+                AND r.starts_at >= ? AND r.starts_at <= ?
+                AND NOT EXISTS (SELECT 1 FROM reminder_task t WHERE t.kind = ?
+                  AND t.target_id = r.id AND t.deleted_at IS NULL
+                  AND (t.status = 'open' OR (t.status = 'done' AND t.due_date = substr(r.starts_at, 1, 10))))
+              ORDER BY r.starts_at LIMIT ?`
+          )
+          .all(now, addMinutes(now, hours * 60), CALL, MOST_CALLS) as (Pick<
+          Row,
+          "created_at" | "id" | "starts_at"
+        > & { readonly name: string })[];
+        // Whoever booked within those hours has only just said that they are coming.
+        const calls =
+          hours === 0
+            ? []
+            : due.filter(
+                ({ created_at, starts_at }) =>
+                  addMinutes(wallNow(created_at), hours * 60) < starts_at
+              );
+        for (const { id: reservation, name, starts_at } of calls)
+          tasks.addTask({
+            kind: CALL,
+            title: `${name}, ${starts_at.slice(11)}`,
+            dueDate: starts_at.slice(0, 10),
+            target: { type: CALL_TARGET, id: reservation },
+          });
+        return { opened: calls.length, closed: over.length };
       },
     }),
   });

@@ -26,6 +26,8 @@ const SETTING = Object.freeze({
   /** How long before its hour a table shows its reservation, and how long it is kept. */
   reservedBefore: "reservations.badge_min",
   reservedFor: "reservations.duration_min",
+  /** How many hours before the guests are called who have not confirmed; 0: nobody is. */
+  callBefore: "reservations.call_hours",
 } as const);
 
 /** Every setting's value until the user changes it. */
@@ -43,6 +45,7 @@ const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   [SETTING.outOfZone]: "warn",
   [SETTING.reservedBefore]: 30,
   [SETTING.reservedFor]: 120,
+  [SETTING.callBefore]: 3,
   "messaging.text.reservation":
     "Merhaba {müşteri}, {tarih} günü saat {saat} için {kişi} kişilik rezervasyonunuz alındı. {firma} {telefon}",
   "messaging.text.reservationReminder":

@@ -114,6 +114,8 @@ const RESTAURANT_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "reservations.seat": "write",
     "reservations.noShow": "write",
     "reservations.cancel": "write",
+    "reservations.called": "write",
+    "reservations.calls.scan": "write",
     "pricing.result": "read",
     "inventory.detail": "read",
     "inventory.states": "read",

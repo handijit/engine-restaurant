@@ -23,6 +23,8 @@ type ReservationView = {
   readonly tables: readonly { readonly id: string; readonly name: string }[];
   readonly status: ReservationStatus;
   readonly note: string;
+  /** They are to be called, to ask whether they are coming. */
+  readonly isToCall: boolean;
   /** The order they were seated with. */
   readonly orderId: string | null;
 };

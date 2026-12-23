@@ -214,3 +214,50 @@ describe("A table kept for a guest", () => {
       expect(html).toContain(each);
   });
 });
+
+describe("A guest who has not confirmed", () => {
+  const scan = "reservations.calls.scan";
+  it("is to be called some hours before, once, until they confirm", () => {
+    const place = venue();
+    place.at("2026-12-22T10:00");
+    const booked = place.book();
+    const toCall = () => place.list({ toCall: true }).map(({ id }) => id);
+    expect(place.call(scan, {})).toEqual({ opened: 0, closed: 0 });
+    place.at("2026-12-22T17:30");
+    expect(place.call(scan, {})).toEqual({ opened: 1, closed: 0 });
+    expect(place.call(scan, {})).toEqual({ opened: 0, closed: 0 });
+    expect(place.list()).toMatchObject([{ isToCall: true }]);
+    expect(toCall()).toEqual([booked.id]);
+
+    // Called: not asked for again, unless it is taken back.
+    expect(place.call("reservations.called", { id: booked.id })).toMatchObject({
+      isToCall: false,
+      status: "booked",
+    });
+    expect(place.call(scan, {})).toEqual({ opened: 0, closed: 0 });
+    place.undo();
+    expect(toCall()).toEqual([booked.id]);
+
+    // Confirmed: nobody calls, and the task goes with the next look.
+    place.call("reservations.confirm", { id: booked.id });
+    expect(toCall()).toEqual([]);
+    expect(place.call(scan, {})).toEqual({ opened: 0, closed: 1 });
+  });
+
+  it("is not called when they booked just now, or when the place calls nobody", () => {
+    const place = venue();
+    place.at("2026-12-22T18:00");
+    place.book();
+    place.at("2026-12-22T18:30");
+    expect(place.call(scan, {})).toEqual({ opened: 0, closed: 0 });
+
+    const quiet = venue();
+    quiet.at("2026-12-22T10:00");
+    quiet.book();
+    quiet.call("core.settings.save", {
+      values: [{ key: "reservations.call_hours", value: 0 }],
+    });
+    quiet.at("2026-12-22T19:30");
+    expect(quiet.call(scan, {})).toEqual({ opened: 0, closed: 0 });
+  });
+});

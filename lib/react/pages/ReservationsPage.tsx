@@ -74,6 +74,14 @@ const Rules = (): ReactElement => {
       max: 1_440,
       refusal: "15 ile 1.440 dakika arasında yazın.",
     },
+    {
+      key: SETTING.callBefore,
+      label: "Teyit etmeyen müşteri kaç saat önce aransın",
+      hint: "O saatte rezervasyonun yanında ve Bugün’de “Aranacak” yazar. 0 yazarsanız yazmaz.",
+      min: 0,
+      max: 72,
+      refusal: "0 ile 72 saat arasında yazın.",
+    },
   ]);
   return (
     <RulesPanel sections={[{ id: "plan", label: "Rezervasyon", ...plan }]} />
@@ -140,6 +148,15 @@ const Reservations = ({
             id: "confirm",
             label: "Teyit edildi",
             onSelect: () => mark("confirm", row, "Teyit edildi."),
+          },
+        ]
+      : []),
+    ...(row.isToCall
+      ? [
+          {
+            id: "called",
+            label: "Arandı",
+            onSelect: () => mark("called", row, "Arandı olarak yazıldı."),
           },
         ]
       : []),
@@ -281,7 +298,9 @@ const Reservations = ({
               key: "status",
               label: "Durum",
               isAlwaysVisible: true,
-              render: ({ status: now }) => {
+              render: ({ isToCall, status: now }) => {
+                if (isToCall)
+                  return <StatusBadge tone="warning">Aranacak</StatusBadge>;
                 const known = RESERVATION_STATUSES.find(
                   ({ value }) => value === now
                 );

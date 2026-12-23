@@ -323,6 +323,11 @@ const helpOf = (
           masayı aç” deyin. Teyit için “Mesaj yaz” WhatsApp’ı hazır metinle
           açar; mesajı siz gönderirsiniz.
         </p>
+        <p>
+          Teyit etmeyen müşterinin yanında, saatinden üç saat önce “Aranacak”
+          yazar; Bugün’de telefonu da görünür. Arayınca “Teyit edildi” ya da
+          “Arandı” deyin. Süreyi Kurallar sekmesinden değiştirirsiniz.
+        </p>
       </>
     ),
     keywords: ["rezervasyon", "rezerve", "masa ayırt", "teyit", "gelmedi"],
