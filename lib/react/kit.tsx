@@ -1,0 +1,123 @@
+import { formatMoney, totalText } from "@handijitcom/app-kit";
+import {
+  sayError,
+  useEngine,
+  useTakenBack,
+} from "@handijitcom/app-kit/program-react";
+import { toast } from "@handijitcom/ui";
+import { useRef } from "react";
+
+/** A record list's page as `<record>:list` answers it. */
+type Page<Row> = {
+  readonly rows: readonly Row[];
+  readonly total: number;
+  /** The count of a search stopped at its limit: there are more than `total`. */
+  readonly isTotalCapped?: boolean;
+};
+
+/** The most rows a list draws; past it the search narrows. */
+const LIST_LIMIT = 200;
+
+/** The count under a list: how many there are, and how many of them are drawn. */
+const countText = (page: Page<unknown> | null, noun: string): string | null => {
+  if (page === null) return null;
+  const all = `${totalText(page)} ${noun}`;
+  return page.rows.length < page.total
+    ? `${all}, ilk ${String(page.rows.length)} satır; gerisi için arayın`
+    : all;
+};
+
+/** An amount in kuruş. */
+const moneyText = (kurus: number): string => formatMoney(kurus as never);
+
+const labelIn = (
+  options: readonly { readonly value: string; readonly label: string }[],
+  value: string
+): string => options.find((option) => option.value === value)?.label ?? "";
+
+type RunOptions = {
+  /** What is said when it is done ("Fiyatlar değişti."). */
+  readonly done?: string | undefined;
+  /** Offers "Geri al" in the message; what is read again after it. */
+  readonly onUndone?: (() => void) | undefined;
+};
+
+/**
+ * Does a write and says that it is done. "Geri al" beside the message takes back that write and no
+ * other; a write that changed nothing offers none.
+ */
+const useWrite = (): (<T>(
+  channel: string,
+  input?: unknown,
+  options?: RunOptions
+) => Promise<T>) => {
+  const { call } = useEngine();
+  // The message stays while the user goes on: whatever screen is open then shows what is there.
+  const takenBack = useTakenBack();
+  const lastStep = async (): Promise<number | null> =>
+    (await call<{ step: number } | null>("core.undo.peek"))?.step ?? null;
+  const undo = async (step: number, onUndone: () => void): Promise<void> => {
+    try {
+      const { label } = await call<{ label: string }>("core.undo", { step });
+      toast.success(`Geri alındı: ${label}.`);
+      onUndone();
+      takenBack();
+    } catch (error) {
+      toast.error(sayError(error));
+    }
+  };
+  return async <T,>(
+    channel: string,
+    input?: unknown,
+    { done, onUndone }: RunOptions = {}
+  ) => {
+    const before = onUndone === undefined ? null : await lastStep();
+    const answer = await call<T>(channel, input);
+    const step = onUndone === undefined ? null : await lastStep();
+    if (done !== undefined)
+      toast.success(
+        done,
+        onUndone === undefined || step === null || step === before
+          ? {}
+          : {
+              action: {
+                label: "Geri al",
+                onClick: () => void undo(step, onUndone),
+              },
+            }
+      );
+    return answer;
+  };
+};
+
+/**
+ * Runs a write from a button: one at a time, its refusal said in a message, its result returned
+ * (undefined when it was refused).
+ */
+const useRun = (): (<T>(
+  channel: string,
+  input?: unknown,
+  options?: RunOptions
+) => Promise<T | undefined>) => {
+  const write = useWrite();
+  const running = useRef(false);
+  return async <T,>(
+    channel: string,
+    input?: unknown,
+    options: RunOptions = {}
+  ) => {
+    if (running.current) return undefined;
+    running.current = true;
+    try {
+      return await write<T>(channel, input, options);
+    } catch (error) {
+      toast.error(sayError(error));
+      return undefined;
+    } finally {
+      running.current = false;
+    }
+  };
+};
+
+export type { Page, RunOptions };
+export { countText, labelIn, LIST_LIMIT, moneyText, useRun, useWrite };

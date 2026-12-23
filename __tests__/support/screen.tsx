@@ -1,0 +1,142 @@
+// The engine's screens over a real file: the page, the frame and the data process, without
+// Electron (host/ drives the built program).
+import { wireRows } from "@handijitcom/data";
+import { defineRestaurantProgram } from "@handijitcom/engine-restaurant";
+import { RestaurantProgram } from "@handijitcom/engine-restaurant/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+
+import { openVenue } from "./restaurant";
+import type { Venue } from "./restaurant";
+
+const PROGRAM = defineRestaurantProgram({
+  id: "deneme",
+  name: "Deneme",
+  glyph: "program-frame",
+});
+
+const LICENSE = {
+  status: "active",
+  holder: null,
+  keyLast4: null,
+  expiresAt: null,
+  daysLeft: null,
+  lastCheckedAt: null,
+  isLocal: true,
+  activation: { pending: false, error: null },
+};
+const UPDATE = {
+  status: "idle",
+  revision: 1,
+  currentVersion: "0.1.0",
+  policy: {
+    verdict: "supported",
+    latestVersion: null,
+    minSupportedVersion: null,
+    checkedAt: null,
+  },
+  checkedAt: null,
+  isInstallPending: false,
+};
+/** What the window's own channels answer. */
+const WINDOW: Readonly<Record<string, unknown>> = {
+  "license:get-state": LICENSE,
+  "update:get-state": UPDATE,
+  "core-theme:get": { preference: "light", resolved: "light" },
+};
+/** The channels the preload exposes, each answered by `answer`. */
+const channels = (answer: (channel: string) => unknown): object =>
+  new Proxy(
+    {},
+    {
+      get: (_target, channel) => answer(String(channel)),
+      getOwnPropertyDescriptor: (_target, channel) => ({
+        configurable: true,
+        enumerable: true,
+        value: answer(String(channel)),
+      }),
+    }
+  );
+
+/** The program open on a menu item over a real file; `sheet` is the file its imports are given. */
+const openProgram = async (
+  menu: string,
+  {
+    venue = openVenue(),
+    sheet = [],
+    printer = () => ({ printed: true, error: null }),
+  }: {
+    readonly venue?: Venue;
+    readonly sheet?: readonly (readonly string[])[];
+    /** What the system's print dialog answers. */
+    readonly printer?: () => { printed: boolean; error: string | null };
+  } = {}
+): Promise<Venue> => {
+  venue.call("shell.firstRun.done");
+  const bridge = {
+    invoke: (channel: string, input?: unknown): Promise<unknown> => {
+      if (channel === "program:invoke") {
+        const asked = input as { channel: string; input?: unknown };
+        return Promise.resolve(venue.answer(asked.channel, asked.input));
+      }
+      if (channel === "program:info")
+        return Promise.resolve({
+          version: "0.1.0",
+          license: { status: "valid" },
+          isReadOnly: false,
+          platform: "win32",
+        });
+      if (channel === "encryption:state")
+        return Promise.resolve({ status: "off" });
+      if (channel === "outputs:render") {
+        const [item] = (input as { items: unknown[] }).items;
+        const { ok, value } = venue.answer("outputs.render", item) as {
+          ok: boolean;
+          value: object;
+        };
+        return Promise.resolve({
+          document: ok ? value : null,
+          error: ok ? null : "Belge hazırlanamadı.",
+        });
+      }
+      if (channel === "document:preview")
+        return Promise.resolve({ url: "about:blank" });
+      if (channel === "document:print") return Promise.resolve(printer());
+      if (channel === "document:save-pdf")
+        return Promise.resolve({ fileName: "Belge.pdf", error: null });
+      if (channel === "program:seen")
+        return Promise.resolve(["first-run", "tour-offer"]);
+      if (channel === "transfer:read-sheet")
+        return Promise.resolve({
+          fileName: "liste.xlsx",
+          sheets: [{ name: "Liste", rows: wireRows(sheet) }],
+          error: null,
+        });
+      return Promise.resolve(null);
+    },
+  };
+  Object.assign(window, {
+    desktop: {
+      invoke: channels(
+        (channel) => () => Promise.resolve(WINDOW[channel] ?? null)
+      ),
+      on: channels(() => () => () => undefined),
+    },
+  });
+  render(<RestaurantProgram program={PROGRAM} bridge={bridge} />);
+  fireEvent.click(await screen.findByRole("link", { name: menu }));
+  await screen.findByRole("heading", { name: menu });
+  return venue;
+};
+
+/** Presses the button of a name once it is there; an empty list repeats the page's own. */
+const click = async (name: string | RegExp): Promise<void> => {
+  const [button] = await screen.findAllByRole("button", { name });
+  fireEvent.click(button as HTMLElement);
+};
+/** Writes into the field of a label. */
+const fill = async (label: string | RegExp, value: string): Promise<void> => {
+  const field = await screen.findByRole("textbox", { name: label });
+  fireEvent.change(field, { target: { value } });
+};
+
+export { click, fill, openProgram };

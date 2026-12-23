@@ -1,0 +1,130 @@
+import type { DataContext } from "@handijitcom/data/sqlite";
+import type { Outputs } from "@handijitcom/doc-template/sqlite";
+import {
+  createDocTemplateStore,
+  createOutputs,
+} from "@handijitcom/doc-template/sqlite";
+import { serviceRecordOps } from "@handijitcom/engine-kit";
+import type {
+  FieldMap,
+  RecordDefinition,
+  RecordService,
+} from "@handijitcom/engine-kit";
+import {
+  companyLetterhead,
+  createCompanyClock,
+  createSettingStore,
+} from "@handijitcom/engine-kit/sqlite";
+import type {
+  CompanyClock,
+  EngineModule,
+  EngineWorld,
+  OperationTable,
+  OperationWorld,
+  SettingStore,
+} from "@handijitcom/engine-kit/sqlite";
+import { SETTING_DEFAULTS } from "@handijitcom/engine-restaurant";
+import type { RestaurantProgramDefinition } from "@handijitcom/engine-restaurant";
+
+import { createAudit } from "./audit";
+import type { Audit } from "./audit";
+import { createBusinessDays } from "./business-day";
+import type { BusinessDays } from "./business-day";
+import type { LiveProgram } from "./live-program";
+import { SETTING_TABLE } from "./schema";
+import { createServices } from "./services";
+import type { RestaurantServices } from "./services";
+import { createTakeBack } from "./undo";
+import type { TakeBack } from "./undo";
+
+/** What a world is made with. */
+type WorldOptions = {
+  readonly definition: RestaurantProgramDefinition;
+  readonly program: LiveProgram;
+  /** The documents' stylesheet (`readDocumentCss()`). */
+  readonly stylesheet: string;
+  /** The sector's tables. */
+  readonly sectorModules?: readonly EngineModule[] | undefined;
+};
+
+/** One open file's services (`createWorld`). */
+type RestaurantWorld = EngineWorld & {
+  readonly definition: RestaurantProgramDefinition;
+  /** The program as the kind chosen at the first start says it. */
+  readonly program: LiveProgram;
+  readonly data: DataContext;
+  readonly operations: OperationWorld;
+  readonly takeBack: TakeBack;
+  readonly clock: CompanyClock;
+  readonly settings: SettingStore;
+  readonly outputs: Outputs;
+  readonly days: BusinessDays;
+  readonly audit: Audit;
+  /** The domain packages' services. */
+  readonly services: RestaurantServices;
+  /**
+   * A record's channels over the service that keeps it, known from then on to the records that
+   * refer to it.
+   */
+  readonly bridge: <F extends FieldMap>(
+    definition: RecordDefinition<F>,
+    service: RecordService
+  ) => OperationTable;
+};
+
+/**
+ * One open file's services, made once and handed to every module: engine-kit's world, the
+ * company's clock, the settings, the outputs, the business day and the domain packages.
+ */
+const createWorld = (
+  engine: EngineWorld,
+  { definition, program, sectorModules, stylesheet }: WorldOptions
+): RestaurantWorld => {
+  const { context, undo } = engine;
+  const { data } = context;
+  const records = new Map<string, RecordService>();
+  const takeBack = createTakeBack(engine, sectorModules);
+  const operations: OperationWorld = {
+    isModuleOn: program.isModuleOn,
+    track: undo.track,
+    transaction: takeBack.transaction,
+  };
+  const clock = createCompanyClock(data);
+  const days = createBusinessDays(data, clock);
+  return {
+    ...engine,
+    definition,
+    program,
+    data,
+    operations,
+    takeBack,
+    clock,
+    settings: createSettingStore(data, {
+      table: SETTING_TABLE,
+      defaults: SETTING_DEFAULTS,
+    }),
+    outputs: createOutputs({
+      data,
+      store: createDocTemplateStore(data),
+      company: () => companyLetterhead(data),
+      stylesheet,
+    }),
+    days,
+    audit: createAudit(data, { clock, days }),
+    services: createServices(context, clock),
+    bridge: (record, service) => {
+      records.set(record.id, service);
+      return serviceRecordOps(record, service, {
+        track: undo.track,
+        isModuleOn: program.isModuleOn,
+        text: program.text,
+        transaction: takeBack.transaction,
+        batches: engine.serviceImports,
+        refs: (id) => records.get(id),
+      });
+    },
+  };
+};
+
+export type { RestaurantWorld, WorldOptions };
+export { createWorld };
