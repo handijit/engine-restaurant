@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { openVenue } from "../support/restaurant";
@@ -74,4 +74,66 @@ it("chooses the till's printer and each place's with its backup", async () => {
   fireEvent.click(screen.getByRole("link", { name: "Masalar" }));
   fireEvent.click(await screen.findByRole("tab", { name: "Kurallar" }));
   expect(await screen.findByText("Masa süresi")).toBeTruthy();
+});
+
+it("opens its own window for the second monitor", async () => {
+  const kitchen = vi
+    .fn()
+    .mockReturnValueOnce({ isOpen: true })
+    .mockReturnValueOnce({ isOpen: false })
+    .mockImplementationOnce(() => {
+      throw new Error("no window");
+    });
+  await openProgram("Satış", { kitchen });
+  await click("Mutfak ekranı");
+  await click("Ayrı pencerede aç");
+  await screen.findByText(/ayrı pencerede açıldı/);
+  await click("Ayrı pencerede aç");
+  await screen.findByText(/Pencere şu an açılamıyor/);
+  await click("Ayrı pencerede aç");
+  await waitFor(() => expect(kitchen).toHaveBeenCalledTimes(3));
+});
+
+it("is the same screen in that window, without the menu", async () => {
+  const venue = openVenue();
+  const station = venue.rows("kitchen.station")[0];
+  const { id } = venue.product("Pide", 15_000, { station: station?.id });
+  const { order } = venue.call<{ order: { id: string } }>("orders.line.add", {
+    order: null,
+    line: { product: id },
+  });
+  venue.call("orders.send", { order: order.id });
+  await openProgram("Mutfak ekranı", { venue, path: "/mutfak" });
+  expect(screen.queryByRole("link", { name: "Satış" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Ayrı pencerede aç" })
+  ).toBeNull();
+  await click("Hazır: Pide");
+  await screen.findByRole("button", { name: "Servis edildi: Pide" });
+});
+
+it("shows at the till at once what the kitchen's window marked ready", async () => {
+  const venue = openVenue();
+  venue.table("Masa 1");
+  const station = venue.rows("kitchen.station")[0];
+  venue.product("Pide", 15_000, { station: station?.id });
+  let tell = (): void => undefined;
+  await openProgram("Masalar", {
+    venue,
+    heard: (given) => {
+      tell = given;
+    },
+  });
+  await click(/^Masa 1/);
+  await click(/^Pide/);
+  await click("Mutfağa gönder");
+  await screen.findByText("Hazırlanıyor");
+  venue.call("kitchen.mark", {
+    lines: venue
+      .read<{ id: string }>("SELECT id FROM restaurant_order_line")
+      .map(({ id }) => id),
+    status: "ready",
+  });
+  act(tell);
+  await screen.findByText("Hazır");
 });

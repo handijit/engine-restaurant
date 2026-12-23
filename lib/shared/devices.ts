@@ -35,5 +35,12 @@ const NO_PRINTERS: PrinterSettings = Object.freeze({
   stations: {},
 });
 
+/** The kitchen's screen in a window of its own, for a second monitor. */
+const KITCHEN_WINDOW = Object.freeze({
+  id: "kitchen",
+  path: "/mutfak",
+  title: "Mutfak ekranı",
+});
+
 export type { DrawerSettings, PrinterSettings, RollPaper, StationPrinter };
-export { NO_PRINTERS, ROLL_PAPERS };
+export { KITCHEN_WINDOW, NO_PRINTERS, ROLL_PAPERS };

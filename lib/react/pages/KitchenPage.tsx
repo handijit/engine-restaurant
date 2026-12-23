@@ -5,10 +5,11 @@ import {
   useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
-import { ONE } from "@handijitcom/engine-restaurant";
+import { KITCHEN_WINDOW, ONE } from "@handijitcom/engine-restaurant";
 import type { BoardCard, UnprintedSlip } from "@handijitcom/engine-restaurant";
 import {
   Alert,
+  Button,
   ChipGroup,
   EmptyState,
   formatNumber,
@@ -18,7 +19,7 @@ import {
 } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 
-import { usePrintSlips } from "../devices";
+import { useKitchenWindow, usePrintSlips } from "../devices";
 import { minutesText, useRun } from "../kit";
 import type { Page as Rows } from "../kit";
 import type { Route } from "../routes";
@@ -118,6 +119,9 @@ const KitchenPage: FC<{ readonly station?: string }> = ({ station = ALL }) => {
   const navigation = useNavigation<Route>();
   const run = useRun();
   const print = usePrintSlips();
+  const openWindow = useKitchenWindow();
+  // The same screen is drawn in the program and in the window of its own.
+  const isWindow = window.location.pathname === KITCHEN_WINDOW.path;
   const load = useLoad(async () => {
     const [cards, stations, unprinted] = await Promise.all([
       call<readonly BoardCard[]>("kitchen.board", {
@@ -143,7 +147,24 @@ const KitchenPage: FC<{ readonly station?: string }> = ({ station = ALL }) => {
     ).then(load.reload);
   };
   return (
-    <Page title="Mutfak ekranı" layout="fill" testId="kitchen">
+    <Page
+      title="Mutfak ekranı"
+      layout="fill"
+      testId="kitchen"
+      {...(isWindow
+        ? {}
+        : {
+            actions: (
+              <Button
+                type="button"
+                variant={UIVariant.SECONDARY}
+                onClick={() => void openWindow()}
+              >
+                Ayrı pencerede aç
+              </Button>
+            ),
+          })}
+    >
       <PatternState
         isLoading={data === null}
         error={load.error}
@@ -191,7 +212,7 @@ const KitchenPage: FC<{ readonly station?: string }> = ({ station = ALL }) => {
                 description="Mutfağa gönderilen ürünler burada çıkar."
               />
             ) : (
-              <div className="restaurant-tickets">
+              <div className="restaurant-tickets" data-far={isWindow}>
                 {data.cards.map((card) => (
                   <Card
                     key={`${card.orderId}:${card.stationId}`}

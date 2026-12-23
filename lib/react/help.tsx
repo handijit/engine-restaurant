@@ -332,6 +332,11 @@ const HELP: readonly HelpArticle<Route>[] = [
           olur. Hedef süreyi geçen sipariş kırmızı görünür.
         </p>
         <p>
+          Mutfakta ikinci bir monitör varsa “Ayrı pencerede aç” deyin ve
+          pencereyi oraya taşıyın; program bir dahaki açışta aynı yerde açar.
+          Kasada gönderilen sipariş orada hemen çıkar.
+        </p>
+        <p>
           Yazıcıları Ayarlar &gt; Cihazlar bölümünde her hazırlık noktası için
           seçersiniz. Yazıcı yanıt vermezse fiş yedek yazıcıdan çıkar; o da
           basmazsa mutfak ekranında “Yeniden bas” düğmesi görünür.

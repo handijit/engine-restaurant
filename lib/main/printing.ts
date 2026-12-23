@@ -4,7 +4,11 @@ import type {
   PrinterSettings,
   StationPrinter,
 } from "@handijitcom/engine-restaurant";
-import { OUTPUT, SETTING } from "@handijitcom/engine-restaurant";
+import {
+  KITCHEN_WINDOW,
+  OUTPUT,
+  SETTING,
+} from "@handijitcom/engine-restaurant";
 import type { Handlers } from "@handijitcom/electron/main";
 import { EscPosBuilder } from "@handijitcom/print";
 import {
@@ -44,6 +48,10 @@ const PRINTING_CONTRACT = {
     "hardware:drawer": {
       output: z.object({ error: z.string().nullable() }),
     },
+    // Puts the kitchen's screen in a window of its own, or brings that window forward.
+    "hardware:kitchen-window": {
+      output: z.object({ isOpen: z.boolean() }),
+    },
   },
   events: {},
 } as const;
@@ -63,10 +71,12 @@ const DRAWER_FAILED =
 
 const printingHandlers = ({
   data,
+  openWindow,
   window,
-}: Pick<Parameters<Extension["handlers"]>[0], "data" | "window">): Handlers<
-  typeof PRINTING_CONTRACT
-> => {
+}: Pick<
+  Parameters<Extension["handlers"]>[0],
+  "data" | "openWindow" | "window"
+>): Handlers<typeof PRINTING_CONTRACT> => {
   const ask = async <T>(channel: string, input: unknown): Promise<T> =>
     (
       (await data.request({
@@ -167,6 +177,9 @@ const printingHandlers = ({
         return { error: DRAWER_FAILED };
       }
     },
+    "hardware:kitchen-window": async () => ({
+      isOpen: (await openWindow(KITCHEN_WINDOW)) !== null,
+    }),
   };
 };
 

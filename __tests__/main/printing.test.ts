@@ -21,8 +21,10 @@ vi.mock("@handijitcom/print/node", async (load) => ({
 }));
 
 const EVENT = undefined as never;
+const openWindow = vi.fn();
 const handlersOf = (venue: Venue) =>
   printingHandlers({
+    openWindow,
     data: {
       request: ({ channel, input }: { channel: string; input: unknown }) =>
         Promise.resolve(venue.answer(channel, input)),
@@ -174,4 +176,16 @@ it("opens the drawer on the printer's address, when there is one", async () => {
   });
   vi.mocked(sendRaw).mockRejectedValueOnce(new Error("offline"));
   expect((await open(undefined, EVENT)).error).toMatch(/Çekmece açılamadı/);
+});
+
+it("opens the kitchen's screen in a window of its own, once the program is ready", async () => {
+  const open = handlersOf(openVenue())["hardware:kitchen-window"];
+  openWindow.mockResolvedValueOnce({}).mockResolvedValueOnce(null);
+  expect(await open(undefined, EVENT)).toEqual({ isOpen: true });
+  expect(openWindow).toHaveBeenCalledWith({
+    id: "kitchen",
+    path: "/mutfak",
+    title: "Mutfak ekranı",
+  });
+  expect(await open(undefined, EVENT)).toEqual({ isOpen: false });
 });

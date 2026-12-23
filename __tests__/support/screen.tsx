@@ -66,6 +66,9 @@ const openProgram = async (
     printer = () => ({ printed: true, error: null }),
     slips = () => ({ onBackup: [], failed: [] }),
     till = () => ({ hasPrinter: true, error: null }),
+    kitchen = () => ({ isOpen: true }),
+    path = "/",
+    heard = () => undefined,
   }: {
     readonly venue?: Venue;
     readonly sheet?: readonly (readonly string[])[];
@@ -73,12 +76,22 @@ const openProgram = async (
     readonly printer?: () => { printed: boolean; error: string | null };
     /** What main says of the kitchen's slips it was given. */
     readonly slips?: (tickets: readonly string[]) => unknown;
+    /** What main says when the kitchen's own window is asked for. */
+    readonly kitchen?: () => unknown;
+    /** The window's address: one beside the program's own has no menu. */
+    readonly path?: string;
+    /** Is given what tells the page that another window wrote. */
+    readonly heard?: (tell: () => void) => void;
     /** What main says of a paper of the till ("drawer": of the drawer). */
     readonly till?: (output: string, record?: string) => unknown;
   } = {}
 ): Promise<Venue> => {
   venue.call("shell.firstRun.done");
   const bridge = {
+    on: (_event: string, listener: (payload: never) => void) => {
+      heard(() => listener(null as never));
+      return () => undefined;
+    },
     invoke: (channel: string, input?: unknown): Promise<unknown> => {
       if (channel === "program:invoke") {
         const asked = input as { channel: string; input?: unknown };
@@ -129,6 +142,10 @@ const openProgram = async (
         return Promise.resolve(till(output, record));
       }
       if (channel === "hardware:drawer") return Promise.resolve(till("drawer"));
+      if (channel === "hardware:kitchen-window")
+        return new Promise((resolve) => {
+          resolve(kitchen());
+        });
       if (channel === "document:print") return Promise.resolve(printer());
       if (channel === "document:save-pdf")
         return Promise.resolve({ fileName: "Belge.pdf", error: null });
@@ -151,8 +168,10 @@ const openProgram = async (
       on: channels(() => () => () => undefined),
     },
   });
+  window.history.replaceState(null, "", path);
   render(<RestaurantProgram program={PROGRAM} bridge={bridge} />);
-  fireEvent.click(await screen.findByRole("link", { name: menu }));
+  if (path === "/")
+    fireEvent.click(await screen.findByRole("link", { name: menu }));
   await screen.findByRole("heading", { name: menu });
   return venue;
 };

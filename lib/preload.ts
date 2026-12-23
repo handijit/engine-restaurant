@@ -10,6 +10,7 @@ const RESTAURANT_PRELOAD_CHANNELS = Object.freeze({
     "hardware:slips": true,
     "hardware:receipt": true,
     "hardware:drawer": true,
+    "hardware:kitchen-window": true,
   } as const),
 });
 

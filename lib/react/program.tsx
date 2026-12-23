@@ -12,7 +12,11 @@ import {
 import type { ProgramFrameProps } from "@handijitcom/app-kit/program-react";
 import { PatternState } from "@handijitcom/app-kit/react";
 import type { SearchHit } from "@handijitcom/app-kit/react";
-import { ALL_RECORDS, SETTING } from "@handijitcom/engine-restaurant";
+import {
+  ALL_RECORDS,
+  KITCHEN_WINDOW,
+  SETTING,
+} from "@handijitcom/engine-restaurant";
 import type { RestaurantProgramDefinition } from "@handijitcom/engine-restaurant";
 import { useEffect, useMemo, useState } from "react";
 import type { FC, ReactElement, ReactNode } from "react";
@@ -121,6 +125,11 @@ const FOUND = [
   "material",
   "invoice",
 ];
+
+/** The screens of the windows beside the program's own. */
+const WINDOWS: Readonly<Record<string, Route>> = {
+  [KITCHEN_WINDOW.path]: { view: "kitchen" },
+};
 
 /** A whole program on the engine: app-kit's frame with the program's menu and screens. */
 const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
@@ -301,6 +310,7 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
       glyph={glyph}
       bridge={bridge}
       initial={{ view: "start" }}
+      windows={WINDOWS}
       items={items}
       settings={SETTINGS_ITEM}
       shortcuts={shortcuts}

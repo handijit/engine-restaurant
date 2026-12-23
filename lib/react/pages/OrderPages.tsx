@@ -49,7 +49,7 @@ import { ProductGrid } from "../order/product-grid";
 import { useOrder } from "../order/use-order";
 import type { Opening, OrderWork } from "../order/use-order";
 import type { Route } from "../routes";
-import { useRepeat } from "../use-repeat";
+import { useOtherWindow, useRepeat } from "../use-repeat";
 
 type Reserved = NonNullable<PlanTable["reserved"]>;
 
@@ -122,7 +122,9 @@ const Register = ({
     onClosed();
   };
   // The kitchen marks dishes ready meanwhile.
-  useRepeat(EVERY_SECONDS, () => void work.reload().catch(() => undefined));
+  const look = (): void => void work.reload().catch(() => undefined);
+  useRepeat(EVERY_SECONDS, look);
+  useOtherWindow(look);
   const choose = async ({ asks, id }: GridProduct): Promise<void> => {
     try {
       if (asks) setAsked(await call<SaleCard>("catalog.card", { product: id }));

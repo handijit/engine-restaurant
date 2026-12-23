@@ -97,4 +97,31 @@ const useDrawer = (): (() => Promise<void>) => {
   };
 };
 
-export { DevicesProvider, useDevices, useDrawer, usePrintPaper, usePrintSlips };
+/** Opens the kitchen's screen in a window of its own, which goes to the second monitor. */
+const useKitchenWindow = (): (() => Promise<void>) => {
+  const ask = useDevices();
+  return async () => {
+    try {
+      const { isOpen } = await ask<{ isOpen: boolean }>(
+        "hardware:kitchen-window"
+      );
+      if (isOpen)
+        toast.success(
+          "Mutfak ekranı ayrı pencerede açıldı. İkinci monitöre taşıyın; yeri hatırlanır."
+        );
+      else
+        toast.warning("Pencere şu an açılamıyor. Biraz sonra yeniden deneyin.");
+    } catch (error) {
+      toast.error(sayError(error));
+    }
+  };
+};
+
+export {
+  DevicesProvider,
+  useDevices,
+  useDrawer,
+  useKitchenWindow,
+  usePrintPaper,
+  usePrintSlips,
+};

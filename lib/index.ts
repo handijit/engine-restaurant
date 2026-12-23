@@ -41,7 +41,7 @@ export {
   RESERVATION_STATUSES,
 } from "./shared/reservations";
 export type { ReservationStatus, ReservationView } from "./shared/reservations";
-export { NO_PRINTERS, ROLL_PAPERS } from "./shared/devices";
+export { KITCHEN_WINDOW, NO_PRINTERS, ROLL_PAPERS } from "./shared/devices";
 export type {
   DrawerSettings,
   PrinterSettings,

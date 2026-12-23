@@ -295,6 +295,10 @@
   align-items: start;
   margin-top: var(--hd-space-4);
 }
+/* On the kitchen's own monitor it is read from the stove. */
+.restaurant-tickets[data-far="true"] {
+  zoom: 1.25;
+}
 .restaurant-ticket {
   display: flex;
   flex-direction: column;
