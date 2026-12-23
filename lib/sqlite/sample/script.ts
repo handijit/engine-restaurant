@@ -73,7 +73,9 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
   call,
   { has, kind, on, today }
 ) => {
-  const cards = CARDS[kind ?? ""] ?? RESTAURANT_CARDS;
+  // Before the kind is chosen there is no telling whose sample it is.
+  if (kind === null) return;
+  const cards = CARDS[kind] ?? RESTAURANT_CARDS;
   const rows = <Row extends Saved>(record: string): readonly Row[] =>
     call<{ rows: readonly Row[] }>(`${record}:list`, { limit: 200 }).rows;
   const rowOf = <Row extends Saved>(channel: string, values: unknown): Row => {
@@ -101,9 +103,15 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
     items[next(items.length)] as Item;
 
   // The menu.
-  if (kind !== "cafe" && !byName("kitchen.station").has("Izgara"))
-    add("kitchen.station", { name: "Izgara", target_min: 20 });
-  const stations = byName("kitchen.station");
+  const stations = new Map(byName("kitchen.station"));
+  for (const line of cards.menu) {
+    const [, name] = headAndItems(line, ", ")[0].split(" @") as [
+      string,
+      string,
+    ];
+    if (!stations.has(name))
+      stations.set(name, add("kitchen.station", { name, target_min: 20 }));
+  }
   const optionsOf = new Map<string, string[]>();
   for (const [
     sort,
@@ -341,7 +349,9 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
       ({ id, kind: way }) => [way, id]
     )
   );
-  const tender = (way: string): string => found(tenders, way);
+  // A way to pay the place has removed is taken in cash.
+  const tender = (way: string): string =>
+    tenders.get(way) ?? found(tenders, "cash");
   const dishLine = (): Values => {
     if (meals.length > 0 && next(2) === 0) {
       const { choices, id } = pick(meals);

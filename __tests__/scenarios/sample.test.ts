@@ -226,6 +226,17 @@ describe("the sample", () => {
     place.call("sample.load");
     expect(orders(place)).toHaveLength(1);
     expect(total(place, "catalog.product")).toBe(62);
+    // What the place has removed of the ready lists is no obstacle.
+    const bare = larder({ kind: "cafe" });
+    for (const [record, name] of [
+      ["kitchen.station", "Mutfak"],
+      ["treasury.tender", "Yemek kartı"],
+    ] as const) {
+      const row = bare.rows(record).find((each) => each["name"] === name);
+      bare.call(`${record}:remove`, { id: row?.id, version: row?.version });
+    }
+    bare.call("sample.load");
+    expect(orders(bare).length).toBeGreaterThan(100);
   });
 
   it.each(ACTS)("goes, and leaves the place its own: %s", (_, kind, act) => {
