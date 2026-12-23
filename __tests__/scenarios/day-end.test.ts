@@ -205,6 +205,35 @@ describe("The day's end", () => {
     ).toContain("İade edilen");
   });
 
+  it("starts the next day with what was left in the till, counted without a difference", () => {
+    const place = venue();
+    const cash = place.tender("cash");
+    const sell = (price: number) =>
+      place.pay(place.counter(price).id, [{ tender: cash, amount: price }]);
+    sell(100 * TL);
+    // Five short: the count is what stays in the drawer, not what was expected.
+    place.close(95 * TL, { note: "Para üstü" });
+    place.at("2026-12-23T11:00");
+    sell(200 * TL);
+    expect(place.read().tills[0].summary).toMatchObject({
+      expected: 295 * TL,
+      session: { openingCount: 95 * TL },
+    });
+    // Only money that comes from outside is written.
+    place.call("treasury.entry", {
+      kind: "cash_in",
+      tender: cash,
+      amount: 50 * TL,
+      description: "Bozuk para",
+    });
+    place.close(345 * TL);
+    expect(place.closed().rows[0]).toMatchObject({
+      date: "2026-12-23",
+      expected: 345 * TL,
+      difference: 0,
+    });
+  });
+
   it("closes a day no courier went out on", () => {
     const place = venue();
     const { id: contact } = place.customer("Ayşe Yılmaz");

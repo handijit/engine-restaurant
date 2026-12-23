@@ -186,8 +186,9 @@ const kitchenModule = (world: RestaurantWorld): OperationTable => {
               )
               .get(ticket) as
               { id: string; kind: OrderKind; name: string } | undefined;
-            const own = stations[row?.id ?? ""];
-            if (row === undefined || own === undefined) return [];
+            if (row === undefined) return [];
+            const own = stations[row.id];
+            if (own === undefined) return [];
             const { byKind, ...rest } = own;
             const printer = byKind?.[row.kind] ?? own.printer;
             return printer === ""

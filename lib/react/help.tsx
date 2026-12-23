@@ -180,6 +180,11 @@ const HELP: readonly HelpArticle<Route>[] = [
           değişmez; sonradan yapılan iade o günkü kasaya yazılır. Gece yarısını
           geçen satış, gün kapanana kadar aynı güne yazılır.
         </p>
+        <p>
+          Kasada saydığınız para ertesi güne kendiliğinden devreder; yeniden
+          yazmayın. Dışarıdan bozuk para koyarsanız onu “Kasaya para koyma”
+          olarak yazın.
+        </p>
       </>
     ),
     keywords: ["gün sonu", "kasa sayımı", "z raporu", "kapanış", "fark"],
