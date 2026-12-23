@@ -1,5 +1,6 @@
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 
+import { INVOICE, NUMBER_SERIES, TENDER } from "./records/billing";
 import {
   MENU,
   NOTE_PRESET,
@@ -10,6 +11,7 @@ import {
 import { REASON } from "./records/core";
 import { HALL, TABLE } from "./records/floor";
 import { STATION } from "./records/kitchen";
+import { CONTACT } from "./records/party";
 import { EMPLOYEE } from "./records/staff";
 
 /** The records engine-kit keeps itself (their tables come from the definition). */
@@ -26,6 +28,10 @@ const SERVICE_RECORDS: readonly RecordDefinition[] = Object.freeze([
   HALL,
   TABLE,
   EMPLOYEE,
+  CONTACT,
+  TENDER,
+  INVOICE,
+  NUMBER_SERIES,
   REASON,
 ]);
 

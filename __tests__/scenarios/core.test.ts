@@ -15,7 +15,7 @@ describe("the kind of business", () => {
     );
     expect(venue.call("core.preset.apply", { kind: "cafe" })).toEqual({
       kind: "cafe",
-      start: "today",
+      start: "sale",
     });
     expect(venue.call("core.terms.get")).toMatchObject({ order: "Sipariş" });
     expect(venue.refusal("core.preset.apply", { kind: "restaurant" })).toBe(

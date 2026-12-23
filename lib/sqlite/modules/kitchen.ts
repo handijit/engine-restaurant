@@ -89,7 +89,7 @@ const BOARD_SQL = `SELECT * FROM (SELECT o.id AS orderId, o.no AS no, o.kind AS 
       WHERE v.void_of_id = l.id AND v.deleted_at IS NULL), 0) AS qty,
     (SELECT group_concat(name, ' + ') FROM (SELECT t.name AS name FROM restaurant_order_table m
       JOIN restaurant_table t ON t.id = m.table_id
-      WHERE m.order_id = o.id AND m.released_at IS NULL AND m.deleted_at IS NULL
+      WHERE m.order_id = o.id AND m.released_at IS o.closed_at AND m.deleted_at IS NULL
       ORDER BY m.joined_at, m.id)) AS tables
   FROM restaurant_order_line l JOIN restaurant_order o ON o.id = l.order_id
   JOIN restaurant_station s ON s.id = l.station_id

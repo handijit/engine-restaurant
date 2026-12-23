@@ -1,5 +1,12 @@
 export { ALLERGENS } from "./shared/allergens";
 export {
+  CASH_ENTRIES,
+  equalParts,
+  TENDER_KINDS,
+  TIP_RULES,
+} from "./shared/billing";
+export type { CashEntryKind, TenderKind, TipRule } from "./shared/billing";
+export {
   RESTAURANT_CHANNELS,
   RESTAURANT_OPERATIONS,
   RESTAURANT_OUTPUT_CHANNELS,
@@ -8,6 +15,7 @@ export { nextBusinessDate, OPEN_DAY_WARNING_HOURS } from "./shared/day";
 export type { BusinessDayState } from "./shared/day";
 export { NO_PRINTERS, ROLL_PAPERS } from "./shared/devices";
 export type {
+  DrawerSettings,
   PrinterSettings,
   RollPaper,
   StationPrinter,
@@ -36,6 +44,7 @@ export type {
   PrepStatus,
   TicketKind,
 } from "./shared/orders";
+export { omit } from "./shared/omit";
 export { OUTPUT, OUTPUT_NAMES } from "./shared/outputs";
 export { ENGINE_PRESETS } from "./shared/presets";
 export type { Presets, ReasonPreset } from "./shared/presets";
@@ -62,6 +71,12 @@ export {
   SERVICE_RECORDS,
 } from "./shared/records";
 export {
+  INVOICE,
+  NUMBER_SERIES,
+  NUMBERED_DOCUMENTS,
+  TENDER,
+} from "./shared/records/billing";
+export {
   MENU,
   NOTE_PRESET,
   OPTION_EFFECTS,
@@ -74,6 +89,7 @@ export { REASON } from "./shared/records/core";
 export { HALL, TABLE, TABLE_SHAPES } from "./shared/records/floor";
 export type { TableShape } from "./shared/records/floor";
 export { STATION } from "./shared/records/kitchen";
+export { CONTACT, CONTACT_KINDS } from "./shared/records/party";
 export { DUTIES, EMPLOYEE } from "./shared/records/staff";
 export type { Duty } from "./shared/records/staff";
 export { REPORT_GROUPS, REPORTS } from "./shared/reports";
@@ -81,18 +97,25 @@ export { SETTING, SETTING_DEFAULTS } from "./shared/settings";
 export { ENGINE_TERMS } from "./shared/terms";
 export type {
   BoardCard,
+  CashMovement,
+  CashState,
   FloorPlan,
   GridProduct,
   MenuPart,
   Option,
   OptionGroup,
   OrderAnswer,
+  OrderDetail,
   OrderLine,
+  OrderRowView,
   OrderTotals,
   OrderView,
+  PaymentView,
   PlanTable,
   Portion,
   SaleCard,
   SalesGrid,
+  TenderChoice,
+  TipState,
   UnprintedSlip,
 } from "./shared/views";

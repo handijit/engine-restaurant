@@ -13,6 +13,8 @@ const SETTING = Object.freeze({
   vatAlcohol: "vat.alcohol",
   /** The printers of the till and of each station (`PrinterSettings`). */
   printers: "devices.printers",
+  /** The receipt printer whose port opens the drawer (`DrawerSettings`). */
+  drawer: "devices.drawer",
   /** A table open longer than this many minutes is shown red. */
   longOpen: "floor.long_open_min",
 } as const);
@@ -25,6 +27,7 @@ const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   [SETTING.vatFood]: 1000,
   [SETTING.vatAlcohol]: 2000,
   [SETTING.printers]: NO_PRINTERS as unknown as JsonValue,
+  [SETTING.drawer]: { host: "", port: 9_100 },
   [SETTING.longOpen]: 120,
 });
 

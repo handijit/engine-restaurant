@@ -1,0 +1,529 @@
+import type { JsonValue } from "@handijitcom/data";
+import { createStore } from "@handijitcom/data/sqlite";
+import { lineAmount } from "@handijitcom/decimal";
+import type { Kurus, Pct2, Price4, Qty4 } from "@handijitcom/decimal";
+import { SALES_INVOICE_TYPES } from "@handijitcom/domain-commercial-document";
+import type {
+  CommercialDocument,
+  LineInput,
+} from "@handijitcom/domain-commercial-document";
+import {
+  documentRecordService,
+  seriesRecordService,
+} from "@handijitcom/domain-commercial-document/sqlite";
+import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
+import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
+import {
+  INVOICE,
+  NUMBER_SERIES,
+  NUMBERED_DOCUMENTS,
+  omit,
+  OUTPUT,
+  restaurantError,
+} from "@handijitcom/engine-restaurant";
+import type { OrderDetail, OrderView } from "@handijitcom/engine-restaurant";
+import { z } from "zod";
+
+import { chosen, day, id, kurus, written } from "../input";
+import { linesData } from "../outputs";
+import { ORDER_SOURCE } from "../payments";
+import { RESTAURANT_TABLE } from "../schema";
+import type { RestaurantWorld } from "../world";
+
+const [SALES_INVOICE, SALES_RETURN] = SALES_INVOICE_TYPES;
+/** What an invoice's line was made from. */
+const LINE_SOURCE = "restaurant.order_line";
+
+const money = z.number().int().min(0).max(100_000_000_000);
+const parts = z
+  .array(
+    z.object({
+      line: id,
+      qty: z.number().int().min(1).max(100_000_000).optional(),
+    })
+  )
+  .min(1, "İade edilecek ürünü seçin.")
+  .max(500);
+const debt = {
+  contactId: id.nullable().optional(),
+  dueOn: day.nullable().optional(),
+  limitReason: chosen.nullable().optional(),
+};
+
+/** `billing`: the bill, the payments and what is given back of them, the debts and the invoices. */
+const billingModule = (world: RestaurantWorld): OperationTable => {
+  const {
+    bridge,
+    clock,
+    data,
+    days,
+    operations,
+    orderList,
+    orders,
+    outputs,
+    payments,
+    services: { documents, invoices, party, treasury },
+    till,
+  } = world;
+  const { db } = data;
+  const bills = createStore<{ id: string; seq: number; data_json: string }>(
+    data,
+    RESTAURANT_TABLE.bill
+  );
+
+  // --- The bill ---------------------------------------------------------------------------------
+  /** The bill as it is asked for now: the last one again when nothing changed since. */
+  const billOf = (order: OrderView): { bill: string; seq: number } => {
+    const said = {
+      no: String(order.no),
+      name: order.name,
+      waiter: order.waiterName,
+      guests: order.guests,
+      ...linesData(order),
+      due: order.due,
+      isPart: order.paid !== 0,
+      payments: payments
+        .of(order.id)
+        .filter(({ isReversal, isReversed }) => !isReversal && !isReversed)
+        .map(({ amount, tender }) => ({ label: tender, amount })),
+    };
+    const last = bills.list({
+      where: "order_id = ?",
+      params: [order.id],
+      orderBy: "seq DESC",
+    })[0];
+    if (last !== undefined) {
+      const before = JSON.parse(last.data_json) as { at: string };
+      if (JSON.stringify(before) === JSON.stringify({ ...said, at: before.at }))
+        return { bill: last.id, seq: last.seq };
+    }
+    const seq = (last?.seq ?? 0) + 1;
+    const at = clock.now();
+    const { id: bill } = bills.insert({
+      order_id: order.id,
+      seq,
+      data_json: { ...said, at } as unknown as JsonValue,
+      at,
+    } as never);
+    outputs.render({ output: OUTPUT.bill, record: bill });
+    return { bill, seq };
+  };
+
+  // --- The invoices -----------------------------------------------------------------------------
+  const invoiceOf = (
+    order: string,
+    type: string
+  ): CommercialDocument | null => {
+    const found = documents
+      .list({
+        types: [type],
+        origin: { type: ORDER_SOURCE, id: order },
+        limit: 50,
+      })
+      .rows.find(({ cancelledAt }) => cancelledAt === null);
+    return found === undefined ? null : documents.get(found.id);
+  };
+  const needInvoice = (invoice: string): CommercialDocument => {
+    const document = documents.get(invoice);
+    if (
+      document === null ||
+      !(SALES_INVOICE_TYPES as readonly string[]).includes(document.type)
+    )
+      throw restaurantError("NOT_FOUND", "Fatura bulunamadı.");
+    return document;
+  };
+  const invoiceRecord = omit(
+    documentRecordService(documents, {
+      types: [...SALES_INVOICE_TYPES],
+      row: (document) => ({
+        contact: party.accounts.get(document.accountId as never)?.contactId,
+        order: document.origin?.id ?? null,
+        open_amount:
+          document.type === SALES_INVOICE && document.finalizedAt !== null
+            ? Math.min(
+                payments.owed(document.origin?.id as string),
+                document.totals.payable
+              )
+            : null,
+        lacks_e_document:
+          document.finalizedAt !== null && document.eDocumentNumber === null,
+      }),
+      filters: {
+        "no-e-document": (row, value) =>
+          (row as unknown as Record<string, unknown>)["lacks_e_document"] ===
+          value,
+      },
+    }),
+    // A removed draft is prepared again from its order, which may have another invoice by then.
+    "restore"
+  );
+  /** What is left of an order's lines, each at what was paid for it. */
+  const invoiceLines = (order: OrderView): readonly LineInput[] => {
+    const left = orders.returnable(order.id);
+    return order.lines.flatMap((line) => {
+      const quantity = left[line.id] ?? 0;
+      if (quantity === 0 || line.total === 0) return [];
+      const unitPrice = (line.unitPrice * 100) as Price4;
+      const paid = Math.round((line.total * quantity) / line.qty);
+      return [
+        {
+          item: { type: LINE_SOURCE, id: line.id },
+          description: [line.name, line.portion].filter(Boolean).join(" · "),
+          quantity: quantity as Qty4,
+          unitCode: "C62",
+          unitPrice,
+          discountAmount: (lineAmount(quantity as Qty4, unitPrice) -
+            paid) as Kurus,
+          vatRate: line.taxRate as Pct2,
+        },
+      ];
+    });
+  };
+  const drafted = ({ id: invoice, version }: CommercialDocument) => ({
+    id: invoice,
+    version,
+  });
+
+  const detail = (order: string): OrderDetail => {
+    const view = orders.view(order);
+    const { open } = days.state();
+    const { businessDay } = db
+      .prepare(
+        "SELECT business_day_id AS businessDay FROM restaurant_order WHERE id = ?"
+      )
+      .get(order) as { businessDay: string };
+    const invoice = invoiceOf(
+      order,
+      view.refundOf === null ? SALES_INVOICE : SALES_RETURN
+    );
+    const briefOf = (each: string) => {
+      const { date, id: of, name, total } = orders.view(each);
+      return { id: of, name, date, total };
+    };
+    return {
+      order: view,
+      payments: payments.of(order),
+      isOfToday: open?.id === businessDay,
+      owed: payments.owed(order),
+      returnable: orders.returnable(order),
+      refunds: (
+        db
+          .prepare(
+            `SELECT id FROM restaurant_order WHERE refund_of_id = ? AND deleted_at IS NULL
+              ORDER BY opened_at, id`
+          )
+          .all(order) as { id: string }[]
+      ).map((row) => briefOf(row.id)),
+      original: view.refundOf === null ? null : briefOf(view.refundOf),
+      invoice:
+        invoice === null
+          ? null
+          : {
+              id: invoice.id,
+              number: invoice.number,
+              isDraft: invoice.finalizedAt === null,
+            },
+    };
+  };
+
+  return {
+    ...bridge(INVOICE, invoiceRecord as never),
+    ...bridge(
+      NUMBER_SERIES,
+      seriesRecordService(documents, {
+        types: NUMBERED_DOCUMENTS.map(({ value }) => value),
+      }) as never
+    ),
+    ...operationTable(operations, "billing", {
+      "orders.list": operation({
+        input: z.object({
+          search: z.string().max(200).optional(),
+          /** Only the open business day's. */
+          today: z.boolean().default(false),
+          from: day.optional(),
+          to: day.optional(),
+          status: z.enum(["open", "paid", "refund", "cancelled"]).optional(),
+          offset: z.number().int().min(0).optional(),
+          limit: z.number().int().min(1).max(500).optional(),
+        }),
+        run: ({ today, ...query }) =>
+          orderList({
+            ...query,
+            ...(today ? { businessDay: days.state().open?.id ?? "" } : {}),
+          }),
+      }),
+      "orders.detail": operation({
+        input: z.object({ order: id }),
+        run: ({ order }) => detail(order),
+      }),
+      "billing.bill": operation({
+        input: z.object({ order: id }),
+        write: true,
+        run: ({ order }) => {
+          const view = orders.view(order);
+          if (view.lines.every(({ qty }) => qty === 0))
+            throw restaurantError("CONFLICT", "Önce ürün ekleyin.");
+          const { bill, seq } = billOf(view);
+          if (view.status === "open")
+            orders.update(order, { status: "bill_requested" });
+          return { order: orders.view(order), tickets: [], bill, seq };
+        },
+      }),
+      "billing.pay": operation({
+        input: z.object({
+          order: id,
+          payments: z
+            .array(
+              z.object({
+                tender: id,
+                amount: money,
+                tip: money.optional(),
+                given: money.optional(),
+                share: z.string().trim().max(60).optional(),
+              })
+            )
+            .max(50),
+          ...debt,
+        }),
+        write: true,
+        run: ({ order, ...paying }) => {
+          const tickets = payments.pay(order, paying);
+          const view = orders.view(order);
+          // What the guest is given is kept as it is now.
+          if (view.status === "paid")
+            outputs.render({ output: OUTPUT.paymentSlip, record: order });
+          return { order: view, tickets };
+        },
+      }),
+      "billing.payment.reverse": operation({
+        input: z.object({ payment: id, reason: written }),
+        write: true,
+        run: ({ payment, reason }) => ({
+          order: orders.view(payments.reverse(payment, reason)),
+          tickets: [],
+        }),
+      }),
+      "billing.payment.correct": operation({
+        input: z.object({
+          payment: id,
+          tender: id,
+          reason: written,
+          ...debt,
+        }),
+        write: true,
+        run: ({ payment, tender, ...to }) => ({
+          order: payments.correct(payment, tender, to),
+        }),
+      }),
+      "billing.refund": operation({
+        input: z.object({
+          order: id,
+          lines: parts,
+          tender: id,
+          reason: chosen,
+        }),
+        write: true,
+        run: ({ lines, order, reason, tender }) => {
+          const back = payments.refund(order, lines, tender, reason);
+          outputs.render({ output: OUTPUT.paymentSlip, record: back });
+          return { id: back };
+        },
+      }),
+      "billing.collect": operation({
+        input: z.object({ contact: id, amount: kurus, tender: id }),
+        write: true,
+        run: ({ amount, contact, tender: tenderId }) => {
+          const tender = till.tender(tenderId);
+          if (tender.kind === "credit")
+            throw restaurantError(
+              "INVALID",
+              "Borç veresiyeyle kapanmaz; ödeme türünü seçin.",
+              "tender"
+            );
+          const { cash } = party.ledger.collect({
+            accountId: payments.accountOf(contact),
+            date: days.need().date,
+            amount: amount as Kurus,
+            cashAccountId: till.accountOf(tender).id,
+            method:
+              tender.kind === "cash"
+                ? "cash"
+                : tender.kind === "transfer"
+                  ? "wire_transfer"
+                  : "card",
+            allocate: "oldest",
+          });
+          outputs.render({ output: OUTPUT.receipt, record: cash.sourceId });
+          return { id: cash.sourceId };
+        },
+      }),
+      "billing.collect.reverse": operation({
+        input: z.object({ movement: id, reason: written }),
+        write: true,
+        run: ({ movement, reason }) => {
+          const row = treasury.getMovement(movement as never);
+          if (row.partyAccountId === null)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Bu hareket bir tahsilat değil."
+            );
+          const back = treasury.takeBack(row.id, {
+            date: days.need().date,
+            reason,
+          });
+          // A payment of a closed day goes back with a receipt of its own.
+          for (const { id: receipt, number } of back)
+            if (number !== null)
+              outputs.render({ output: OUTPUT.receipt, record: receipt });
+          return { movements: back.map((each) => each.id) };
+        },
+      }),
+
+      "billing.invoice.draft": operation({
+        input: z.object({ order: id }),
+        undo: "Fatura taslağı hazırlandı",
+        run: ({ order }) => {
+          const view = orders.view(order);
+          if (view.status !== "paid" || view.refundOf !== null)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Fatura, ödemesi alınmış hesaptan kesilir."
+            );
+          if (view.contactId === null)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Fatura müşteri kartına kesilir; önce müşteriyi seçin.",
+              "contactId"
+            );
+          if (invoiceOf(order, SALES_INVOICE) !== null)
+            throw restaurantError("CONFLICT", "Bu hesabın faturası zaten var.");
+          const lines = invoiceLines(view);
+          if (lines.length === 0)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Faturaya yazılacak ürün kalmamış."
+            );
+          return drafted(
+            documents.createDraft({
+              type: SALES_INVOICE,
+              date: clock.today(),
+              accountId: payments.accountOf(view.contactId),
+              origin: { type: ORDER_SOURCE, id: order },
+              pricesIncludeVat: true,
+              lines,
+            })
+          );
+        },
+      }),
+      "billing.invoice.return": operation({
+        input: z.object({ order: id }),
+        undo: "İade faturası taslağı hazırlandı",
+        run: ({ order }) => {
+          const { closedAt, refundOf } = orders.view(order);
+          if (refundOf === null)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Önce iade yapın; iade faturası iadeden kesilir."
+            );
+          if (invoiceOf(order, SALES_RETURN) !== null)
+            throw restaurantError("CONFLICT", "Bu iadenin faturası zaten var.");
+          const invoice = invoiceOf(refundOf, SALES_INVOICE);
+          if (invoice === null || invoice.finalizedAt === null)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "İade edilen hesabın kesilmiş faturası yok."
+            );
+          if ((closedAt as string) < invoice.createdAt)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Bu iade faturadan önce yapılmış; fatura zaten iadesiz kesildi."
+            );
+          const invoiced = new Map(
+            invoice.lines.map((line) => [line.item?.id, line.id])
+          );
+          const back = db
+            .prepare(
+              `SELECT void_of_id AS line, -qty AS quantity FROM restaurant_order_line
+                WHERE order_id = ? AND menu_line_id IS NULL AND deleted_at IS NULL ORDER BY sort, id`
+            )
+            .all(order) as { line: string; quantity: Qty4 }[];
+          const draft = invoices.returnDraft(invoice.id, {
+            date: clock.today(),
+            lines: back.map(({ line, quantity }) => ({
+              line: invoiced.get(line) as string,
+              quantity,
+            })),
+          });
+          return drafted(
+            documents.updateDraft(draft.id, draft.version, {
+              origin: { type: ORDER_SOURCE, id: order },
+            })
+          );
+        },
+      }),
+      "billing.invoice.issue": operation({
+        input: z.object({ invoice: id, version: z.number().int().min(1) }),
+        write: true,
+        run: ({ invoice, version }) => {
+          const draft = needInvoice(invoice);
+          const changed =
+            draft.type === SALES_INVOICE &&
+            db
+              .prepare(
+                `SELECT 1 FROM restaurant_order WHERE refund_of_id = ? AND opened_at > ?
+                  AND deleted_at IS NULL`
+              )
+              .get(draft.origin?.id as string, draft.createdAt) !== undefined;
+          if (changed)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Taslaktan sonra iade yapılmış; taslağı silip yeniden hazırlayın."
+            );
+          const issued = invoices.issue(invoice, version);
+          outputs.render({ output: OUTPUT.invoice, record: issued.id });
+          return { id: issued.id, number: issued.number };
+        },
+      }),
+      "billing.invoice.detail": operation({
+        input: z.object({ invoice: id }),
+        run: ({ invoice }) => {
+          const { origin } = needInvoice(invoice);
+          const { id: order, name, no } = orders.view(origin?.id as string);
+          return {
+            order: { id: order, no, name },
+            related: invoices.related(invoice),
+          };
+        },
+      }),
+      "billing.invoice.eInvoice.check": operation({
+        input: z.object({ invoice: id }),
+        run: ({ invoice }) => invoices.check(invoice),
+      }),
+      "billing.invoice.eInvoice": operation({
+        input: z.object({ invoice: id }),
+        run: ({ invoice }) => invoices.file(invoice),
+      }),
+      "billing.invoice.eArchive.portal": operation({
+        input: z.object({ invoice: id }),
+        run: ({ invoice }) => invoices.portal(invoice),
+      }),
+      "billing.invoice.eDocument": operation({
+        input: z.object({
+          invoice: id,
+          number: z.string().trim().max(40),
+          uuid: z.string().trim().max(40),
+        }),
+        write: true,
+        run: ({ invoice, number, uuid }) => {
+          invoices.recordEDocument(invoice, {
+            number: number === "" ? null : number,
+            uuid: uuid === "" ? null : uuid,
+          } as never);
+          return {};
+        },
+      }),
+    }),
+  };
+};
+
+export { billingModule };

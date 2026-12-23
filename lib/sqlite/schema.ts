@@ -9,7 +9,9 @@ import {
   REASON_KINDS,
   STOCK_EFFECTS,
   TABLE_SHAPES,
+  TENDER_KINDS,
   TICKET_KINDS,
+  TIP_RULES,
 } from "@handijitcom/engine-restaurant";
 
 /** The engine's catalog short name and its tables' prefix (engine document section 1). */
@@ -26,6 +28,8 @@ const ORDER_KIND_IDS = valuesOf(ORDER_KINDS);
 const ORDER_STATUS_IDS = valuesOf(ORDER_STATUSES);
 const PREP_STATUS_IDS = valuesOf(PREP_STATUSES);
 const TICKET_KIND_IDS = valuesOf(TICKET_KINDS);
+const TENDER_KIND_IDS = valuesOf(TENDER_KINDS);
+const TIP_RULE_IDS = valuesOf(TIP_RULES);
 const AUDIT_ACTION_IDS = valuesOf(AUDIT_ACTIONS);
 
 const {
@@ -262,9 +266,11 @@ const TABLES = {
       opened_at: instant,
       closed_at: optionalInstant,
       merged_into_id: optionalRef("restaurant_order"),
+      // What gives back a part of a paid order: written on the day it is given back.
+      refund_of_id: optionalRef("restaurant_order"),
     },
     unique: [["business_day_id", "no"]],
-    index: [["status"], ["contact_id"]],
+    index: [["status"], ["contact_id"], ["refund_of_id"]],
     raw: [
       "CREATE UNIQUE INDEX $_external_idx ON $ (channel, external_ref) WHERE external_ref <> '' AND deleted_at IS NULL",
     ],
@@ -347,6 +353,69 @@ const TABLES = {
     },
     unique: [["order_id", "station_id", "seq"]],
     index: [["printed_at"]],
+  },
+  // billing
+  tender: {
+    columns: {
+      name: required,
+      name_key: key("name"),
+      kind: choice(TENDER_KIND_IDS),
+      // What the bank or the card company keeps of it (`Pct2`).
+      commission: whole("$ BETWEEN 0 AND 10000", 0),
+      opens_drawer: flag(),
+      sort: whole("$ >= 0", 0),
+    },
+    search: ["name"],
+    unique: [["name_key"]],
+  },
+  payment: {
+    class: "ledger",
+    columns: {
+      business_day_id: ref("restaurant_business_day"),
+      order_id: ref("restaurant_order"),
+      tender_id: ref("restaurant_tender"),
+      // Below zero on what is given back and on the row that takes a payment back.
+      amount: signed("kurus"),
+      // The staff's money: no part of what the order comes to.
+      tip: signed("kurus"),
+      // The cash handed over; the rest of it is the change.
+      given: scaled("kurus"),
+      // Whose share of a divided bill it is.
+      share: text,
+      // Whose debt it is, of what is left on account.
+      account_id: optionalRef("party_account"),
+      treasury_movement_id: optionalRef("treasury_movement"),
+      tip_movement_id: optionalRef("treasury_movement"),
+      reverses_id: optionalRef("restaurant_payment"),
+      reason: text,
+      at: instant,
+    },
+    index: [["order_id"], ["business_day_id"], ["reverses_id"], ["account_id"]],
+  },
+  bill: {
+    class: "ledger",
+    columns: {
+      order_id: ref("restaurant_order"),
+      seq: whole("$ >= 1"),
+      // What the paper says; it is printed from this whatever becomes of the order.
+      data_json: object,
+      at: instant,
+    },
+    unique: [["order_id", "seq"]],
+  },
+  tip_share: {
+    class: "ledger",
+    columns: {
+      business_day_id: ref("restaurant_business_day"),
+      staff_id: ref("employee_staff"),
+      rule: choice(TIP_RULE_IDS),
+      worked_min: optionalWhole("$ > 0"),
+      amount: signed("kurus"),
+      treasury_movement_id: ref("treasury_movement"),
+      reverses_id: optionalRef("restaurant_tip_share"),
+      at: instant,
+    },
+    index: [["business_day_id"], ["staff_id"], ["reverses_id"]],
   },
 } satisfies Readonly<Record<string, SchemaTable>>;
 

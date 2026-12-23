@@ -23,10 +23,17 @@ type PrinterSettings = {
   readonly stations: Readonly<Record<string, StationPrinter>>;
 };
 
+/** The receipt printer on the network whose drawer port opens the drawer (`SETTING.drawer`). */
+type DrawerSettings = {
+  /** Its address on the network; empty: no drawer. */
+  readonly host: string;
+  readonly port: number;
+};
+
 const NO_PRINTERS: PrinterSettings = Object.freeze({
   receipt: { printer: "", paper: "receipt-80" },
   stations: {},
 });
 
-export type { PrinterSettings, RollPaper, StationPrinter };
+export type { DrawerSettings, PrinterSettings, RollPaper, StationPrinter };
 export { NO_PRINTERS, ROLL_PAPERS };

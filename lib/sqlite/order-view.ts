@@ -25,6 +25,7 @@ type OrderRow = {
   readonly opened_at: string;
   readonly closed_at: string | null;
   readonly merged_into_id: string | null;
+  readonly refund_of_id: string | null;
 };
 type LineRow = {
   readonly id: string;
@@ -79,9 +80,11 @@ const createOrderView = ({
       .all(order) as { id: string; name: string }[];
   return (order, rows) => {
     const { id } = order;
-    const { contactName, date, waiterName } = db
+    const { contactName, date, paid, tips, waiterName } = db
       .prepare(
-        `SELECT d.business_date AS date, c.name AS contactName, p.name AS waiterName
+        `SELECT d.business_date AS date, c.name AS contactName, p.name AS waiterName,
+          COALESCE((SELECT SUM(y.amount) FROM restaurant_payment y WHERE y.order_id = o.id), 0) AS paid,
+          COALESCE((SELECT SUM(y.tip) FROM restaurant_payment y WHERE y.order_id = o.id), 0) AS tips
           FROM restaurant_order o JOIN restaurant_business_day d ON d.id = o.business_day_id
           LEFT JOIN party_contact c ON c.id = o.contact_id
           LEFT JOIN employee_staff e ON e.id = o.waiter_id
@@ -90,10 +93,18 @@ const createOrderView = ({
       .get(id) as {
       contactName: string | null;
       date: string;
+      paid: number;
+      tips: number;
       waiterName: string | null;
     };
+    const own = new Set(rows.map((row) => row.id));
     const shown = rows
-      .filter((row) => row.void_of_id === null && row.menu_line_id === null)
+      // What gives a line of another order back is a line of its own here.
+      .filter(
+        (row) =>
+          (row.void_of_id === null || !own.has(row.void_of_id)) &&
+          row.menu_line_id === null
+      )
       .map((row): OrderLine => {
         const taken = rows.filter(({ void_of_id }) => void_of_id === row.id);
         const sum = (of: "amount" | "discount" | "qty"): number =>
@@ -135,10 +146,14 @@ const createOrderView = ({
     const total = (of: (line: OrderLine) => number): number =>
       shown.reduce((sum, line) => sum + of(line), 0);
     const tables = tablesOf(id);
+    const asked = total((line) => line.total);
     return {
       id,
       no: order.no,
-      name: orderName({ no: order.no, tables }),
+      name:
+        order.refund_of_id === null
+          ? orderName({ no: order.no, tables })
+          : `İade ${String(order.no)}`,
       kind: order.kind,
       status: order.status,
       date,
@@ -153,11 +168,15 @@ const createOrderView = ({
       note: order.note,
       openedAt: order.opened_at,
       closedAt: order.closed_at,
+      refundOf: order.refund_of_id,
       lines: shown,
       gross: total(({ amount }) => amount),
       discount: total(({ discount, isComp }) => (isComp ? 0 : discount)),
       comp: total(({ amount, isComp }) => (isComp ? amount : 0)),
-      total: total((line) => line.total),
+      total: asked,
+      paid,
+      due: asked - paid,
+      tips,
       hasDrafts: shown.some(({ held, status }) => status === "draft" && !held),
       heldCourses: [
         ...new Set(

@@ -32,9 +32,17 @@ import { createBusinessDays } from "./business-day";
 import type { BusinessDays } from "./business-day";
 import { createCatalog } from "./catalog";
 import type { Catalog } from "./catalog";
+import { createOrderList } from "./order-list";
+import type { OrderList } from "./order-list";
 import { createOrders } from "./orders";
 import type { Orders } from "./orders";
+import { createPayments } from "./payments";
+import type { Payments } from "./payments";
 import { createTickets } from "./tickets";
+import { createTill } from "./till";
+import type { Till } from "./till";
+import { createTips } from "./tips";
+import type { Tips } from "./tips";
 import type { LiveProgram } from "./live-program";
 import { SETTING_TABLE } from "./schema";
 import { createServices } from "./services";
@@ -69,6 +77,12 @@ type RestaurantWorld = EngineWorld & {
   readonly catalog: Catalog;
   /** The orders and their lines: every change of one goes through here. */
   readonly orders: Orders;
+  readonly orderList: OrderList;
+  /** Where the money of each way to pay is kept. */
+  readonly till: Till;
+  /** The orders' money: payments, debts and what is given back. */
+  readonly payments: Payments;
+  readonly tips: Tips;
   /** The domain packages' services. */
   readonly services: RestaurantServices;
   /**
@@ -102,6 +116,17 @@ const createWorld = (
   const days = createBusinessDays(data, clock);
   const audit = createAudit(data, { clock, days });
   const catalog = createCatalog(data, days);
+  const services = createServices(context, clock);
+  const till = createTill(data, { days, treasury: services.treasury });
+  const orders = createOrders(data, {
+    audit,
+    catalog,
+    days,
+    now: clock.now,
+    emit: context.events.emit as never,
+    tickets: createTickets(data, clock.now),
+  });
+  const money = { audit, days, now: clock.now, orders, services, till };
   return {
     ...engine,
     definition,
@@ -123,15 +148,12 @@ const createWorld = (
     days,
     audit,
     catalog,
-    orders: createOrders(data, {
-      audit,
-      catalog,
-      days,
-      now: clock.now,
-      emit: context.events.emit as never,
-      tickets: createTickets(data, clock.now),
-    }),
-    services: createServices(context, clock),
+    orders,
+    orderList: createOrderList(data),
+    till,
+    payments: createPayments(data, money),
+    tips: createTips(data, money),
+    services,
     bridge: (record, service) => {
       records.set(record.id, service);
       return serviceRecordOps(record, service, {

@@ -108,6 +108,16 @@ type Orders = {
     order: string,
     given: GivenReason | null
   ) => readonly string[];
+  /** Closes an order that is paid; its tables are free. */
+  readonly settle: (order: string) => void;
+  /** How much of each line of a paid order may still be given back. */
+  readonly returnable: (order: string) => Readonly<Record<string, number>>;
+  /** Writes what is given back of a paid order as an order of the open day. */
+  readonly refund: (
+    order: string,
+    parts: readonly LinePart[],
+    given: GivenReason
+  ) => string;
   readonly mark: (lines: readonly string[], status: PrepStatus) => void;
   readonly update: (
     order: string,
@@ -188,6 +198,14 @@ const createOrders = (
       orderId: order.id,
       staffId: order.waiter_id,
     });
+  };
+  /** What was paid stays covered: a change may not take the total under it. */
+  const covered = (id: string): void => {
+    if (view(id).due < 0)
+      throw restaurantError(
+        "CONFLICT",
+        "Alınan ödeme kalan tutardan fazla olur. Önce ödemeyi geri alın."
+      );
   };
   const lineOf = (id: string): LineRow => {
     const line = lines.get(id);
@@ -527,13 +545,15 @@ const createOrders = (
   const takeBack = (
     line: LineRow,
     qty: number,
-    reason: KnownReason
+    reason: KnownReason,
+    /** The order it is written on, when that is not the line's own. */
+    into?: string
   ): readonly KitchenLine[] => {
     const back = (row: LineRow): void => {
       // The last of it takes what is left to the kuruş.
       const left = leftOf(row);
       lines.insert({
-        order_id: row.order_id,
+        order_id: into ?? row.order_id,
         sort: row.sort,
         product_id: row.product_id,
         portion_id: row.portion_id,
@@ -594,6 +614,7 @@ const createOrders = (
       note: given.note,
       staffId: order.waiter_id,
     });
+    covered(order.id);
     return tickets.write("void", head, gone);
   };
 
@@ -602,6 +623,11 @@ const createOrders = (
       throw restaurantError("INVALID", "Başka bir adisyon seçin.", "into");
     const from = editable(fromId);
     const into = editable(intoId);
+    if (view(fromId).paid !== 0)
+      throw restaurantError(
+        "CONFLICT",
+        "Ödeme alınmış hesap başka hesaba eklenmez. Ötekini bu hesaba ekleyin ya da ödemeyi geri alın."
+      );
     const before = headOf(fromId);
     const at = now();
     const tables = seatsOf(fromId).map(({ table_id }) => table_id);
@@ -713,6 +739,7 @@ const createOrders = (
         discount: shareOf(line.discount, qty, line.qty),
       });
       for (const part of partsOf(id)) patch(part, same);
+      covered(line.order_id);
     },
     drop: (id) => {
       const line = lineOf(id);
@@ -724,6 +751,7 @@ const createOrders = (
         );
       for (const row of [...partsOf(id), line])
         lines.remove(row.id, row.version);
+      covered(order.id);
       if (allOf(order.id).length > 0) return;
       for (const row of seatsOf(order.id)) seats.remove(row.id, row.version);
       close(order, "cancelled");
@@ -748,6 +776,7 @@ const createOrders = (
         note: given?.note ?? (isComp ? "" : "İkram kaldırıldı"),
         staffId: order.waiter_id,
       });
+      covered(order.id);
     },
     discount: (id, asked, of, given) => {
       const order = editable(id);
@@ -790,6 +819,7 @@ const createOrders = (
         note: given?.note ?? (wanted === 0 ? "İndirim kaldırıldı" : ""),
         staffId: order.waiter_id,
       });
+      covered(id);
     },
     price: (id, unitPrice, given) => {
       const line = lineOf(id);
@@ -817,6 +847,7 @@ const createOrders = (
         note: given.note,
         staffId: order.waiter_id,
       });
+      covered(order.id);
     },
     moveTable: (id, table) => {
       const order = editable(id);
@@ -866,6 +897,7 @@ const createOrders = (
         note: `${String(parts.length)} satır → ${view(target).name}`,
         staffId: order.waiter_id,
       });
+      covered(id);
       // The last line gone, the table is free.
       if (allOf(id).length === 0)
         close(orderOf(id), "merged", { merged_into_id: target });
@@ -881,7 +913,12 @@ const createOrders = (
       );
       const reason = audit.reasonOf("cancel", given ?? { reasonId: "" });
       const head = headOf(id);
-      const { total } = view(id);
+      const { paid, total } = view(id);
+      if (paid !== 0)
+        throw restaurantError(
+          "CONFLICT",
+          "Ödeme alınmış; iptal etmeden önce ödemeyi geri alın."
+        );
       const gone = sent.flatMap((line) =>
         takeBack(line, leftOf(line).qty, reason)
       );
@@ -898,6 +935,69 @@ const createOrders = (
         staffId: order.waiter_id,
       });
       return tickets.write("void", head, gone);
+    },
+    settle: (id) => {
+      close(editable(id), "paid");
+    },
+    returnable: (id) => {
+      const { refund_of_id, status } = orderOf(id);
+      return status !== "paid" || refund_of_id !== null
+        ? {}
+        : Object.fromEntries(
+            allOf(id)
+              .filter(
+                (line) =>
+                  line.void_of_id === null &&
+                  line.menu_line_id === null &&
+                  !line.is_comp
+              )
+              .map((line) => [line.id, leftOf(line).qty])
+          );
+    },
+    refund: (id, parts, given) => {
+      const order = orderOf(id);
+      if (order.status !== "paid" || order.refund_of_id !== null)
+        throw restaurantError(
+          "WRONG_STATUS",
+          "Yalnız ödenmiş hesap iade edilir."
+        );
+      const reason = audit.reasonOf("refund", given);
+      const at = now();
+      const { id: back } = orders.insert({
+        business_day_id: days.need().id,
+        no: counter.next().value,
+        kind: order.kind,
+        status: "paid",
+        waiter_id: order.waiter_id,
+        contact_id: order.contact_id,
+        channel: order.channel,
+        opened_at: at,
+        closed_at: at,
+        refund_of_id: id,
+      });
+      for (const { line, qty } of parts) {
+        const sold = lineOf(line);
+        const left = leftOf(sold).qty;
+        const wanted = qty ?? left;
+        if (sold.order_id !== id || sold.is_comp)
+          throw restaurantError("INVALID", "Bu satır iade edilmez.", "lines");
+        if (left === 0 || wanted < 1 || wanted > left)
+          throw restaurantError(
+            "INVALID",
+            `${sold.name}: bu kadarı iade edilemez.`,
+            "lines"
+          );
+        takeBack(sold, wanted, reason, back);
+      }
+      audit.write({
+        action: "refund",
+        orderId: back,
+        amount: 0 - view(back).total,
+        reason,
+        note: given.note,
+        staffId: order.waiter_id,
+      });
+      return back;
     },
     mark: (ids, status) => {
       const at = now();

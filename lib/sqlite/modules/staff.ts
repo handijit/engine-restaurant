@@ -4,10 +4,18 @@ import {
   staffRecord,
 } from "@handijitcom/domain-employee/sqlite";
 import type { RecordService } from "@handijitcom/engine-kit";
-import { inClause, tableView } from "@handijitcom/engine-kit/sqlite";
+import {
+  inClause,
+  operation,
+  operationTable,
+  tableView,
+} from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
-import { DUTIES, EMPLOYEE } from "@handijitcom/engine-restaurant";
+import { DUTIES, EMPLOYEE, TIP_RULES } from "@handijitcom/engine-restaurant";
+import type { TipRule, TipState } from "@handijitcom/engine-restaurant";
+import { z } from "zod";
 
+import { id, kurus, nothing, written } from "../input";
 import type { RestaurantWorld } from "../world";
 
 const STAFF_TABLE = EMPLOYEE_MODULE.tables.find(
@@ -74,7 +82,71 @@ const employeeRecord = ({
 };
 
 /** `staff`: who works here and what they do. */
-const staffModule = (world: RestaurantWorld): OperationTable =>
-  world.bridge(EMPLOYEE, employeeRecord(world));
+const staffModule = (world: RestaurantWorld): OperationTable => {
+  const { bridge, data, days, operations, tips } = world;
+  return {
+    ...bridge(EMPLOYEE, employeeRecord(world)),
+    ...operationTable(operations, "staff", {
+      "staff.tips.state": operation({
+        input: nothing,
+        run: (): TipState => ({
+          waiting: tips.waiting(),
+          staff: data.db
+            .prepare(
+              `SELECT id, name FROM employee_staff WHERE status = 'active' AND deleted_at IS NULL
+                ORDER BY name_sort, id`
+            )
+            .all() as TipState["staff"],
+          shares: (
+            data.db
+              .prepare(
+                `SELECT s.id AS id, e.name AS name, s.amount AS amount, s.worked_min AS minutes, s.at AS at,
+                    EXISTS (SELECT 1 FROM restaurant_tip_share r WHERE r.reverses_id = s.id) AS isReversed
+                  FROM restaurant_tip_share s JOIN employee_staff e ON e.id = s.staff_id
+                  WHERE s.business_day_id = ? AND s.reverses_id IS NULL ORDER BY s.at DESC, e.name_sort, s.id`
+              )
+              .all(days.state().open?.id ?? "") as (Omit<
+              TipState["shares"][number],
+              "isReversed"
+            > & { isReversed: number })[]
+          ).map((row) => ({ ...row, isReversed: row.isReversed === 1 })),
+        }),
+      }),
+      "staff.tips.distribute": operation({
+        input: z.object({
+          rule: z.enum(TIP_RULES.map(({ value }) => value) as [TipRule]),
+          amount: kurus,
+          people: z
+            .array(
+              z.object({
+                staff: id,
+                minutes: z
+                  .number()
+                  .int()
+                  .min(0)
+                  .max(1_440)
+                  .nullable()
+                  .optional(),
+              })
+            )
+            .min(1, "En az bir çalışan seçin.")
+            .max(200),
+        }),
+        write: true,
+        run: ({ amount, people, rule }) => ({
+          shares: tips.distribute(rule, amount, people),
+        }),
+      }),
+      "staff.tips.takeBack": operation({
+        input: z.object({ share: id, reason: written }),
+        write: true,
+        run: ({ reason, share }) => {
+          tips.takeBack(share, reason);
+          return {};
+        },
+      }),
+    }),
+  };
+};
 
 export { staffModule };

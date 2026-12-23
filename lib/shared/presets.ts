@@ -1,3 +1,4 @@
+import type { TenderKind } from "./billing";
 import type { ReasonKind, StockEffect } from "./reasons";
 
 /** A reason the program comes with. */
@@ -18,6 +19,12 @@ type Presets = {
   }[];
   /** What is often said to the kitchen. */
   readonly notes: readonly string[];
+  /** The ways to pay, in the order they are offered. */
+  readonly tenders: readonly {
+    readonly name: string;
+    readonly kind: TenderKind;
+    readonly opensDrawer?: boolean;
+  }[];
 };
 
 const ENGINE_PRESETS: Presets = Object.freeze({
@@ -46,6 +53,13 @@ const ENGINE_PRESETS: Presets = Object.freeze({
     { name: "Bar", targetMin: 5 },
   ],
   notes: ["Acısız", "Az pişmiş", "Çok pişmiş", "Tuzsuz", "Sonra gelsin"],
+  tenders: [
+    { name: "Nakit", kind: "cash", opensDrawer: true },
+    { name: "Kart", kind: "card" },
+    { name: "Yemek kartı", kind: "meal_card" },
+    { name: "Havale / EFT", kind: "transfer" },
+    { name: "Veresiye", kind: "credit" },
+  ],
 });
 
 export type { Presets, ReasonPreset };

@@ -1,0 +1,312 @@
+import type { Kurus } from "@handijitcom/decimal";
+import type { TemplateDefinition } from "@handijitcom/doc-template";
+import {
+  commercialDocumentLiveData,
+  commercialDocumentPrintData,
+  commercialDocumentTemplates,
+} from "@handijitcom/domain-commercial-document";
+import type { CommercialDocument } from "@handijitcom/domain-commercial-document";
+import {
+  ACCOUNT_LINE_PARTIAL,
+  accountLine,
+  accountStatementData,
+  accountStatementFile,
+  accountStatementTemplate,
+} from "@handijitcom/domain-party";
+import type { AccountLine } from "@handijitcom/domain-party";
+import {
+  receiptLiveData,
+  receiptPrintData,
+  treasuryTemplates,
+} from "@handijitcom/domain-treasury";
+import {
+  ONE,
+  OUTPUT,
+  OUTPUT_NAMES,
+  restaurantError,
+  ROLL_PAPERS,
+} from "@handijitcom/engine-restaurant";
+import type { OrderView } from "@handijitcom/engine-restaurant";
+
+import type { Accounts } from "./account";
+import type { RestaurantWorld } from "./world";
+
+/** What the law wants on a bill (YASAL.md). */
+const NO_BILL = "Mali değeri yoktur, adisyon belgesi yerine geçmez.";
+const NO_RECEIPT = "Mali değeri yoktur, fiş yerine geçmez.";
+
+const LINES = `<table class="hd-table">
+<thead><tr><th>Ürün</th><th class="num">Tutar</th></tr></thead>
+<tbody>
+{{#each lines as line}}<tr><td>{{line.qty}} x {{line.name}}{{#if line.detail}}<br>{{line.detail}}{{/if}}{{#if line.price}}<br>{{line.price}}{{/if}}</td><td class="num">{{line.amount | amount}}</td></tr>
+{{/each}}</tbody>
+</table>
+<table class="hd-totals">
+{{#if hasOff}}<tr><td>Ara toplam</td><td>{{gross | money}}</td></tr>{{/if}}
+{{#if discount}}<tr><td>İndirim</td><td>-{{discount | money}}</td></tr>{{/if}}
+{{#if comp}}<tr><td>İkram</td><td>-{{comp | money}}</td></tr>{{/if}}
+<tr><td><strong>Toplam (KDV dahil)</strong></td><td><strong>{{total | money}}</strong></td></tr>
+{{#each payments as row}}<tr><td>{{row.label}}</td><td>{{row.amount | money}}</td></tr>{{/each}}
+`;
+
+/** Hesap dökümü: what the guest is asked for. */
+const BILL_SOURCE = `{{> letterhead}}
+<div class="hd-field hd-field--key"><span class="hd-field__label">{{word}} {{no}}</span><span class="hd-field__value">{{name}}</span></div>
+<p class="hd-muted">{{at | datetime}}{{#if waiter}} · {{waiter}}{{/if}}{{#if guests}} · {{guests}} kişi{{/if}}{{#if copy}} · <strong>{{copy}}. döküm</strong>{{/if}}</p>
+${LINES}{{#if isPart}}<tr><td><strong>Kalan</strong></td><td><strong>{{due | money}}</strong></td></tr>{{/if}}
+</table>
+<p class="hd-note hd-center">${NO_BILL}</p>`;
+
+/** Ödeme fişi and İade fişi: the number to call out, and how it was paid. */
+const SLIP_SOURCE = `{{> letterhead}}
+{{#if corrected}}<p class="hd-note"><strong>{{corrected}}</strong></p>{{/if}}
+<div class="hd-field hd-field--key"><span class="hd-field__label">{{label}}</span><span class="hd-field__value">{{name}}</span></div>
+<p class="hd-muted">{{at | datetime}}{{#if waiter}} · {{waiter}}{{/if}}{{#if customer}} · {{customer}}{{/if}}</p>
+{{#if original}}<p>{{original}}</p>{{/if}}
+${LINES}{{#if tips}}<tr><td>Bahşiş</td><td>{{tips | money}}</td></tr>{{/if}}
+{{#if change}}<tr><td>Para üstü</td><td>{{change | money}}</td></tr>{{/if}}
+</table>
+${ACCOUNT_LINE_PARTIAL}
+<p class="hd-note hd-center">${NO_RECEIPT}</p>`;
+
+const onRolls = (
+  output: string,
+  source: string
+): Readonly<Record<string, TemplateDefinition>> =>
+  Object.fromEntries(
+    ROLL_PAPERS.map(({ value }) => [
+      value,
+      {
+        key: `restaurant.${output}-${value}`,
+        name: OUTPUT_NAMES[output] as string,
+        kind: "receipt",
+        paper: value,
+        source,
+      },
+    ])
+  );
+
+const qtyText = (qty: number): string =>
+  (Math.abs(qty) / ONE).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+const priceText = (kurus: number): string =>
+  (kurus / 100).toLocaleString("tr-TR", { minimumFractionDigits: 2 });
+
+/** An order's lines and totals as a paper says them; what is given back is said without a minus. */
+const linesData = (order: OrderView): Readonly<Record<string, unknown>> => {
+  const sign = order.refundOf === null ? 1 : -1;
+  return {
+    lines: order.lines
+      .filter(({ qty }) => qty !== 0)
+      .map((line) => ({
+        qty: qtyText(line.qty),
+        name: [line.name, line.portion].filter(Boolean).join(" · "),
+        detail: [
+          ...line.options.map(({ name }) => name),
+          ...line.parts.map(({ name }) => name),
+        ].join(", "),
+        // One of something needs no sum under it.
+        price:
+          line.qty === ONE
+            ? ""
+            : `${qtyText(line.qty)} x ${priceText(line.unitPrice)}`,
+        amount: sign * line.amount,
+      })),
+    gross: sign * order.gross,
+    discount: sign * order.discount,
+    comp: sign * order.comp,
+    hasOff: order.discount !== 0 || order.comp !== 0,
+    total: sign * order.total,
+  };
+};
+
+/** The papers of money: the bill, the payment slip, the receipt, the invoice and the account. */
+const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
+  const { clock, data, orders, outputs, payments, program, services } = world;
+  const { documents, party, treasury } = services;
+  const { db } = data;
+
+  const billOf = (
+    id: string
+  ): {
+    readonly seq: number;
+    readonly data: Readonly<Record<string, unknown>>;
+  } => {
+    const row = db
+      .prepare(
+        "SELECT seq, data_json AS data FROM restaurant_bill WHERE id = ?"
+      )
+      .get(id) as { seq: number; data: string } | undefined;
+    if (row === undefined)
+      throw restaurantError("NOT_FOUND", "Hesap dökümü bulunamadı.");
+    return {
+      seq: row.seq,
+      data: JSON.parse(row.data) as Readonly<Record<string, unknown>>,
+    };
+  };
+  outputs.register({
+    code: OUTPUT.bill,
+    layouts: onRolls(OUTPUT.bill, BILL_SOURCE),
+    title: (id) => `Hesap dökümü · ${billOf(id).data["name"] as string}`,
+    data: (id, company) => {
+      const { data: said, seq } = billOf(id);
+      return {
+        company,
+        ...said,
+        word: program.term("order"),
+        copy: seq > 1 ? seq : null,
+      };
+    },
+    frozen: () => true,
+  });
+
+  /**
+   * A paper's account line ("Önceki borcunuz + Bu belge − Ödenen = Toplam borcunuz"): the ledger
+   * holds only what was left of it, the paper says the whole.
+   */
+  const lineOf = (account: string, whole: number, left: number): AccountLine =>
+    accountLine(
+      { currency: "TRY", closing: accounts.state(account).balance },
+      { document: whole as Kurus, paidNow: (whole - left) as Kurus }
+    );
+  outputs.register({
+    code: OUTPUT.paymentSlip,
+    layouts: onRolls(OUTPUT.paymentSlip, SLIP_SOURCE),
+    title: (id) => {
+      const { name, refundOf } = orders.view(id);
+      return `${refundOf === null ? "Ödeme fişi" : "İade fişi"} · ${name}`;
+    },
+    data: (id, company) => {
+      const order = orders.view(id);
+      const isRefund = order.refundOf !== null;
+      const rows = payments
+        .of(id)
+        .filter(({ isReversal, isReversed }) => !isReversal && !isReversed);
+      const original =
+        order.refundOf === null ? null : orders.view(order.refundOf);
+      const { account } = db
+        .prepare(
+          "SELECT MAX(account_id) AS account FROM restaurant_payment WHERE order_id = ?"
+        )
+        .get(id) as { account: string | null };
+      return {
+        company,
+        label: isRefund ? "İade fişi" : program.term("order"),
+        // The number is what is called out at the counter.
+        name: order.name,
+        at: order.closedAt,
+        waiter: order.waiterName,
+        customer: order.contactName,
+        original:
+          original === null
+            ? ""
+            : `${original.date.split("-").reverse().join(".")} günkü ${program.term("order").toLocaleLowerCase("tr")} ${String(original.no)} için`,
+        ...linesData(order),
+        payments: rows
+          .filter(({ amount }) => amount !== 0)
+          .map(({ amount, tender }) => ({
+            label: tender,
+            amount: Math.abs(amount),
+          })),
+        tips: order.tips,
+        change: rows.reduce(
+          (sum, { amount, given, tip }) =>
+            sum + Math.max(0, given - amount - tip),
+          0
+        ),
+        account:
+          account === null || isRefund
+            ? null
+            : lineOf(account, order.total, payments.owed(id)),
+      };
+    },
+    frozen: (id) => orders.view(id).closedAt !== null,
+    live: (id) => ({
+      corrected: payments.of(id).some(({ isReversal }) => isReversal)
+        ? "Ödeme türü sonradan düzeltildi."
+        : "",
+    }),
+  });
+
+  const templates = treasuryTemplates();
+  const receiptOf = (movement: string) =>
+    treasury.receiptData(movement as never);
+  outputs.register({
+    code: OUTPUT.receipt,
+    layouts: {
+      "receipt-80": templates.receiptRoll,
+      "A5-landscape": templates.receipt,
+    },
+    // Money taken and money paid are two papers of one output.
+    title: (movement) => {
+      const { kind, number } = receiptOf(movement);
+      return `${kind === "payment" ? "Tediye makbuzu" : (OUTPUT_NAMES[OUTPUT.receipt] as string)} ${number}`;
+    },
+    data: (movement, company) =>
+      receiptPrintData(receiptOf(movement), { company }),
+    frozen: () => true,
+    live: (movement) => receiptLiveData(receiptOf(movement)),
+  });
+
+  const documentOf = (id: string): CommercialDocument =>
+    documents.get(id) as CommercialDocument;
+  outputs.register({
+    code: OUTPUT.invoice,
+    layouts: {
+      A4: commercialDocumentTemplates(undefined, {
+        beforeFooter: ACCOUNT_LINE_PARTIAL,
+      }).invoice,
+    },
+    title: (id) => {
+      const { number, type } = documentOf(id);
+      return [type === "sales_invoice" ? "Fatura" : "İade faturası", number]
+        .filter(Boolean)
+        .join(" ");
+    },
+    data: (id, company) => {
+      const document = documentOf(id);
+      const { payable } = document.totals;
+      return {
+        ...commercialDocumentPrintData(document, { company }),
+        account:
+          document.type === "sales_invoice"
+            ? lineOf(
+                document.accountId as string,
+                payable,
+                Math.min(payments.owed(document.origin?.id as string), payable)
+              )
+            : null,
+      };
+    },
+    frozen: (id) => documentOf(id).finalizedAt !== null,
+    live: (id) => commercialDocumentLiveData(documentOf(id)),
+  });
+
+  const statementOf = (
+    contact: string,
+    { from, to }: Readonly<Record<string, unknown>>
+  ) => {
+    const card = party.contacts.get(contact as never);
+    if (card === null)
+      throw restaurantError("NOT_FOUND", "Müşteri bulunamadı.");
+    return {
+      statement: accounts.statement(payments.accountOf(contact), {
+        ...(typeof from === "string" ? { from } : {}),
+        ...(typeof to === "string" ? { to } : {}),
+      }),
+      customer: { name: card.name, phone: card.phoneE164 },
+      today: clock.today(),
+    };
+  };
+  outputs.register({
+    code: OUTPUT.accountStatement,
+    layouts: { A4: accountStatementTemplate() },
+    data: (contact, company, params) => ({
+      company,
+      ...accountStatementData(statementOf(contact, params)),
+    }),
+    excel: (contact, params) =>
+      accountStatementFile(statementOf(contact, params)),
+  });
+};
+
+export { linesData, registerOutputs };

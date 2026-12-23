@@ -9,8 +9,13 @@ import type { RestaurantWorld } from "./world";
  * Puts in what the program starts with (engine document section 8): each entry once, by its
  * name, so that what the user changed, renamed or removed stays so.
  */
-const installPresets = ({ data, program, settings }: RestaurantWorld): void => {
-  const { notes, reasons, stations } = program.face().presets;
+const installPresets = ({
+  data,
+  program,
+  settings,
+  till,
+}: RestaurantWorld): void => {
+  const { notes, reasons, stations, tenders } = program.face().presets;
   const entry = settings.entry(SETTING.installed);
   const installed = new Set(entry.value as string[]);
   const before = installed.size;
@@ -42,6 +47,10 @@ const installPresets = ({ data, program, settings }: RestaurantWorld): void => {
   for (const [sort, text] of notes.entries())
     once(`note:${uniqueKey(text)}`, () => {
       note.insert({ text, text_key: uniqueKey(text), sort });
+    });
+  for (const [sort, tender] of tenders.entries())
+    once(`tender:${uniqueKey(tender.name)}`, () => {
+      till.install({ ...tender, sort });
     });
   if (installed.size > before)
     settings.save(

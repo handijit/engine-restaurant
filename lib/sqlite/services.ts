@@ -49,6 +49,8 @@ const TILL_KINDS = (
     // A tip is the staff's money in the till: no sale, no income.
     ["tip", "Bahşiş", "in", false],
     ["tip_return", "Bahşiş ödemesi", "out", false],
+    ["cash_in", "Kasaya para koyma", "in", false],
+    ["cash_out", "Kasadan para alma", "out", false],
   ] as const
 ).map(([id, label, sign, pnl]) => ({
   id,
@@ -168,4 +170,4 @@ const createServices = (
 };
 
 export type { RestaurantServices };
-export { createServices };
+export { createServices, TILL_KINDS };

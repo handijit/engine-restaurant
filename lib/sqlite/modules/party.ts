@@ -1,0 +1,195 @@
+import type { ContactId, MovementId } from "@handijitcom/domain-party";
+import { contactRecordService } from "@handijitcom/domain-party/sqlite";
+import type { ContactRecordService } from "@handijitcom/domain-party/sqlite";
+import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
+import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
+import { CONTACT, restaurantError } from "@handijitcom/engine-restaurant";
+import { z } from "zod";
+
+import type { Accounts } from "../account";
+import { day, id } from "../input";
+import type { RestaurantWorld } from "../world";
+
+/** What keeps the card it names, by what the user knows it as. */
+const PAPERS = [
+  {
+    name: "hesap hareketi",
+    sql: `SELECT 1 FROM party_movement m JOIN party_account a ON a.id = m.account_id
+      WHERE a.contact_id = ?`,
+  },
+  {
+    name: "fatura",
+    sql: `SELECT 1 FROM commercialdocument_document d JOIN party_account a ON a.id = d.account_id
+      WHERE a.contact_id = ? AND d.deleted_at IS NULL`,
+  },
+  {
+    name: "sipariş",
+    sql: "SELECT 1 FROM restaurant_order WHERE contact_id = ? AND deleted_at IS NULL",
+  },
+] as const;
+
+const contactService = ({
+  clock,
+  data,
+  services: { party },
+}: RestaurantWorld): ContactRecordService => {
+  const cards = contactRecordService(party, {
+    context: data,
+    today: clock.today,
+    keyedBy: "contact",
+    kinds: { customer: { kind: "customer" }, supplier: { kind: "supplier" } },
+    // Who works here has a card too, and is nobody's customer.
+    extension: {
+      from: "JOIN party_contact w ON w.id = c.id AND w.kind <> 'employee'",
+    },
+  });
+  return {
+    ...cards,
+    remove: (row, previous) => {
+      const used = PAPERS.find(
+        ({ sql }) => data.db.prepare(`${sql} LIMIT 1`).get(row.id) !== undefined
+      );
+      if (used !== undefined)
+        throw restaurantError(
+          "WRONG_STATUS",
+          `Bu kart silinemez: üzerinde ${used.name} var.`
+        );
+      cards.remove(row, previous);
+    },
+  };
+};
+
+/** `party`: the customers and the suppliers, their accounts, and two cards made one. */
+const partyModule = (
+  world: RestaurantWorld,
+  accounts: Accounts
+): OperationTable => {
+  const { bridge, clock, operations, payments, services } = world;
+  const { contacts: cards, ledger } = services.party;
+  const contacts = contactService(world);
+  const need = (contact: string) => {
+    const row = contacts.get(contact);
+    if (row === null) throw restaurantError("NOT_FOUND", "Müşteri bulunamadı.");
+    return row;
+  };
+  return {
+    ...bridge(CONTACT, contacts),
+    ...operationTable(operations, "party", {
+      "party.account.state": operation({
+        input: z.object({ contact: id }),
+        run: ({ contact }) => {
+          const account = payments.accountOf(contact);
+          return {
+            ...accounts.state(account),
+            debts: accounts.debts(account).map((debt) => ({
+              movement: debt.movement.id,
+              label: debt.label,
+              date: debt.movement.date,
+              open: debt.movement.openAmount,
+              dueOn: debt.dueOn,
+              isOverdue: debt.overdue,
+            })),
+          };
+        },
+      }),
+      "party.account.statement": operation({
+        input: z.object({
+          contact: id,
+          from: day.optional(),
+          to: day.optional(),
+        }),
+        run: ({ contact, ...range }) =>
+          accounts.statement(payments.accountOf(contact), range),
+      }),
+      "party.account.due": operation({
+        input: z.object({ movement: id, dueOn: day.nullable() }),
+        undo: "Ödeme tarihi",
+        run: ({ dueOn, movement }) => {
+          if (dueOn !== null && dueOn < clock.today())
+            throw restaurantError(
+              "INVALID",
+              "Ödeme tarihi bugünden önce olamaz.",
+              "dueOn"
+            );
+          ledger.setDue({ movementId: movement as MovementId, dueOn });
+          return {};
+        },
+      }),
+      "party.debtors": operation({
+        input: z.object({
+          search: z.string().max(200).default(""),
+          overdue: z.boolean().default(false),
+          offset: z.number().int().min(0).default(0),
+          limit: z.number().int().min(1).max(500).default(100),
+        }),
+        run: ({ limit, offset, overdue, search }) => {
+          const found = ledger.debtors({
+            today: clock.today(),
+            search,
+            overdueOnly: overdue,
+            offset,
+            limit,
+          });
+          return {
+            total: found.total,
+            rows: found.rows.map((row) => ({
+              ...row,
+              id: row.contactId,
+              phone: cards.get(row.contactId)?.phoneE164 ?? null,
+            })),
+          };
+        },
+      }),
+      // What a customer ordered, the newest first.
+      "party.orders": operation({
+        input: z.object({ contact: id }),
+        run: ({ contact }) => world.orderList({ contact, limit: 200 }),
+      }),
+      "party.duplicates.find": operation({
+        input: z.object({
+          name: z.string().optional(),
+          phone: z.string().optional(),
+          taxNumber: z.string().optional(),
+          exclude: id.optional(),
+        }),
+        run: ({ exclude, name, phone, taxNumber }) =>
+          cards
+            .suggestDuplicates({
+              order: "priority",
+              ...(name === undefined ? {} : { name }),
+              ...(phone === undefined ? {} : { phone }),
+              ...(taxNumber === undefined ? {} : { taxNumber }),
+              ...(exclude === undefined
+                ? {}
+                : { excludeId: exclude as ContactId }),
+            })
+            .flatMap(({ contact, reasons }) => {
+              const row = contacts.get(contact.id);
+              return row === null ? [] : [{ ...row, reasons }];
+            }),
+      }),
+      "party.duplicates.merge": operation({
+        input: z.object({
+          keep: id,
+          merge: id,
+          version: z.number().int().min(1),
+        }),
+        write: true,
+        run: ({ keep, merge, version }) => {
+          if (keep === merge)
+            throw restaurantError("INVALID", "İki ayrı kart seçin.", "merge");
+          need(keep);
+          need(merge);
+          cards.merge({
+            keepId: keep as ContactId,
+            mergeId: merge as ContactId,
+            mergeVersion: version,
+          });
+          return need(keep);
+        },
+      }),
+    }),
+  };
+};
+
+export { partyModule };
