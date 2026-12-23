@@ -3,7 +3,7 @@
 import { wireRows } from "@handijitcom/data";
 import { defineRestaurantProgram } from "@handijitcom/engine-restaurant";
 import { RestaurantProgram } from "@handijitcom/engine-restaurant/react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { openVenue } from "./restaurant";
 import type { Venue } from "./restaurant";
@@ -133,10 +133,17 @@ const click = async (name: string | RegExp): Promise<void> => {
   const [button] = await screen.findAllByRole("button", { name });
   fireEvent.click(button as HTMLElement);
 };
+/** Presses "Geri al" in the message that says `done`. */
+const takeBack = async (done: string): Promise<void> => {
+  const message = (await screen.findByText(done)).closest("[role=status]");
+  fireEvent.click(
+    within(message as HTMLElement).getByRole("button", { name: "Geri al" })
+  );
+};
 /** Writes into the field of a label. */
 const fill = async (label: string | RegExp, value: string): Promise<void> => {
   const field = await screen.findByRole("textbox", { name: label });
   fireEvent.change(field, { target: { value } });
 };
 
-export { click, fill, openProgram };
+export { click, fill, openProgram, takeBack };

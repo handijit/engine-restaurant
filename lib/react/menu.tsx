@@ -4,7 +4,9 @@ import {
   BarChart,
   CashStack,
   Gear,
+  Grid3x3Gap,
   House,
+  JournalText,
   People,
 } from "react-bootstrap-icons";
 
@@ -21,6 +23,17 @@ type MenuItem = {
 /** Every item of the sidebar; the program's menu names those it has, in its order. */
 const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
   today: { label: "Bugün", route: { view: "today" }, icon: <House /> },
+  tables: {
+    label: "Masalar",
+    route: { view: "tables" },
+    icon: <Grid3x3Gap />,
+  },
+  menu: {
+    label: "Menü",
+    route: { view: "menu" },
+    matches: ["product"],
+    icon: <JournalText />,
+  },
   cash: { label: "Kasa", route: { view: "cash" }, icon: <CashStack /> },
   staff: { label: "Personel", route: { view: "staff" }, icon: <People /> },
   reports: {

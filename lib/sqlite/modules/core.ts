@@ -29,10 +29,18 @@ const messageText = z
   .min(1, "Mesaj metni boş kalmaz.")
   .max(4000);
 
+const rate = z
+  .number()
+  .int()
+  .min(0, "KDV oranı sıfırdan küçük olmaz.")
+  .max(10_000, "KDV oranı yüzde 100’ü geçmez.");
+
 const RULES: Readonly<Record<string, z.ZodType>> = {
   // Chosen once, at the first start (`core.preset.apply`).
   [SETTING.kind]: z.never("İşletme türü sonradan değişmez."),
   [SETTING.installed]: z.never("Bu ayar elle değişmez."),
+  [SETTING.vatFood]: rate,
+  [SETTING.vatAlcohol]: rate,
 };
 
 /** The rule of a setting's value, by its key; a setting without one keeps any JSON value. */

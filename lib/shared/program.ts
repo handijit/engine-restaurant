@@ -10,6 +10,8 @@ import { ENGINE_TERMS } from "./terms";
 /** The sidebar's items the engine has, Bugün first and Raporlar last. */
 const MENU_ITEMS = Object.freeze([
   "today",
+  "tables",
+  "menu",
   "cash",
   "staff",
   "reports",
@@ -19,7 +21,7 @@ type MenuItemId = (typeof MENU_ITEMS)[number];
 
 /** The items that are a module's: a program without the module has no such item. */
 const MENU_MODULES: Partial<Readonly<Record<MenuItemId, string>>> =
-  Object.freeze({ staff: "staff" });
+  Object.freeze({ tables: "floor" });
 
 const isInMenu = (item: MenuItemId, modules: readonly string[]): boolean => {
   const module = MENU_MODULES[item];

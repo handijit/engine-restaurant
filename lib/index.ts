@@ -1,3 +1,4 @@
+export { ALLERGENS } from "./shared/allergens";
 export {
   RESTAURANT_CHANNELS,
   RESTAURANT_OPERATIONS,
@@ -35,7 +36,19 @@ export {
   RECORDS,
   SERVICE_RECORDS,
 } from "./shared/records";
+export {
+  MENU,
+  NOTE_PRESET,
+  OPTION_EFFECTS,
+  OPTION_GROUP,
+  PRODUCT,
+  PRODUCT_GROUP,
+} from "./shared/records/catalog";
+export type { OptionEffect } from "./shared/records/catalog";
 export { REASON } from "./shared/records/core";
+export { HALL, TABLE, TABLE_SHAPES } from "./shared/records/floor";
+export type { TableShape } from "./shared/records/floor";
+export { STATION } from "./shared/records/kitchen";
 export { DUTIES, EMPLOYEE } from "./shared/records/staff";
 export type { Duty } from "./shared/records/staff";
 export { REPORT_GROUPS, REPORTS } from "./shared/reports";

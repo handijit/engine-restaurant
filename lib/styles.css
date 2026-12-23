@@ -5,3 +5,76 @@
 @import "@handijitcom/app-kit/program.css";
 @import "@handijitcom/ui/calendar.css";
 @import "@handijitcom/report/styles.css";
+
+/* A hall's plan: twelve squares across, a table on its own. */
+.restaurant-plan {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: minmax(76px, auto);
+  gap: var(--hd-space-2);
+  min-width: 900px;
+}
+.restaurant-plan-frame {
+  overflow-x: auto;
+}
+.restaurant-square,
+.restaurant-table {
+  grid-column: var(--restaurant-x);
+  grid-row: var(--restaurant-y);
+  min-width: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.restaurant-square {
+  background: transparent;
+  border: 1px dashed var(--hd-border);
+  border-radius: var(--hd-radius-md);
+}
+.restaurant-table {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--hd-space-1);
+  padding: var(--hd-space-2);
+  color: var(--hd-text);
+  text-align: center;
+  background: var(--hd-bg-surface);
+  border: 1px solid var(--hd-border-strong);
+  border-radius: var(--hd-radius-md);
+}
+.restaurant-table[data-shape="round"] {
+  border-radius: 999px;
+}
+.restaurant-table > strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: var(--hd-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.restaurant-table > span {
+  color: var(--hd-text-2);
+  font-size: var(--hd-type-caption-size);
+}
+.restaurant-square:hover,
+.restaurant-table:hover {
+  border-color: var(--hd-primary);
+}
+.restaurant-square:focus-visible,
+.restaurant-table:focus-visible {
+  outline: 2px solid var(--hd-focus);
+  outline-offset: 2px;
+}
+.restaurant-table[aria-pressed="true"] {
+  background: var(--hd-primary-soft);
+  border-color: var(--hd-primary);
+}
+
+/* Buttons beside each other over a plan or in a card. */
+.restaurant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-2);
+}

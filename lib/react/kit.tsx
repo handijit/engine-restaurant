@@ -4,7 +4,8 @@ import {
   useEngine,
   useTakenBack,
 } from "@handijitcom/app-kit/program-react";
-import { toast } from "@handijitcom/ui";
+import { FormGridItem, ReadOnlyValue as Value, toast } from "@handijitcom/ui";
+import type { ReactElement, ReactNode } from "react";
 import { useRef } from "react";
 
 /** A record list's page as `<record>:list` answers it. */
@@ -34,6 +35,21 @@ const labelIn = (
   options: readonly { readonly value: string; readonly label: string }[],
   value: string
 ): string => options.find((option) => option.value === value)?.label ?? "";
+
+/** A value of a record's card with its name; "–" for none. */
+const Fact = ({
+  label,
+  span = 4,
+  value,
+}: {
+  readonly label: string;
+  readonly value: ReactNode;
+  readonly span?: 4 | 6 | 12;
+}): ReactElement => (
+  <FormGridItem span={span}>
+    <Value label={label} value={value === null || value === "" ? "–" : value} />
+  </FormGridItem>
+);
 
 type RunOptions = {
   /** What is said when it is done ("Fiyatlar değişti."). */
@@ -120,4 +136,4 @@ const useRun = (): (<T>(
 };
 
 export type { Page, RunOptions };
-export { countText, labelIn, LIST_LIMIT, moneyText, useRun, useWrite };
+export { countText, Fact, labelIn, LIST_LIMIT, moneyText, useRun, useWrite };

@@ -17,6 +17,10 @@ type ListTab = {
   readonly label: string;
   readonly filters?: Readonly<Record<string, unknown>>;
   readonly empty: NonNullable<ListPageProps["empty"]>;
+  /** What the tab says or reads its own way, when it lists another record. */
+  readonly channel?: string;
+  readonly noun?: string;
+  readonly placeholder?: string;
 };
 
 /** A record's list by tabs, each counted, with one search box over the tab on screen. */
@@ -62,10 +66,14 @@ const TabbedList = <Row extends AnyRow>({
     async () =>
       Object.fromEntries(
         await Promise.all(
-          tabs.map(async ({ id, filters = {} }) => [
+          tabs.map(async ({ id, channel: own, filters = {} }) => [
             id,
-            (await call<Page<Row>>(`${channel}:list`, { limit: 1, filters }))
-              .total,
+            (
+              await call<Page<Row>>(`${own ?? channel}:list`, {
+                limit: 1,
+                filters,
+              })
+            ).total,
           ])
         )
       ) as Readonly<Record<string, number>>,
@@ -73,7 +81,7 @@ const TabbedList = <Row extends AnyRow>({
   );
   const list = useLoad(
     () =>
-      call<Page<Row>>(`${channel}:list`, {
+      call<Page<Row>>(`${current.channel ?? channel}:list`, {
         limit: LIST_LIMIT,
         filters: current.filters ?? {},
         ...(search === "" ? {} : { search, countLimit: LIST_COUNT_LIMIT }),
@@ -104,8 +112,12 @@ const TabbedList = <Row extends AnyRow>({
           onTab(id);
         },
       }}
-      search={{ value: search, onChange: setSearch, placeholder }}
-      footer={{ count: countText(list.data, noun) }}
+      search={{
+        value: search,
+        onChange: setSearch,
+        placeholder: current.placeholder ?? placeholder,
+      }}
+      footer={{ count: countText(list.data, current.noun ?? noun) }}
       isLoading={list.isLoading && list.data === null}
       error={list.error}
       onRetry={list.reload}

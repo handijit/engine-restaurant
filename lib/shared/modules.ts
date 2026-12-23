@@ -6,6 +6,9 @@
 const MODULE_LIST = [
   "core",
   "staff",
+  "catalog",
+  "kitchen",
+  "floor",
   "shell",
   "sample",
   "transfer",
@@ -18,12 +21,17 @@ type RestaurantModule = (typeof MODULE_LIST)[number];
 const MODULE_NEEDS: Readonly<Record<string, string>> = Object.freeze({
   dashboard: "core",
   staff: "core",
+  catalog: "kitchen",
+  kitchen: "core",
+  floor: "core",
 });
 
 /** The modules no kind of business is without. */
 const BASE_MODULES: readonly RestaurantModule[] = Object.freeze([
   "core",
   "staff",
+  "catalog",
+  "kitchen",
   "shell",
   "sample",
   "transfer",

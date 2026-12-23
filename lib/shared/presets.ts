@@ -11,6 +11,13 @@ type ReasonPreset = {
 /** What the program starts with; the user changes, adds to and removes all of it. */
 type Presets = {
   readonly reasons: readonly ReasonPreset[];
+  /** Where orders are made, each with its target in minutes. */
+  readonly stations: readonly {
+    readonly name: string;
+    readonly targetMin: number;
+  }[];
+  /** What is often said to the kitchen. */
+  readonly notes: readonly string[];
 };
 
 const ENGINE_PRESETS: Presets = Object.freeze({
@@ -34,6 +41,11 @@ const ENGINE_PRESETS: Presets = Object.freeze({
     { kind: "drawer", label: "Para bozma" },
     { kind: "drawer", label: "Kasa kontrolü" },
   ],
+  stations: [
+    { name: "Mutfak", targetMin: 15 },
+    { name: "Bar", targetMin: 5 },
+  ],
+  notes: ["Acısız", "Az pişmiş", "Çok pişmiş", "Tuzsuz", "Sonra gelsin"],
 });
 
 export type { Presets, ReasonPreset };

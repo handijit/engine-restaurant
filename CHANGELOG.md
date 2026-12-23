@@ -14,6 +14,9 @@ All notable changes to this package are documented here. The format follows
   program's words, its modules, its first page and its ready lists.
 - The business day, which opens by itself and goes on past midnight until it is closed; the reasons
   and the audit of what is voided, given free or made cheaper; the staff by their duty.
+- Menü: products with their portions, options, allergens and "Tükendi" for the day, menus at one
+  price, ready notes and the places orders are made; alcohol is never part of a menu.
+- Masalar: halls and their tables on a plan, added many at once and moved on it.
 - "Geri al" beside a message takes back that change and no other.
 - The cards and accounts of domain-party; a merge of two cards moves every row that names the one
   that goes, and a test proves it over the file's own tables (`auditPartyMerge`).

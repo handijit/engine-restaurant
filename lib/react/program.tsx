@@ -10,7 +10,7 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import type { ProgramFrameProps } from "@handijitcom/app-kit/program-react";
-import { PatternState, useNavigation } from "@handijitcom/app-kit/react";
+import { PatternState } from "@handijitcom/app-kit/react";
 import { ALL_RECORDS, SETTING } from "@handijitcom/engine-restaurant";
 import type { RestaurantProgramDefinition } from "@handijitcom/engine-restaurant";
 import { useEffect, useMemo, useState } from "react";
@@ -19,9 +19,12 @@ import type { FC, ReactElement, ReactNode } from "react";
 import { HELP } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
+import { MenuPage } from "./pages/MenuPage";
+import { ProductPage } from "./pages/ProductPage";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
 import { SettingsScreen } from "./pages/SettingsScreen";
 import { StaffPage } from "./pages/StaffPage";
+import { TablesPage } from "./pages/TablesPage";
 import { TodayPage } from "./pages/TodayPage";
 import type { Route } from "./routes";
 import { TOURS } from "./tours";
@@ -37,19 +40,16 @@ type RestaurantProgramProps = {
  * words are that kind's, and so is the page the program opens on.
  */
 const KindGate = ({
-  program,
   kind,
   onKind,
   children,
 }: {
-  readonly program: RestaurantProgramDefinition;
   /** Undefined until it is read; null when the program is of one kind. */
   readonly kind: string | null | undefined;
   readonly onKind: (kind: string | null) => void;
   readonly children: ReactNode;
 }): ReactElement => {
   const { call } = useEngine();
-  const navigation = useNavigation<Route>();
   const stored = useLoad(
     () =>
       call<Readonly<Record<string, { readonly value: unknown }>>>(
@@ -61,11 +61,8 @@ const KindGate = ({
   const { data } = stored;
   useEffect(() => {
     if (data === null || kind !== undefined) return;
-    const chosen = (data[SETTING.kind]?.value ?? null) as string | null;
-    onKind(chosen);
-    const { start } = program.forKind(chosen);
-    if (start !== "today") navigation.replace(MENU[start].route);
-  }, [data, kind, navigation, onKind, program]);
+    onKind((data[SETTING.kind]?.value ?? null) as string | null);
+  }, [data, kind, onKind]);
   return (
     <PatternState
       isLoading={kind === undefined}
@@ -87,7 +84,17 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
   const [kind, setKind] = useState<string | null | undefined>(undefined);
   const face = useMemo(() => program.forKind(kind ?? null), [kind, program]);
   const items = useMemo(
-    () => face.menu.map((id) => ({ id, ...MENU[id] })),
+    () =>
+      face.menu.map((id) => {
+        const item = MENU[id];
+        return id === face.start
+          ? {
+              id,
+              ...item,
+              matches: ["start" as const, ...(item.matches ?? [])],
+            }
+          : { id, ...item };
+      }),
     [face]
   );
   const helpScreenOf = useMemo(
@@ -96,8 +103,32 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
   );
   const screenOf = (route: Route): ReactNode => {
     switch (route.view) {
+      case "start":
+        return screenOf(MENU[face.start].route);
       case "today":
         return <TodayPage key={imports} />;
+      case "tables":
+        return (
+          <TablesPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "menu":
+        return (
+          <MenuPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "product":
+        return (
+          <ProductPage
+            key={route.id}
+            id={route.id}
+            isMenu={route.isMenu === true}
+          />
+        );
       case "cash":
         return (
           <CashPage
@@ -133,7 +164,7 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
       name={program.name}
       glyph={glyph}
       bridge={bridge}
-      initial={{ view: "today" }}
+      initial={{ view: "start" }}
       items={items}
       settings={SETTINGS_ITEM}
       search={<ProgramSearch<Route> routeOf={() => null} />}
@@ -171,7 +202,7 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
           terms={face.lookup}
           records={ALL_RECORDS}
         >
-          <KindGate program={program} kind={kind} onKind={setKind}>
+          <KindGate kind={kind} onKind={setKind}>
             {screenOf(route)}
           </KindGate>
         </EngineProvider>

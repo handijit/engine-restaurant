@@ -1,6 +1,15 @@
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 
+import {
+  MENU,
+  NOTE_PRESET,
+  OPTION_GROUP,
+  PRODUCT,
+  PRODUCT_GROUP,
+} from "./records/catalog";
 import { REASON } from "./records/core";
+import { HALL, TABLE } from "./records/floor";
+import { STATION } from "./records/kitchen";
 import { EMPLOYEE } from "./records/staff";
 
 /** The records engine-kit keeps itself (their tables come from the definition). */
@@ -8,6 +17,14 @@ const RECORDS: readonly RecordDefinition[] = Object.freeze([]);
 
 /** The records a domain package or the engine's own service keeps (`serviceRecordOps`). */
 const SERVICE_RECORDS: readonly RecordDefinition[] = Object.freeze([
+  STATION,
+  PRODUCT_GROUP,
+  OPTION_GROUP,
+  PRODUCT,
+  MENU,
+  NOTE_PRESET,
+  HALL,
+  TABLE,
   EMPLOYEE,
   REASON,
 ]);

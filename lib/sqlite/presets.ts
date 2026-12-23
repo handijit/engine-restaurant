@@ -10,7 +10,7 @@ import type { RestaurantWorld } from "./world";
  * name, so that what the user changed, renamed or removed stays so.
  */
 const installPresets = ({ data, program, settings }: RestaurantWorld): void => {
-  const { reasons } = program.face().presets;
+  const { notes, reasons, stations } = program.face().presets;
   const entry = settings.entry(SETTING.installed);
   const installed = new Set(entry.value as string[]);
   const before = installed.size;
@@ -28,6 +28,20 @@ const installPresets = ({ data, program, settings }: RestaurantWorld): void => {
         label_key: uniqueKey(label),
         stock_effect: stockEffect,
       });
+    });
+  const station = createStore(data, RESTAURANT_TABLE.station);
+  for (const { name, targetMin } of stations)
+    once(`station:${uniqueKey(name)}`, () => {
+      station.insert({
+        name,
+        name_key: uniqueKey(name),
+        target_min: targetMin,
+      });
+    });
+  const note = createStore(data, RESTAURANT_TABLE.note_preset);
+  for (const [sort, text] of notes.entries())
+    once(`note:${uniqueKey(text)}`, () => {
+      note.insert({ text, text_key: uniqueKey(text), sort });
     });
   if (installed.size > before)
     settings.save(

@@ -27,6 +27,16 @@ type Venue = TestWorld & {
   ) => Row;
   /** The reason of a kind the list has first. */
   readonly reason: (kind: string, label?: string) => string;
+  /** The group of a name, made when there is none. */
+  readonly group: (name?: string) => string;
+  /** A product of one price in kuruş, unless `values` say more. */
+  readonly product: (
+    name: string,
+    price: number,
+    values?: Readonly<Record<string, unknown>>
+  ) => AnyRow;
+  /** A table of the hall "Salon". */
+  readonly table: (name: string, capacity?: number) => AnyRow;
   /** Sets the clock, `2026-12-22T19:30` in Istanbul. */
   readonly at: (wall: string) => void;
 };
@@ -58,15 +68,32 @@ const openVenue = ({
   if (kind !== null) world.call("core.preset.apply", { kind });
   const rows: Venue["rows"] = (record, input = {}) =>
     world.call<Listed<never>>(`${record}:list`, { limit: 200, ...input }).rows;
+  const save: Venue["save"] = (record, values, row) =>
+    world.call(`${record}:save`, {
+      ...(row === undefined ? {} : { id: row.id, version: row.version }),
+      ...values,
+    });
+  const named = (record: string, name: string): string =>
+    (
+      rows(record).find((row) => row["name"] === name) ??
+      save<AnyRow>(record, { name })
+    ).id;
+  const group: Venue["group"] = (name = "Yemekler") =>
+    named("catalog.group", name);
   return {
     ...world,
+    group,
+    product: (name, price, values = {}) =>
+      save("catalog.product", { name, price, group: group(), ...values }),
+    table: (name, capacity = 4) =>
+      save("floor.table", {
+        name,
+        capacity,
+        hall: named("floor.hall", "Salon"),
+      }),
     engine: () => engine as RestaurantWorld,
     rows,
-    save: (record, values, row) =>
-      world.call(`${record}:save`, {
-        ...(row === undefined ? {} : { id: row.id, version: row.version }),
-        ...values,
-      }),
+    save,
     reason: (wanted, label) =>
       (
         rows("core.reason", { filters: { kind: [wanted] } }).find(

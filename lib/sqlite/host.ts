@@ -10,8 +10,11 @@ import type {
 
 import { RESTAURANT_MIGRATION_CHAIN } from "./chain";
 import { createLiveProgram } from "./live-program";
+import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
+import { floorModule } from "./modules/floor";
+import { kitchenModule } from "./modules/kitchen";
 import { sampleModule } from "./modules/sample";
 import { shellModule } from "./modules/shell";
 import { staffModule } from "./modules/staff";
@@ -79,6 +82,9 @@ const createRestaurantDataHost = ({
       const operations = {
         ...coreModule(world),
         ...staffModule(world),
+        ...kitchenModule(world),
+        ...catalogModule(world),
+        ...floorModule(world),
         ...shellModule(world, { sources: [], hasRecords: () => false }),
         ...dashboardModule(world),
         ...transferModule(world),
