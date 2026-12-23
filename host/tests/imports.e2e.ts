@@ -23,8 +23,8 @@ type Kind = {
 const KINDS: readonly Kind[] = [
   {
     name: "Müşteriler",
-    header: ["Ad soyad", "Telefon", "Adres", "Borç"],
-    row: ["Aylin Doğru", "0532 555 10 01", "Moda Cad. 3", "350,00"],
+    header: ["Ad soyad", "Telefon", "Mahalle", "Teslimat adresi", "Borç"],
+    row: ["Aylin Doğru", "0532 555 10 01", "Moda", "Moda Cad. 3", "350,00"],
     at: ["Müşteriler"],
     seen: "Aylin Doğru",
   },
@@ -70,6 +70,13 @@ const KINDS: readonly Kind[] = [
     row: ["Arnavut biberi", "kg", "2", "45,50", "1", "Soğuk oda", "3,5"],
     at: ["Stok"],
     seen: "Arnavut biberi",
+  },
+  {
+    name: "Reçeteler",
+    header: ["Ürün", "Çıkan miktar", "Malzemeler"],
+    row: ["Acılı şalgam", "1", "Arnavut biberi | 0,02 | 5"],
+    at: ["Menü", /^Reçeteler/],
+    seen: "Acılı şalgam",
   },
 ];
 

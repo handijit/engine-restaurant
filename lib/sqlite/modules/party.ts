@@ -1,3 +1,4 @@
+import { uniqueKey } from "@handijitcom/data";
 import type { TableDefinition } from "@handijitcom/data";
 import type {
   AddressId,
@@ -23,6 +24,7 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
   ADDRESS,
   CONTACT,
+  omit,
   restaurantError,
 } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
@@ -61,6 +63,7 @@ const PAPERS = [
 const contactService = ({
   clock,
   data,
+  program,
   services: { party },
 }: RestaurantWorld): ContactRecordService => {
   const cards = contactRecordService(party, {
@@ -73,8 +76,47 @@ const contactService = ({
       from: "JOIN party_contact w ON w.id = c.id AND w.kind <> 'employee'",
     },
   });
+  /** The address a spreadsheet brings with a card joins the card's own, once. */
+  const deliverTo = (
+    contactId: ContactId,
+    address: string,
+    values: Readonly<Record<string, unknown>>
+  ): void => {
+    const isKnown = party.addresses
+      .list(contactId)
+      .some((one) => uniqueKey(one.address) === uniqueKey(address));
+    if (isKnown) return;
+    party.addresses.save({
+      contactId,
+      label: "Ev",
+      neighborhood: textOf(values["delivery_neighborhood"]),
+      address,
+      district: textOf(values["district"]),
+      city: textOf(values["city"]),
+      accessNote: textOf(values["delivery_note"]),
+      isDelivery: true,
+    });
+  };
   return {
     ...cards,
+    save: ({ values, ...row }, previous) => {
+      const address = textOf(values["delivery_address"]);
+      const saved = cards.save(
+        {
+          ...row,
+          values: omit(
+            values,
+            "delivery_address",
+            "delivery_neighborhood",
+            "delivery_note"
+          ),
+        },
+        previous
+      );
+      if (address !== "" && program.isModuleOn("delivery"))
+        deliverTo(saved as ContactId, address, values);
+      return saved;
+    },
     remove: (row, previous) => {
       const used = PAPERS.find(
         ({ sql }) => data.db.prepare(`${sql} LIMIT 1`).get(row.id) !== undefined

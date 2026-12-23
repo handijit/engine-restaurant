@@ -45,6 +45,7 @@ const MATERIAL_FIELDS = [
   "name",
   "unit",
   "is_made",
+  "opening",
   "critical",
   "purchase_price",
   "vat_rate",

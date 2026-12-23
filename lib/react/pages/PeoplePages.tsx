@@ -80,6 +80,14 @@ const NEW_FIELDS = [
   "address",
   "credit_limit",
 ] as const;
+/** Where a new customer's orders are brought to; another address is added on the page. */
+const DELIVERY_FIELDS = [
+  "delivery_neighborhood",
+  "delivery_address",
+  "delivery_note",
+  "district",
+  "city",
+] as const;
 /** The two cards of a person's page, each with the dialog that changes it. */
 const CARDS = {
   who: {
@@ -121,6 +129,7 @@ const CardList = ({
   readonly frame: Frame;
   readonly kind: ContactKindId;
 }): ReactElement => {
+  const { has } = useEngine();
   const navigation = useNavigation<Route>();
   const [isAdding, setAdding] = useState(false);
   const word = labelIn(CONTACT_KINDS, kind).toLocaleLowerCase("tr");
@@ -188,7 +197,11 @@ const CardList = ({
           record="contact"
           title={add.label}
           size="standard"
-          fields={[...NEW_FIELDS, OPENING[kind]]}
+          fields={[
+            ...NEW_FIELDS,
+            ...(kind === "customer" && has("delivery") ? DELIVERY_FIELDS : []),
+            OPENING[kind],
+          ]}
           initial={{ kind }}
           onClose={() => setAdding(false)}
           onSaved={({ id }) => navigation.navigate({ view: "person", id })}

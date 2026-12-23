@@ -1,3 +1,4 @@
+import { uniqueKey } from "@handijitcom/data";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
   operation,
@@ -52,6 +53,48 @@ const recipeRecord = ({
       qty,
       waste: waste ?? 0,
     }));
+  const byId = db.prepare(
+    "SELECT id FROM product_product WHERE id = ? AND deleted_at IS NULL"
+  );
+  const makeable = db.prepare(
+    `SELECT p.id AS id, p.name AS name FROM product_product p
+      LEFT JOIN restaurant_material_profile m ON m.product_id = p.id AND m.deleted_at IS NULL
+      WHERE p.deleted_at IS NULL AND (m.id IS NULL OR m.is_made = 1) ORDER BY m.id IS NOT NULL, p.id`
+  );
+  const portionsOf = db.prepare(
+    "SELECT id, name FROM restaurant_portion WHERE product_id = ? AND deleted_at IS NULL"
+  );
+  type Named = { readonly id: string; readonly name: string };
+  const named = (rows: readonly Named[], name: string): string | undefined =>
+    rows.find((row) => uniqueKey(row.name) === uniqueKey(name))?.id;
+  /** What it is the recipe of: a screen gives the id, a spreadsheet the name. */
+  const productOf = (said: string): string => {
+    const known =
+      byId.get(said) === undefined
+        ? named(makeable.all() as Named[], said)
+        : said;
+    if (known === undefined)
+      throw restaurantError(
+        "NOT_FOUND",
+        `“${said}” adında ürün ya da işletmede hazırlanan malzeme yok.`,
+        "product"
+      );
+    return known;
+  };
+  const portionOf = (product: string, said: string | null): string | null => {
+    if (said === null) return null;
+    const rows = portionsOf.all(product) as Named[];
+    const known = rows.some(({ id: one }) => one === said)
+      ? said
+      : named(rows, said);
+    if (known === undefined)
+      throw restaurantError(
+        "NOT_FOUND",
+        `Ürünün “${said}” porsiyonu yok.`,
+        "portion"
+      );
+    return known;
+  };
   return tableRecord(data, {
     table: RESTAURANT_TABLE.recipe,
     joins: `JOIN product_product p ON p.id = t.product_id AND p.deleted_at IS NULL
@@ -73,8 +116,11 @@ const recipeRecord = ({
       ).map((row) => ({ ...row })),
     }),
     write: ({ previous, value }) => {
-      const product = value("product") as string;
-      const portion = (value("portion") ?? null) as string | null;
+      const product = productOf(value("product") as string);
+      const portion = portionOf(
+        product,
+        (value("portion") ?? null) as string | null
+      );
       const about = db
         .prepare(
           `SELECT COALESCE(f.is_menu, 0) AS isMenu, m.is_made AS isMade,

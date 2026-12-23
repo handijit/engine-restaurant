@@ -475,6 +475,12 @@ const HELP: readonly HelpArticle<Route>[] = [
           Seçenekler’de “Malzemeleri” düğmesiyle yazın. Menü &gt; Reçeteler her
           ürünün maliyetini ve fiyata oranını gösterir.
         </p>
+        <p>
+          Reçeteleriniz Excel’deyse Ayarlar &gt; İçe ve dışa aktarma’dan
+          alabilirsiniz: her ürün bir satır, malzemeleri tek hücrede “Kıyma |
+          0,18; Soğan | 0,02” gibi, malzemenin kendi birimiyle yazılır. Üçüncü
+          değer fire oranıdır.
+        </p>
       </>
     ),
     keywords: ["reçete", "maliyet", "porsiyon", "yarı mamul", "seçenek"],

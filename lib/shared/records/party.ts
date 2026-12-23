@@ -18,6 +18,19 @@ const FIELDS: FieldMap = {
     "preferred_channel",
     "source"
   ),
+  // Written once with the card, by a spreadsheet: the addresses are a list of their own.
+  delivery_address: {
+    kind: "text",
+    label: "Teslimat adresi",
+    maxLength: 300,
+    help: "Müşterinin adreslerine eklenir; ilçe ve il aynı satırdan alınır.",
+  },
+  delivery_neighborhood: {
+    kind: "text",
+    label: "Teslimat mahallesi",
+    maxLength: 80,
+  },
+  delivery_note: { kind: "text", label: "Adres tarifi", maxLength: 300 },
   notes: { kind: "text", label: "Not", multiline: true, maxLength: 1_000 },
 };
 
@@ -40,7 +53,14 @@ const CONTACT = defineRecord({
     defaultSort: { field: "name", direction: "asc" },
     filters: contactFilters(["kind", "debtor", "overdue"]),
   },
-  import: { duplicates: ["phone", "tax_number"] },
+  import: {
+    duplicates: ["phone", "tax_number"],
+    headers: {
+      delivery_address: ["teslimat adresi", "sipariş adresi", "ev adresi"],
+      delivery_neighborhood: ["mahalle", "teslimat mahallesi"],
+      delivery_note: ["adres tarifi", "tarif"],
+    },
+  },
   export: {
     columns: ["name", "kind", "tax_number", "tax_office", "phone", "balance"],
   },

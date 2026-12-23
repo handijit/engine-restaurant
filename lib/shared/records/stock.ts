@@ -226,6 +226,7 @@ const RECIPE = defineRecord({
     yield: {
       kind: "number",
       label: "Çıkan miktar",
+      required: true,
       scale: "qty4",
       min: 1,
       max: 100_000_000,
@@ -267,7 +268,15 @@ const RECIPE = defineRecord({
     columns: [{ field: "name" }, { field: "portion_name", sortable: false }],
     defaultSort: { field: "name", direction: "asc" },
   },
-  import: false,
+  // A dish by its name, its materials in one cell: "Kıyma | 0,18 | 5; Soğan | 0,02".
+  import: {
+    headers: {
+      product: ["ürün", "ürün adı", "yemek"],
+      portion: ["porsiyon", "porsiyon adı"],
+      yield: ["çıkan miktar", "çıkan porsiyon"],
+      lines: ["malzemeler", "reçete", "içindekiler"],
+    },
+  },
   export: { columns: ["name", "portion_name", "yield", "lines"] },
   print: false,
 });
