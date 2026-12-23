@@ -54,6 +54,7 @@ const RULES: Readonly<Record<string, z.ZodType>> = {
   [SETTING.installed]: z.never("Bu ayar elle değişmez."),
   [SETTING.vatFood]: rate,
   [SETTING.vatAlcohol]: rate,
+  [SETTING.vatChecked]: z.boolean(),
   [SETTING.longOpen]: z.number().int().min(1).max(1_440),
   [SETTING.outOfZone]: z.enum(
     OUT_OF_ZONE_RULES.map(({ value }) => value) as [OutOfZoneRule]

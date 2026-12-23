@@ -178,6 +178,79 @@ const ManyTablesDialog = ({
   );
 };
 
+/** Takes a hall or a table off the plan, or puts one back. */
+const UseButton = ({
+  channel,
+  isRetired = false,
+  onChanged,
+  place: { id, name },
+}: {
+  readonly channel: "floor.hall.use" | "floor.table.use";
+  readonly place: { readonly id: string; readonly name: string };
+  readonly isRetired?: boolean;
+  readonly onChanged: () => void;
+}): ReactElement => {
+  const run = useRun();
+  const label = isRetired ? "Kullanıma al" : "Kullanımdan kaldır";
+  return (
+    <WriteButton
+      type="button"
+      size={UISize.SMALL}
+      variant={UIVariant.GHOST}
+      aria-label={`${label}: ${name}`}
+      onClick={() => {
+        void run(
+          channel,
+          { id, active: isRetired },
+          {
+            done: `${name} ${isRetired ? "kullanıma alındı" : "kullanımdan kaldırıldı"}.`,
+            onUndone: onChanged,
+          }
+        ).then(onChanged);
+      }}
+    >
+      {label}
+    </WriteButton>
+  );
+};
+
+/** Kullanım dışı: what left the plan, kept for the old orders and reports. */
+const Retired = ({
+  onChanged,
+  retired: { halls, tables },
+}: {
+  readonly retired: Plan["retired"];
+  readonly onChanged: () => void;
+}): ReactElement | null =>
+  halls.length + tables.length === 0 ? null : (
+    <ContentCard title="Kullanım dışı">
+      <Text>
+        Yeni sipariş ve rezervasyon almazlar; eski sipariş ve raporlarda adları
+        durur.
+      </Text>
+      {[
+        ...halls.map((place) => ({
+          channel: "floor.hall.use" as const,
+          place,
+        })),
+        ...tables.map((place) => ({
+          channel: "floor.table.use" as const,
+          place,
+        })),
+      ].map(({ channel, place }) => (
+        <div key={place.id} className="restaurant-actions">
+          <Text>{place.name}</Text>
+          <UseButton
+            isRetired
+            channel={channel}
+            place={place}
+            onChanged={onChanged}
+          />
+        </div>
+      ))}
+    </ContentCard>
+  );
+
 /** Salon düzeni: a table is chosen, then the empty square it goes to. */
 const Layout = ({
   plan,
@@ -245,6 +318,11 @@ const Layout = ({
         >
           Salonu düzenle
         </WriteButton>
+        <UseButton
+          channel="floor.hall.use"
+          place={hall}
+          onChanged={onChanged}
+        />
         {tables.length > 0 && (
           <Button
             type="button"
@@ -282,6 +360,11 @@ const Layout = ({
             >
               Masayı düzenle
             </WriteButton>
+            <UseButton
+              channel="floor.table.use"
+              place={table}
+              onChanged={onChanged}
+            />
             <RemoveButton
               channel="floor.table"
               row={table}
@@ -431,25 +514,31 @@ const TablesPage: FC<{ readonly tab?: string }> = ({ tab }) => {
             onRetry={load.reload}
           >
             {plan === null ? null : hall === undefined ? (
-              <EmptyState
-                title="Henüz salon yok."
-                description="Önce salonu ekleyin (iç salon, bahçe, teras), sonra masalarını yerleştirin."
-                action={
-                  <WriteButton
-                    type="button"
-                    variant={UIVariant.PRIMARY}
-                    onClick={() => setDialog({ kind: "hall", row: null })}
-                  >
-                    Yeni salon
-                  </WriteButton>
-                }
-              />
+              <>
+                <EmptyState
+                  title="Henüz salon yok."
+                  description="Önce salonu ekleyin (iç salon, bahçe, teras), sonra masalarını yerleştirin."
+                  action={
+                    <WriteButton
+                      type="button"
+                      variant={UIVariant.PRIMARY}
+                      onClick={() => setDialog({ kind: "hall", row: null })}
+                    >
+                      Yeni salon
+                    </WriteButton>
+                  }
+                />
+                <Retired retired={plan.retired} onChanged={load.reload} />
+              </>
             ) : isLayout ? (
-              <Layout
-                plan={plan}
-                onChanged={load.reload}
-                onDialog={setDialog}
-              />
+              <>
+                <Layout
+                  plan={plan}
+                  onChanged={load.reload}
+                  onDialog={setDialog}
+                />
+                <Retired retired={plan.retired} onChanged={load.reload} />
+              </>
             ) : tab === RULES ? (
               <Rules />
             ) : tables.length === 0 ? (
@@ -495,7 +584,7 @@ const TablesPage: FC<{ readonly tab?: string }> = ({ tab }) => {
           record="hall"
           title={dialog.row === null ? "Yeni salon" : "Salonu düzenle"}
           row={dialog.row}
-          fields={["name", "sort"]}
+          fields={["name", "sort", ...(dialog.row === null ? [] : ["active"])]}
           onClose={() => setDialog(null)}
           onSaved={done}
         />
@@ -505,7 +594,13 @@ const TablesPage: FC<{ readonly tab?: string }> = ({ tab }) => {
           record="table"
           title={dialog.row === null ? "Yeni masa" : "Masayı düzenle"}
           row={dialog.row}
-          fields={["hall", "name", "capacity", "shape"]}
+          fields={[
+            "hall",
+            "name",
+            "capacity",
+            "shape",
+            ...(dialog.row === null ? [] : ["active"]),
+          ]}
           initial={{ hall: hall?.id }}
           onClose={() => setDialog(null)}
           onSaved={done}

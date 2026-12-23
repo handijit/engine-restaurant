@@ -29,6 +29,8 @@ const RESTAURANT_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "catalog.sold-out.set": "write",
     "floor.plan": "read",
     "floor.table.add-many": "write",
+    "floor.table.use": "write",
+    "floor.hall.use": "write",
     "floor.layout.save": "write",
     "kitchen.board": "read",
     "kitchen.mark": "write",

@@ -17,6 +17,10 @@ const HELP: readonly HelpArticle<Route>[] = [
           “Birden çok porsiyonu var” deyin.
         </p>
         <p>
+          KDV oranları Kurallar sekmesinde öneriyle gelir. Kontrol edip “Oranlar
+          doğru” deyene kadar Bugün sayfası hatırlatır.
+        </p>
+        <p>
           Pişme derecesi, çıkarılacak ya da eklenecek malzeme Seçenekler
           sekmesindedir; ürünün kartında hangilerinin sorulacağını seçersiniz.
           Birkaç ürünü tek fiyata satmak için Menüler sekmesini kullanın.
@@ -358,10 +362,13 @@ const HELP: readonly HelpArticle<Route>[] = [
       <p>
         Masalar &gt; Salon düzeni sekmesinde salon açar, masaları tek tek ya da
         topluca eklersiniz. Bir masayı taşımak için önce masayı, sonra boş bir
-        yeri seçin.
+        yeri seçin. Artık kullanmadığınız masayı ya da salonu “Kullanımdan
+        kaldır” ile plandan çıkarırsınız; adı eski siparişlerde durur, aynı
+        sekmede yeniden kullanıma alınır. Açık adisyonu ya da ileri tarihli
+        rezervasyonu olan masa kaldırılmaz.
       </p>
     ),
-    keywords: ["masa", "salon", "bahçe", "plan"],
+    keywords: ["masa", "salon", "bahçe", "plan", "kullanım dışı", "kaldır"],
     screens: ["tables"],
     route: { view: "tables", tab: "layout" },
   },

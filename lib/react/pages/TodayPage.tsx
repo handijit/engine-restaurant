@@ -13,7 +13,7 @@ import {
 import type { HomeListItem } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import { COMPANY_CHANNELS } from "@handijitcom/engine-kit";
-import { labelOfReservation } from "@handijitcom/engine-restaurant";
+import { labelOfReservation, SETTING } from "@handijitcom/engine-restaurant";
 import type {
   BoardCard,
   DeliveryView,
@@ -78,6 +78,11 @@ const TodayPage: FC = () => {
         call<{ address: string | null; phone: string | null }>(
           COMPANY_CHANNELS.get
         ),
+      vat: () =>
+        call<Readonly<Record<string, { readonly value: boolean }>>>(
+          "core.settings.get",
+          { keys: [SETTING.vatChecked] }
+        ),
       products: () => some("catalog.product:list"),
       tables: () => of("floor", () => some("floor.table:list")),
       staff: () => some("staff.employee:list"),
@@ -110,6 +115,18 @@ const TodayPage: FC = () => {
             meta: `${formatDay(day.date)} günü hâlâ açık; satışlar o güne yazılıyor`,
             status: { label: "Gecikti", tone: "danger" as const },
             onOpen: to({ view: "day-end" }),
+          },
+        ]
+      : []),
+    // The rates stay a suggestion, sales or not, until the place says they are its own.
+    ...(data?.vat?.[SETTING.vatChecked]?.value === false
+      ? [
+          {
+            id: "vat",
+            title: "KDV oranlarını kontrol edin",
+            meta: "Yeni ürünlere önerilen oran yazılıyor; işletmenize uyduğunu onaylayın",
+            status: { label: "Onaylanmadı", tone: "warning" as const },
+            onOpen: to({ view: "menu", tab: "rules" }),
           },
         ]
       : []),

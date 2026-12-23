@@ -44,3 +44,20 @@ it("asks the menu's address once, then prints the tables' codes", async () => {
     ).toMatchObject({ "menu.link": { value: "https://menu.ornek.example" } })
   );
 });
+
+it("takes a table and the hall off the plan and puts them back", async () => {
+  const venue = openVenue();
+  venue.table("Masa 1");
+  venue.table("Masa 2");
+  await openProgram("Masalar", { venue });
+  screen.getByRole("tab", { name: "Salon düzeni" }).click();
+  await screen.findByText(/bir masa seçin/);
+  await click(/^Masa 1 ?4/);
+  await click("Kullanımdan kaldır: Masa 1");
+  await click("Kullanıma al: Salon / Masa 1");
+  await click(/^Masa 1 ?4/);
+  await click("Kullanımdan kaldır: Salon");
+  // The last hall is gone: the empty page still says what is out of use.
+  await click("Kullanıma al: Salon");
+  expect(await screen.findByRole("button", { name: /^Masa 1/ })).toBeTruthy();
+});

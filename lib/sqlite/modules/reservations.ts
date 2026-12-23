@@ -19,6 +19,7 @@ import type {
 import { z } from "zod";
 
 import { day, id, wallNow } from "../input";
+import { tableInUse } from "../names";
 import { RESTAURANT_TABLE } from "../schema";
 import type { RestaurantWorld } from "../world";
 
@@ -102,16 +103,7 @@ const reservationsModule = ({
       free(previous);
       return null;
     }
-    const resources = tables.map((table) => {
-      const row = db
-        .prepare(
-          "SELECT resource_id AS resourceId FROM restaurant_table WHERE id = ? AND deleted_at IS NULL"
-        )
-        .get(table) as { resourceId: string } | undefined;
-      if (row === undefined)
-        throw restaurantError("INVALID", "Masa bulunamadı.", "tables");
-      return row;
-    });
+    const resources = tables.map((table) => tableInUse(data, table, "tables"));
     const known =
       previous === null ? null : scheduling.appointments.get(previous);
     return scheduling.appointments.save({

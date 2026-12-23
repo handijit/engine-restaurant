@@ -144,7 +144,9 @@ describe("A table kept for a guest", () => {
       "Geçmiş bir saate rezervasyon yazılmaz."
     );
     expect(ask({ startsAt: "yarın" })).toBe("Günü ve saati yazın.");
-    expect(ask({ tables: ["yok"] })).toBe("Masa bulunamadı.");
+    expect(ask({ tables: ["yok"] })).toBe(
+      "Bu masa kullanımda değil; başka bir masa seçin."
+    );
     expect(place.refused("reservations.cancel", { id: "yok" })).toBe(
       "Rezervasyon bulunamadı."
     );
@@ -189,7 +191,11 @@ describe("A table kept for a guest", () => {
         id: place.one,
         version: table?.version,
       })
-    ).toBeDefined();
+    ).toBe("CONFLICT");
+    // Kept for somebody to come, it stays on the plan as well.
+    expect(
+      place.refusal("floor.table.use", { id: place.one, active: false })
+    ).toBe("CONFLICT");
     const { html } = place.call<{ html: string }>("outputs.render", {
       output: "reservation-list",
       record: "2026-12-22",

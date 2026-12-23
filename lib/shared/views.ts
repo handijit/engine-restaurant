@@ -355,7 +355,9 @@ type PlanTable = {
   } | null;
 };
 
-/** The halls and all their tables. */
+type RetiredPlace = { readonly id: string; readonly name: string };
+
+/** The halls in use and their tables in use. */
 type FloorPlan = {
   /** The widest a hall is, in squares. */
   readonly columns: number;
@@ -365,6 +367,12 @@ type FloorPlan = {
     readonly name: string;
   }[];
   readonly tables: readonly PlanTable[];
+  /** Out of use: off the plan, their names still in the old orders. */
+  readonly retired: {
+    readonly halls: readonly RetiredPlace[];
+    /** Of the halls in use, by the hall's name and their own. */
+    readonly tables: readonly RetiredPlace[];
+  };
 };
 
 export type {
@@ -385,6 +393,7 @@ export type {
   OrderView,
   PaymentView,
   PlanTable,
+  RetiredPlace,
   Portion,
   RepeatAnswer,
   SaleCard,

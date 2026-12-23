@@ -216,7 +216,7 @@ const registerMenuPapers = ({
         link,
         tables: db.raw
           .prepare(
-            `SELECT name FROM restaurant_table WHERE hall_id = ? AND deleted_at IS NULL
+            `SELECT name FROM restaurant_table WHERE hall_id = ? AND active = 1 AND deleted_at IS NULL
               ORDER BY name_sort, id`
           )
           .all(hall) as { name: string }[],

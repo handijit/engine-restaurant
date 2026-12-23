@@ -14,7 +14,7 @@ import {
   SETTING,
   TABLE,
 } from "@handijitcom/engine-restaurant";
-import type { PlanTable } from "@handijitcom/engine-restaurant";
+import type { PlanTable, RetiredPlace } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import { minutesSince, nothing, wallNow } from "../input";
@@ -25,38 +25,85 @@ import type { RestaurantWorld } from "../world";
 /** The widest a hall's plan is, in squares. */
 const PLAN_COLUMNS = 12;
 
-const hallRecord = ({ data }: RestaurantWorld): RecordService =>
-  tableRecord(data, {
+/** Why a table must stay on the plan: a check is open on it, or somebody is expected at it. */
+const refuseWhileTaken = (
+  { clock, data }: RestaurantWorld,
+  column: "hall_id" | "id",
+  id: string
+): void => {
+  const open = data.db
+    .prepare(
+      `SELECT t.name AS name FROM restaurant_order_table m
+        JOIN restaurant_table t ON t.id = m.table_id
+        WHERE t.${column} = ? AND m.released_at IS NULL AND m.deleted_at IS NULL`
+    )
+    .get(id) as { name: string } | undefined;
+  if (open !== undefined)
+    throw restaurantError(
+      "CONFLICT",
+      `${open.name}: açık adisyon var; önce hesabı kapatın.`
+    );
+  // A guest who is late today is still expected.
+  const kept = data.db
+    .prepare(
+      `SELECT t.name AS name FROM restaurant_reservation_table m
+        JOIN restaurant_reservation r
+          ON r.id = m.reservation_id AND r.deleted_at IS NULL
+        JOIN restaurant_table t ON t.id = m.table_id
+        WHERE t.${column} = ? AND m.deleted_at IS NULL
+          AND r.status IN ('booked', 'confirmed') AND r.starts_at >= ?`
+    )
+    .get(id, wallNow(clock.now()).slice(0, 10)) as { name: string } | undefined;
+  if (kept !== undefined)
+    throw restaurantError(
+      "CONFLICT",
+      `${kept.name}: rezervasyon yazılmış; önce rezervasyonun masasını değiştirin.`
+    );
+};
+
+const hallRecord = (world: RestaurantWorld): RecordService => {
+  const { data } = world;
+  return tableRecord(data, {
     table: RESTAURANT_TABLE.hall,
-    select: `t.name AS name, t.sort AS sort, (SELECT COUNT(*) FROM restaurant_table m
+    select: `t.name AS name, t.sort AS sort, t.active AS active, (SELECT COUNT(*) FROM restaurant_table m
       WHERE m.hall_id = t.id AND m.deleted_at IS NULL) AS table_count`,
     name: "t.sort, t.name_key",
     sorts: { name: "t.name_key" },
     keys: { name: "name_key" },
+    booleans: ["active"],
+    filters: { active: "t.active" },
     write: ({ previous, value }) => {
       const name = value("name") as string;
+      const active = value("active") as boolean;
+      if (previous !== null && !active)
+        refuseWhileTaken(world, "hall_id", previous.id);
       return {
         name,
-        name_key: freeKey(data, "restaurant_hall", name, previous?.id),
+        name_key: freeKey(data, "restaurant_hall", name, previous?.id, {
+          message:
+            "Bu adla bir salon var; kullanım dışıysa Salon düzeni sekmesinden kullanıma alın.",
+        }),
         sort: value("sort"),
+        active,
       };
     },
     canRemove: ({ table_count }) => {
       if ((table_count as number) > 0)
         throw restaurantError(
           "CONFLICT",
-          "Salonda masa var; önce masaları silin ya da başka salona alın."
+          "Salonda masa var; önce masaları silin, başka salona alın ya da salonu kullanımdan kaldırın."
         );
     },
   });
+};
 
-const tableRow = ({
-  clock,
-  data,
-  services: { scheduling },
-}: RestaurantWorld): RecordService => {
+const tableRow = (world: RestaurantWorld): RecordService => {
+  const {
+    data,
+    services: { scheduling },
+  } = world;
   scheduling.resources.register("table", {});
-  /** The first free square of a hall, row by row. */
+  /** The first square of a hall no table in use stands on, row by row. */
   const freeSquare = (
     hall: string
   ): { readonly x: number; readonly y: number } => {
@@ -64,7 +111,7 @@ const tableRow = ({
       (
         data.db
           .prepare(
-            "SELECT x, y FROM restaurant_table WHERE hall_id = ? AND deleted_at IS NULL"
+            "SELECT x, y FROM restaurant_table WHERE hall_id = ? AND active = 1 AND deleted_at IS NULL"
           )
           .all(hall) as { x: number; y: number }[]
       ).map(({ x, y }) => y * PLAN_COLUMNS + x)
@@ -80,45 +127,41 @@ const tableRow = ({
     table: RESTAURANT_TABLE.table,
     joins: "JOIN restaurant_hall h ON h.id = t.hall_id",
     select:
-      "t.hall_id AS hall, h.name AS hall_name, t.name AS name, t.capacity AS capacity, t.shape AS shape, t.resource_id AS resource_id",
+      "t.hall_id AS hall, h.name AS hall_name, t.name AS name, t.capacity AS capacity, t.shape AS shape, t.active AS active, t.resource_id AS resource_id",
     name: "h.sort, h.name_key, t.name_sort",
     sorts: { name: "t.name_sort", capacity: "t.capacity" },
-    filters: { hall: (value) => inClause("t.hall_id", value) },
+    booleans: ["active"],
+    filters: {
+      hall: (value) => inClause("t.hall_id", value),
+      active: "t.active",
+    },
     canRemove: ({ id }) => {
+      refuseWhileTaken(world, "id", id);
       if (
         data.db
           .prepare(
-            `SELECT 1 FROM restaurant_order_table WHERE table_id = ?
-              AND released_at IS NULL AND deleted_at IS NULL`
+            `SELECT 1 FROM restaurant_order_table WHERE table_id = ? AND deleted_at IS NULL
+              UNION ALL
+              SELECT 1 FROM restaurant_reservation_table WHERE table_id = ? AND deleted_at IS NULL`
           )
-          .get(id) !== undefined
+          .get(id, id) !== undefined
       )
         throw restaurantError(
           "CONFLICT",
-          "Masada açık adisyon var; önce hesabı kapatın."
-        );
-      if (
-        data.db
-          .prepare(
-            `SELECT 1 FROM restaurant_reservation_table m JOIN restaurant_reservation r
-              ON r.id = m.reservation_id AND r.deleted_at IS NULL
-              WHERE m.table_id = ? AND m.deleted_at IS NULL
-                AND r.status IN ('booked', 'confirmed') AND r.starts_at > ?`
-          )
-          .get(id, wallNow(clock.now())) !== undefined
-      )
-        throw restaurantError(
-          "CONFLICT",
-          "Masaya rezervasyon yazılmış; önce rezervasyonun masasını değiştirin."
+          "Bu masada sipariş ya da rezervasyon yazılmış, silinmez; kullanımdan kaldırın."
         );
     },
     write: ({ previous, value }) => {
       const name = value("name") as string;
       const hall = value("hall") as string;
       const capacity = value("capacity") as number;
+      const active = value("active") as boolean;
+      if (previous !== null && !active)
+        refuseWhileTaken(world, "id", previous.id);
       const name_key = freeKey(data, "restaurant_table", name, previous?.id, {
         where: { sql: "hall_id = ?", params: [hall] },
-        message: "Bu salonda bu adla bir masa var.",
+        message:
+          "Bu salonda bu adla bir masa var; kullanım dışıysa Salon düzeni sekmesinden kullanıma alın.",
       });
       const resource = (previous?.["resource_id"] ?? null) as string | null;
       const kept =
@@ -136,8 +179,11 @@ const tableRow = ({
         capacity,
         shape: value("shape"),
         resource_id: saved.id,
-        // One that comes to another hall stands on a free square there.
-        ...(previous?.["hall"] === hall ? {} : freeSquare(hall)),
+        active,
+        // One new to the hall's plan, or back on it, stands on a free square.
+        ...(previous?.["hall"] === hall && (previous["active"] || !active)
+          ? {}
+          : freeSquare(hall)),
       };
     },
   });
@@ -150,7 +196,21 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
     data,
     RESTAURANT_TABLE.table
   );
+  const hall = hallRecord(world);
   const table = tableRow(world);
+  /** Takes a place off the plan or puts it back. */
+  const useOf = (record: RecordService, undo: string) =>
+    operation({
+      input: z.object({ id: z.string(), active: z.boolean() }),
+      undo,
+      run: ({ active, id }) => {
+        const row = record.get(id);
+        if (row === null)
+          throw restaurantError("NOT_FOUND", "Kayıt bulunamadı.");
+        record.save({ id, version: row.version, values: { active } }, row);
+        return {};
+      },
+    });
   const withOrders = (
     rows: readonly Omit<PlanTable, "order" | "reserved">[]
   ): readonly PlanTable[] => {
@@ -225,7 +285,7 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
     }));
   };
   return {
-    ...bridge(HALL, hallRecord(world)),
+    ...bridge(HALL, hall),
     ...bridge(TABLE, table),
     ...operationTable(operations, "floor", {
       "floor.plan": operation({
@@ -234,19 +294,39 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
           columns: PLAN_COLUMNS,
           halls: data.db
             .prepare(
-              "SELECT id, version, name FROM restaurant_hall WHERE deleted_at IS NULL ORDER BY sort, name_key"
+              "SELECT id, version, name FROM restaurant_hall WHERE active = 1 AND deleted_at IS NULL ORDER BY sort, name_key"
             )
             .all() as { id: string; version: number; name: string }[],
           tables: withOrders(
             data.db
               .prepare(
                 `SELECT id, version, hall_id AS hallId, name, capacity, shape, x, y
-                FROM restaurant_table WHERE deleted_at IS NULL ORDER BY y, x, name_sort`
+                FROM restaurant_table WHERE active = 1 AND deleted_at IS NULL
+                  AND hall_id IN (SELECT id FROM restaurant_hall WHERE active = 1)
+                ORDER BY y, x, name_sort`
               )
               .all() as Omit<PlanTable, "order" | "reserved">[]
           ),
+          retired: {
+            halls: data.db
+              .prepare(
+                `SELECT id, name FROM restaurant_hall
+                  WHERE active = 0 AND deleted_at IS NULL ORDER BY sort, name_key`
+              )
+              .all() as RetiredPlace[],
+            tables: data.db
+              .prepare(
+                `SELECT t.id AS id, h.name || ' / ' || t.name AS name FROM restaurant_table t
+                  JOIN restaurant_hall h ON h.id = t.hall_id AND h.active = 1
+                  WHERE t.active = 0 AND t.deleted_at IS NULL
+                  ORDER BY h.sort, h.name_key, t.name_sort`
+              )
+              .all() as RetiredPlace[],
+          },
         }),
       }),
+      "floor.table.use": useOf(table, "Masanın kullanımı"),
+      "floor.hall.use": useOf(hall, "Salonun kullanımı"),
       "floor.table.add-many": operation({
         input: z.object({
           hall: z.string(),
@@ -268,9 +348,10 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
                   name: `${prefix} ${String(number)}`,
                   capacity,
                   shape,
+                  active: true,
                 },
-              } as never,
-              undefined as never
+              },
+              null
             );
           return {};
         },
@@ -297,7 +378,7 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
           const placed = new Map(places.map((place) => [place.id, place]));
           const rows = data.db
             .prepare(
-              "SELECT id, version, x, y FROM restaurant_table WHERE hall_id = ? AND deleted_at IS NULL"
+              "SELECT id, version, x, y FROM restaurant_table WHERE hall_id = ? AND active = 1 AND deleted_at IS NULL"
             )
             .all(hall) as {
             id: string;

@@ -74,6 +74,10 @@ it("adds a menu's parts by name and shows every list of the page", async () => {
     screen.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
     expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
   }
+  await click("Oranlar doğru");
+  await waitFor(() =>
+    expect(screen.queryByText("KDV oranlarını kontrol edin")).toBeNull()
+  );
   screen.getByRole("tab", { name: /^Menüler/ }).click();
   (await screen.findByText("Burger Menü")).click();
   expect(await screen.findByText("Ana ürün")).toBeTruthy();

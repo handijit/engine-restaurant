@@ -26,6 +26,7 @@ import type { BusinessDays } from "./business-day";
 import { FLAG } from "./campaigns";
 import type { Campaigns, Off } from "./campaigns";
 import type { Catalog } from "./catalog";
+import { tableInUse } from "./names";
 import { createOrderView } from "./order-view";
 import type { LineRow, OrderRow } from "./order-view";
 import type { KitchenLine, Tickets } from "./tickets";
@@ -399,6 +400,7 @@ const createOrders = (
         .get(table) as { id: string } | undefined
     )?.id ?? null;
   const seat = (order: string, table: string): void => {
+    tableInUse(data, table);
     if (openOn(table) !== null)
       throw restaurantError(
         "CONFLICT",

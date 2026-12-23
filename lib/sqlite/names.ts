@@ -50,6 +50,28 @@ const freeKey = (
   return key;
 };
 
+/** A table guests can be seated at: in use, in a hall in use. */
+const tableInUse = (
+  { db }: Pick<DataContext, "db">,
+  id: string,
+  field = "table"
+): { readonly resourceId: string } => {
+  const row = db
+    .prepare(
+      `SELECT t.resource_id AS resourceId FROM restaurant_table t
+        JOIN restaurant_hall h ON h.id = t.hall_id AND h.active = 1
+        WHERE t.id = ? AND t.active = 1 AND t.deleted_at IS NULL`
+    )
+    .get(id) as { resourceId: string } | undefined;
+  if (row === undefined)
+    throw restaurantError(
+      "INVALID",
+      "Bu masa kullanımda değil; başka bir masa seçin.",
+      field
+    );
+  return row;
+};
+
 /** The rows of a field, refused when two of them have one name. */
 const distinct = <Row>(
   rows: readonly Row[],
@@ -74,4 +96,4 @@ const distinct = <Row>(
 const placeSort = (name: string): string =>
   sortKeyTr(name.replaceAll(/\d+/g, (digits) => digits.padStart(6, "0")));
 
-export { distinct, freeKey, isTaken, placeSort };
+export { distinct, freeKey, isTaken, placeSort, tableInUse };

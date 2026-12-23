@@ -115,6 +115,17 @@ it("shows on Bugün how the day goes, what is late and what is left to set up", 
   await screen.findByText("Izgara · 1 gün 20 sa önce gönderildi");
   // The dish and the order are there already; the rest waits.
   await screen.findByText("2 / 5 tamamlandı");
+  // Sold already, and the rates still nobody's own.
+  await click(/KDV oranlarını kontrol edin/);
+  await click("Oranlar doğru");
+  await waitFor(() =>
+    expect(venue.call("core.settings.get", { keys: ["vat.checked"] })).toEqual({
+      "vat.checked": { value: true, version: expect.any(Number) as number },
+    })
+  );
+  screen.getByRole("link", { name: "Bugün" }).click();
+  await screen.findByText("Gün sonu yapılmadı");
+  expect(screen.queryByText("KDV oranlarını kontrol edin")).toBeNull();
   await click("Hızlı satış");
   await screen.findByRole("heading", { name: "Satış" });
 });

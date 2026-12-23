@@ -1,6 +1,7 @@
 import {
   ProgramRecordDialog,
   useEngine,
+  useLoad,
   useNumberSettings,
 } from "@handijitcom/app-kit/program-react";
 import {
@@ -10,12 +11,18 @@ import {
 } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import { OUTPUT, SETTING } from "@handijitcom/engine-restaurant";
-import { formatPercent, StatusBadge, UISize, UIVariant } from "@handijitcom/ui";
+import {
+  Alert,
+  formatPercent,
+  StatusBadge,
+  UISize,
+  UIVariant,
+} from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
-import { moneyText } from "../kit";
+import { moneyText, useRun } from "../kit";
 import { TabbedList } from "../parts/list";
 import { SmallList } from "../parts/small-list";
 import { OptionRecipesDialog } from "../stock/option-recipes";
@@ -237,6 +244,8 @@ const VAT_LIMITS = {
   refusal: "0 ile 100 arasında yazın.",
 } as const;
 
+type Stored = { readonly value: boolean; readonly version: number | null };
+
 const Rules = (): ReactElement => {
   const vat = useNumberSettings([
     {
@@ -252,8 +261,50 @@ const Rules = (): ReactElement => {
       hint: "“Alkollü içecek” işaretli yeni ürüne yazılır.",
     },
   ]);
+  const { call } = useEngine();
+  const run = useRun();
+  const checked = useLoad(
+    () =>
+      call<Readonly<Record<string, Stored>>>("core.settings.get", {
+        keys: [SETTING.vatChecked],
+      }),
+    []
+  );
+  const state = checked.data?.[SETTING.vatChecked];
   return (
-    <RulesPanel sections={[{ id: "vat", label: "KDV oranları", ...vat }]} />
+    <>
+      {state?.value === false && (
+        <Alert tone="warning" title="KDV oranlarını kontrol edin">
+          <p>
+            Aşağıdakiler öneridir: yeme içme hizmetinin ve alkollü içeceğin
+            yürürlükteki oranları. Bar ve birahanede bütün satış alkollü
+            içeceğin oranındadır. Emin değilseniz mali müşavirinize sorun. Oranı
+            değiştirirseniz önce kaydedin; önceden eklenen ürünün oranı kendi
+            kartından değişir.
+          </p>
+          <WriteButton
+            type="button"
+            size={UISize.SMALL}
+            variant={UIVariant.SECONDARY}
+            disabled={vat.isDirty}
+            onClick={() => {
+              void run(
+                "core.settings.save",
+                {
+                  key: SETTING.vatChecked,
+                  value: true,
+                  ...(state.version === null ? {} : { version: state.version }),
+                },
+                { done: "KDV oranları onaylandı." }
+              ).then(checked.reload);
+            }}
+          >
+            Oranlar doğru
+          </WriteButton>
+        </Alert>
+      )}
+      <RulesPanel sections={[{ id: "vat", label: "KDV oranları", ...vat }]} />
+    </>
   );
 };
 

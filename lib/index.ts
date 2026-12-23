@@ -192,6 +192,7 @@ export type {
   OrderView,
   PaymentView,
   PlanTable,
+  RetiredPlace,
   Portion,
   RepeatAnswer,
   SaleCard,

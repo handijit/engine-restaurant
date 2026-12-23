@@ -24,14 +24,18 @@ const HALL = defineRecord({
       search: true,
     },
     sort: { kind: "integer", label: "Sıra", min: 0, max: 999, default: 0 },
+    active: { kind: "boolean", label: "Kullanımda", default: true },
   },
   title: "name",
   list: {
     columns: [{ field: "name" }],
     defaultSort: { field: "name", direction: "asc" },
+    filters: [
+      { id: "active", label: "Kullanımda", field: "active", kind: "boolean" },
+    ],
   },
   import: false,
-  export: { columns: ["name", "sort"] },
+  export: { columns: ["name", "sort", "active"] },
   print: false,
 });
 
@@ -72,6 +76,7 @@ const TABLE = defineRecord({
       options: TABLE_SHAPES,
       default: "square",
     },
+    active: { kind: "boolean", label: "Kullanımda", default: true },
   },
   title: "name",
   list: {
@@ -81,7 +86,10 @@ const TABLE = defineRecord({
       { field: "capacity" },
     ],
     defaultSort: { field: "name", direction: "asc" },
-    filters: [{ id: "hall", label: "Salon", field: "hall", kind: "ref" }],
+    filters: [
+      { id: "hall", label: "Salon", field: "hall", kind: "ref" },
+      { id: "active", label: "Kullanımda", field: "active", kind: "boolean" },
+    ],
   },
   import: {
     headers: {
@@ -90,7 +98,7 @@ const TABLE = defineRecord({
       capacity: ["kişi", "kapasite"],
     },
   },
-  export: { columns: ["hall", "name", "capacity", "shape"] },
+  export: { columns: ["hall", "name", "capacity", "shape", "active"] },
   print: false,
 });
 

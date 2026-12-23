@@ -16,7 +16,10 @@ All notable changes to this package are documented here. The format follows
   and the audit of what is voided, given free or made cheaper; the staff by their duty.
 - Menü: products with their portions, options, allergens and "Tükendi" for the day, menus at one
   price, ready notes and the places orders are made; alcohol is never part of a menu.
+- The VAT rates come as a suggestion; Bugün reminds of them until the place says they are right.
 - Masalar: halls and their tables on a plan, added many at once and moved on it.
+  A table or a hall no longer used is taken off the plan and put back; its name stays in the old
+  orders, and one with an open check or a reservation to come stays until that is settled.
 - The order: opened by its first dish at a table or at the counter, sent to the kitchen, held back by
   course, voided, given free, discounted and repriced with a reason, moved, split off and merged.
 - A packed product sold by its barcode, read anywhere on the sales screen or typed into the search;
