@@ -129,9 +129,8 @@ it("takes an order by phone, gives it to the courier and closes their account (A
   ]);
   await click("Para üstü ver: Can Kurye");
   await fill(/^Tutar/, "0");
-  expect(
-    (await inDialog()).getByRole("button", { name: "Ver" })
-  ).toHaveProperty("ariaDisabled", "true");
+  await press("Ver");
+  await (await inDialog()).findByText("Tutarı yazın.");
 });
 
 it("sends two together, changes where one goes, and takes one that came back", async () => {

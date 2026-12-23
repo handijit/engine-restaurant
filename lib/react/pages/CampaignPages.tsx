@@ -228,7 +228,7 @@ type Holder = {
 const Holders = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
   const list = useListed<Holder>("loyalty.holders", {
-    noun: "kart",
+    noun: "damga kartı",
     placeholder: "Müşteri adı ya da telefon ara",
   });
   return (
@@ -424,7 +424,10 @@ const CampaignPage: FC<{ readonly id: string }> = ({ id }) => {
                 )}
                 <ContentCard title="Sonuç">
                   <FormGrid>
-                    <Fact label="Sipariş" value={String(result.orders)} />
+                    <Fact
+                      label="Sipariş sayısı"
+                      value={String(result.orders)}
+                    />
                     <Fact label="Satılan adet" value={qtyText(result.qty)} />
                     <Fact label="Ciro" value={moneyText(result.turnover)} />
                     <Fact

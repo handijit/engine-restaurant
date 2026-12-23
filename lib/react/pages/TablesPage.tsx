@@ -77,6 +77,7 @@ const ManyTablesDialog = ({
 }): ReactElement => {
   const run = useRun();
   const [form, setForm] = useState(FIRST_TABLES);
+  const [isTried, setTried] = useState(false);
   const { capacity, count, first, prefix, shape } = form;
   const isWhole =
     prefix.trim() !== "" &&
@@ -95,7 +96,11 @@ const ManyTablesDialog = ({
       description={hall.name}
       submitLabel="Masaları ekle"
       isDirty={form !== FIRST_TABLES}
-      isSubmitDisabled={!isWhole}
+      error={
+        isTried && !isWhole
+          ? "Adın başını, ilk numarayı, kişi sayısını ve 1–100 arası masa sayısını yazın."
+          : null
+      }
       footerNote={
         isWhole
           ? `${prefix.trim()} ${String(first)} – ${prefix.trim()} ${String(first + count - 1)}`
@@ -103,6 +108,8 @@ const ManyTablesDialog = ({
       }
       onClose={onClose}
       onSubmit={async () => {
+        setTried(true);
+        if (!isWhole) return;
         const added = await run(
           "floor.table.add-many",
           { ...form, prefix: prefix.trim(), hall: hall.id },

@@ -392,6 +392,7 @@ const allow = [
   "Kart alacakları",
   "Yemek kartı",
   /^Damga kart/u,
+  /^\d+ damga kartı$/u,
   "Yeni damga kartı",
   "Kahve kartı",
   "Burger kartı",

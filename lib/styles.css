@@ -402,7 +402,7 @@
   align-items: start;
   justify-content: space-between;
   gap: var(--hd-space-3);
-  padding: var(--hd-space-4) var(--hd-space-5);
+  padding: var(--hd-space-5);
   background: var(--hd-bg-surface);
   border: 1px solid var(--hd-border);
   border-radius: var(--hd-radius-lg);
