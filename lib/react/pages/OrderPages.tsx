@@ -4,11 +4,13 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import {
+  hasOpenDialog,
   Page,
   PatternState,
   useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
+import { useBarcodeScanner } from "@handijitcom/devices/react";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
 import type {
   FloorPlan,
@@ -129,6 +131,22 @@ const Register = ({
       toast.error(sayError(error));
     }
   };
+  /** A packed product is sold by its barcode. */
+  const read = async (code: string): Promise<void> => {
+    if (hasOpenDialog()) {
+      toast.warning(`${code} eklenmedi; önce açık pencereyi tamamlayın.`);
+      return;
+    }
+    try {
+      const id = await call<string | null>("catalog.scan", { code });
+      const product = grid.products.find((each) => each.id === id);
+      if (product === undefined) toast.warning(`“${code}” bulunamadı.`);
+      else await choose(product);
+    } catch (error) {
+      toast.error(sayError(error));
+    }
+  };
+  useBarcodeScanner({ onScan: ({ code }) => void read(code) });
   const close = (): void => setDialog(null);
   const goTo = (moved: OrderView): void => {
     const [table] = moved.tables;
@@ -160,6 +178,7 @@ const Register = ({
         {children}
         <ProductGrid
           grid={grid}
+          onCode={(code) => void read(code)}
           onProduct={(product) => void choose(product)}
         />
       </div>

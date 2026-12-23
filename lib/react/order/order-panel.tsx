@@ -365,6 +365,15 @@ const OrderPanel = ({
                 : `Kişi, ${term("waiter").toLocaleLowerCase("tr")}, müşteri ve not`,
               onSelect: () => onDialog({ kind: "order" }),
             },
+            ...(order.contactId === null
+              ? []
+              : [
+                  {
+                    id: "repeat",
+                    label: "Müşterinin son siparişini ekle",
+                    onSelect: () => void work.repeat(),
+                  },
+                ]),
             {
               id: "discount",
               label: "Hepsine indirim yap",

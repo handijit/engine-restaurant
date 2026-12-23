@@ -519,6 +519,11 @@ const catalogModule = (world: RestaurantWorld): OperationTable => {
         input: z.object({ product: z.string() }),
         run: ({ product }) => catalog.card(product),
       }),
+      // What a code read at the till is of; null when no product on sale has it.
+      "catalog.scan": operation({
+        input: z.object({ code: z.string().max(200) }),
+        run: ({ code }) => catalog.byBarcode(code),
+      }),
       "catalog.sold-out.set": operation({
         input: z.object({ product: z.string(), soldOut: z.boolean() }),
         undo: "Tükendi işareti",

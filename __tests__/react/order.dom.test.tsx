@@ -322,3 +322,47 @@ it("sells at the counter, one order after the other, and searches the menu", asy
   fireEvent.click(await screen.findByRole("radio", { name: /^Sipariş 1/ }));
   expect(await inPanel("Tost")).toBeTruthy();
 });
+
+/** Keys as a barcode reader sends them: a burst, then Enter. */
+const scan = (code: string, onto: Element = document.body): void => {
+  for (const key of [...code, "Enter"]) fireEvent.keyDown(onto, { key });
+};
+
+it("sells by barcode and by Enter in the search", async () => {
+  const venue = openVenue();
+  venue.table("Masa 1");
+  venue.product("Ayran", 3_000);
+  venue.product("Kola", 4_000);
+  venue.product("Kola Zero", 4_500);
+  venue.product("Şişe Su", 2_000, { barcode: "8690000000012" });
+  await openProgram("Masalar", { venue });
+  await click(/^Masa 1/);
+  await screen.findByRole("button", { name: /^Ayran/ });
+  const total = (): number | undefined => ordersOf(venue)[0]?.total;
+  scan("8690000000012");
+  await waitFor(() => expect(total()).toBe(2_000));
+  scan("8690000000999");
+  await screen.findByText("“8690000000999” bulunamadı.");
+
+  const search = screen.getByPlaceholderText<HTMLInputElement>("Ürün ara");
+  const type = (text: string): void => {
+    fireEvent.change(search, { target: { value: text } });
+    fireEvent.keyDown(search, { key: "Enter" });
+  };
+  type("ayr");
+  await waitFor(() => expect(total()).toBe(5_000));
+  expect(search.value).toBe("");
+  // Two colas: nothing is guessed.
+  type("kola");
+  expect(search.value).toBe("kola");
+  type("8690000000012");
+  await waitFor(() => expect(total()).toBe(7_000));
+  expect(search.value).toBe("");
+
+  // A code read over an open dialog is not lost silently.
+  await act("Adisyon işlemleri", "Hepsine indirim yap");
+  await screen.findByRole("dialog");
+  scan("8690000000012");
+  await screen.findByText(/eklenmedi; önce açık pencereyi/);
+  expect(total()).toBe(7_000);
+});

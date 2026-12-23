@@ -2,7 +2,7 @@ import { useReadOnly } from "@handijitcom/app-kit/react";
 import { uniqueKey } from "@handijitcom/data";
 import type { GridProduct, SalesGrid } from "@handijitcom/engine-restaurant";
 import { ChipGroup, EmptyState, SearchField } from "@handijitcom/ui";
-import type { ReactElement } from "react";
+import type { KeyboardEvent, ReactElement } from "react";
 import { useState } from "react";
 
 import { moneyText } from "../kit";
@@ -13,8 +13,11 @@ const PINNED = "pinned";
 /** The products as buttons: a group at a time, or what is searched for in all of them. */
 const ProductGrid = ({
   grid,
+  onCode,
   onProduct,
 }: {
+  /** What was typed and sent with Enter, when it is no product's name: a barcode. */
+  readonly onCode: (code: string) => void;
   readonly grid: SalesGrid;
   readonly onProduct: (product: GridProduct) => void;
 }): ReactElement => {
@@ -32,15 +35,27 @@ const ProductGrid = ({
         ? product.pinned
         : product.groupId === group
   );
+  const onEnter = (event: KeyboardEvent): void => {
+    if (event.key !== "Enter" || wanted === "") return;
+    event.preventDefault();
+    const [only, another] = shown;
+    // Several are still meant: the list stays as it is.
+    if (another !== undefined || only?.isSoldOut === true) return;
+    setQuery("");
+    if (only === undefined) onCode(query.trim());
+    else onProduct(only);
+  };
   return (
     <div className="restaurant-products">
-      <SearchField
-        label="Ürün ara"
-        placeholder="Ürün ara"
-        query={query}
-        debounceMs={0}
-        onQueryChange={setQuery}
-      />
+      <div onKeyDown={onEnter}>
+        <SearchField
+          label="Ürün ara"
+          placeholder="Ürün ara"
+          query={query}
+          debounceMs={0}
+          onQueryChange={setQuery}
+        />
+      </div>
       <ChipGroup
         label="Ürün grubu"
         isScrollable

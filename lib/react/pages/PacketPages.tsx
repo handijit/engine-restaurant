@@ -1,13 +1,20 @@
+import { formatDay } from "@handijitcom/app-kit";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import {
   ContentCard,
   Page,
   PatternState,
   useNavigation,
+  WriteButton,
 } from "@handijitcom/app-kit/react";
 import { ONE } from "@handijitcom/engine-restaurant";
-import type { OrderView, SalesGrid } from "@handijitcom/engine-restaurant";
+import type {
+  LastOrder,
+  OrderView,
+  SalesGrid,
+} from "@handijitcom/engine-restaurant";
 import {
+  Alert,
   Button,
   ChipGroup,
   Field,
@@ -17,6 +24,7 @@ import {
   Input,
   SegmentedControl,
   Text,
+  UISize,
   UIVariant,
 } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
@@ -65,6 +73,41 @@ const PacketRegister = ({
         />
       )}
     </Register>
+  );
+};
+
+/** What the customer on the phone ordered last, added at one press. */
+const LastOrderNote = ({
+  contact,
+  onRepeat,
+}: {
+  readonly contact: string;
+  readonly onRepeat: () => void;
+}): ReactElement | null => {
+  const { call } = useEngine();
+  const { data: last } = useLoad(
+    () => call<LastOrder | null>("orders.last", { contact }),
+    [contact]
+  );
+  return last === null ? null : (
+    <FormGridItem span={12}>
+      <Alert
+        tone="info"
+        variant="inline"
+        action={
+          <WriteButton
+            type="button"
+            size={UISize.SMALL}
+            variant={UIVariant.SECONDARY}
+            onClick={onRepeat}
+          >
+            Aynısını ekle
+          </WriteButton>
+        }
+      >
+        {`Son siparişi (${formatDay(last.date)}): ${last.dishes.join(", ")}`}
+      </Alert>
+    </FormGridItem>
   );
 };
 
@@ -125,6 +168,12 @@ const NewRegister = ({
               />
             </FormGridItem>
             {!isPickup && destination.fields()}
+            {contactId !== null && (
+              <LastOrderNote
+                contact={contactId}
+                onRepeat={() => void work.repeat()}
+              />
+            )}
             <FormGridItem span={12}>
               <Field label="Sipariş nereden geldi">
                 {(control) => (

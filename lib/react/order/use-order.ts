@@ -4,6 +4,7 @@ import type {
   OrderAnswer,
   OrderKind,
   OrderView,
+  RepeatAnswer,
 } from "@handijitcom/engine-restaurant";
 import { toast } from "@handijitcom/ui";
 import { useRef, useState } from "react";
@@ -39,6 +40,8 @@ type OrderWork = {
     ...asked: Parameters<OrderWork["change"]>
   ) => Promise<void>;
   readonly add: (line: Readonly<Record<string, unknown>>) => Promise<void>;
+  /** Adds what the same customer ordered last; a refusal is said in a message. */
+  readonly repeat: () => Promise<void>;
   /** One less of a line that still waits; the last one takes the line with it. */
   readonly less: (line: string) => Promise<void>;
   /** Marks what is ready as given. */
@@ -108,23 +111,45 @@ const useOrder = (first: OrderView | null, opening: Opening): OrderWork => {
       toast.error(sayError(error));
     }
   };
+  /** The order that takes the next dish: the one on the screen, or the one it opens. */
+  const into = (): Readonly<Record<string, unknown>> => ({
+    order:
+      latest.current !== null && isOpen(latest.current)
+        ? latest.current.id
+        : null,
+    open: opening,
+  });
   const add = (line: Readonly<Record<string, unknown>>): Promise<void> =>
     next(async () => {
       const { order: now } = await call<OrderAnswer>("orders.line.add", {
-        order:
-          latest.current !== null && isOpen(latest.current)
-            ? latest.current.id
-            : null,
-        open: opening,
+        ...into(),
         line,
       });
       show(now);
     });
+  const repeat = (): Promise<void> =>
+    said(
+      next(async () => {
+        const { order: now, skipped } = await write<RepeatAnswer>(
+          "orders.repeat",
+          into(),
+          {
+            done: "Son sipariş eklendi.",
+            // The screen is drawn anew after it; an order it opened is gone.
+            onUndone: () => undefined,
+          }
+        );
+        show(now);
+        if (skipped.length > 0)
+          toast.warning(`Şu an satışta olmayanlar: ${skipped.join(", ")}`);
+      })
+    );
   return {
     order,
     change,
     attempt: (...asked) => said(change(...asked)),
     add,
+    repeat,
     less: (id) =>
       said(
         next(async () => {

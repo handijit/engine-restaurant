@@ -161,6 +161,16 @@ type OrderAnswer = {
   readonly tickets: readonly string[];
 };
 
+/** What a customer ordered last. */
+type LastOrder = {
+  readonly id: string;
+  readonly date: string;
+  /** "2 x Pide", a dish each. */
+  readonly dishes: readonly string[];
+};
+/** An order the last one was added to, and what of it is not sold any more. */
+type RepeatAnswer = OrderAnswer & { readonly skipped: readonly string[] };
+
 /** A payment of an order as the screens show it. */
 type PaymentView = {
   readonly id: string;
@@ -363,6 +373,7 @@ export type {
   CashState,
   FloorPlan,
   GridProduct,
+  LastOrder,
   MenuPart,
   Option,
   OptionGroup,
@@ -375,6 +386,7 @@ export type {
   PaymentView,
   PlanTable,
   Portion,
+  RepeatAnswer,
   SaleCard,
   SalesGrid,
   TenderChoice,

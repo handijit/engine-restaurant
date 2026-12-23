@@ -2,6 +2,7 @@ import type { JsonValue } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import { allocate } from "@handijitcom/decimal";
+import { isEngineError } from "@handijitcom/engine-kit";
 import { createDailyCounter } from "@handijitcom/engine-kit/sqlite";
 import {
   amountOf,
@@ -99,6 +100,10 @@ type Orders = {
   readonly add: (order: string, line: NewLine) => string;
   /** Adds a dish that is earned and not paid for; `why` is written down. */
   readonly gift: (order: string, line: NewLine, why: string) => string;
+  /** The order the same customer gave before this one; null when there is none. */
+  readonly last: (contact: string, before?: string) => OrderView | null;
+  /** Adds the dishes of another order as they are sold today; answers the names of the rest. */
+  readonly repeat: (order: string, from: string) => readonly string[];
   readonly change: (
     line: string,
     to: {
@@ -913,6 +918,60 @@ const createOrders = (
     view,
     open,
     add: (id, given) => put(id, given, false),
+    last: (contact, before = "") => {
+      const [found] = orders.list({
+        where: `contact_id = ? AND id <> ? AND refund_of_id IS NULL
+          AND status IN ('open', 'bill_requested', 'paid')`,
+        params: [contact, before],
+        orderBy: "opened_at DESC, no DESC",
+        limit: 1,
+      });
+      return found === undefined ? null : view(found.id);
+    },
+    repeat: (id, from) => {
+      editable(id);
+      const skipped: string[] = [];
+      let added = 0;
+      for (const line of allOf(from)) {
+        const { product_id: product, void_of_id } = line;
+        const { qty } = leftOf(line);
+        if (
+          product === null ||
+          void_of_id !== null ||
+          line.menu_line_id !== null ||
+          qty === 0
+        )
+          continue;
+        const same: NewLine = {
+          product,
+          qty,
+          portion: line.portion_id as string,
+          options: line.options_json.map((option) => option.id),
+          choices: partsOf(line.id).map((dish) => ({
+            part: dish.part,
+            product: dish.product_id as string,
+            options: dish.options_json.map((option) => option.id),
+          })),
+          note: line.note,
+          course: line.course,
+          held: line.held,
+        };
+        try {
+          put(id, same, false);
+          added += 1;
+        } catch (error) {
+          // Taken off the menu or sold out: a line is written only when all of it is on sale.
+          if (!isEngineError(error)) throw error;
+          skipped.push(line.name);
+        }
+      }
+      if (added === 0)
+        throw restaurantError(
+          "BLOCKED",
+          "Son siparişteki ürünlerin hiçbiri şu an satışta değil."
+        );
+      return skipped;
+    },
     gift: (id, given, why) => {
       const line = put(id, given, true);
       audit.write({

@@ -40,8 +40,9 @@ const HELP: readonly HelpArticle<Route>[] = [
         <p>
           Masalar bölümünde masaya tıklayın ya da masasız satış için Satış
           bölümünü açın. Soldan ürüne her tıklamanız bir adet ekler; porsiyonu
-          ya da seçeneği olan ürün önce onu sorar. “Mutfağa gönder” deyince
-          fişler hazırlık noktalarının yazıcılarından çıkar.
+          ya da seçeneği olan ürün önce onu sorar; barkodlu ürün okuyucuyla da
+          eklenir. “Mutfağa gönder” deyince fişler hazırlık noktalarının
+          yazıcılarından çıkar.
         </p>
         <p>
           Klavyeden: F2 satış, F3 paket servis, F6 masalar, F5 mutfağa gönder,
@@ -222,7 +223,8 @@ const HELP: readonly HelpArticle<Route>[] = [
           Paket servis &gt; Yeni paket sipariş’te müşteriyi adıyla ya da
           telefonuyla bulun; yoksa “Yeni müşteri” deyin. Adresini seçin, sonra
           soldan ürünleri ekleyip “Mutfağa gönder”e basın. Müşteri kendisi
-          alacaksa “Gel al”ı seçin.
+          alacaksa “Gel al”ı seçin. Müşterinin son siparişi görünüyorsa
+          “Aynısını ekle” bugünkü fiyatlarla ekler.
         </p>
         <p>
           Hazır olan siparişi “Kuryeye ver” ile kuryeye yazın; bir kurye birkaç

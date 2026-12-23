@@ -1,4 +1,4 @@
-import type { DeliveryView } from "@handijitcom/engine-restaurant";
+import type { DeliveryView, OrderAnswer } from "@handijitcom/engine-restaurant";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
@@ -260,4 +260,54 @@ it("keeps a customer's addresses on their card", async () => {
   await fill(/^Adres(?! )/, "Lale Sok. 3");
   await submit("Kaydet");
   await screen.findByText(/Lale Sok\. 3/);
+});
+
+it("adds what the customer on the phone ordered last", async () => {
+  const place = shop();
+  const pide = place.product("Pide", 250 * TL);
+  const soup = place.product("Çorba", 90 * TL);
+  const guest = place.customer("Zeki Ak", "0532 999 88 77");
+  const { order } = place.call<OrderAnswer>("orders.line.add", {
+    order: null,
+    open: { kind: "counter", contactId: guest.id },
+    line: { product: pide.id, qty: 20_000 },
+  });
+  place.call("orders.line.add", {
+    order: order.id,
+    line: { product: soup.id },
+  });
+  place.call("catalog.sold-out.set", { product: soup.id, soldOut: true });
+  await openProgram("Paket servis", { venue: place });
+  await click("Yeni paket sipariş");
+  await chip("Gel al");
+  await choose(/^Müşteri/, "Zeki Ak");
+  await screen.findByText(/^Son siparişi \(.*\): 2 x Pide, 1 x Çorba$/);
+  await click("Aynısını ekle");
+  await screen.findByText("Şu an satışta olmayanlar: Çorba");
+  const orders = () =>
+    place.read<{ id: string }>(
+      "SELECT id FROM restaurant_order WHERE kind = 'pickup' AND deleted_at IS NULL"
+    );
+  expect(orders()).toHaveLength(1);
+  // Taken back, the order it opened is gone and the page asks again.
+  await takeBack("Son sipariş eklendi.");
+  await waitFor(() => expect(orders()).toHaveLength(0));
+  await chip("Gel al");
+  await choose(/^Müşteri/, "Zeki Ak");
+  await click("Aynısını ekle");
+  await waitFor(() => expect(orders()).toHaveLength(1));
+  await item("Adisyon işlemleri", "Müşterinin son siparişini ekle");
+  await waitFor(() =>
+    expect(
+      place.call<OrderAnswer["order"]>("orders.get", { order: orders()[0]?.id })
+        .total
+    ).toBe(1000 * TL)
+  );
+  await takeBack("Son sipariş eklendi.");
+  await waitFor(() =>
+    expect(
+      place.call<OrderAnswer["order"]>("orders.get", { order: orders()[0]?.id })
+        .total
+    ).toBe(500 * TL)
+  );
 });

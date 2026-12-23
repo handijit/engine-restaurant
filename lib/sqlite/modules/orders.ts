@@ -3,9 +3,15 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
   ONE,
   ORDER_KINDS,
+  qtyText,
   restaurantError,
 } from "@handijitcom/engine-restaurant";
-import type { OrderAnswer, OrderKind } from "@handijitcom/engine-restaurant";
+import type {
+  LastOrder,
+  OrderAnswer,
+  OrderKind,
+  RepeatAnswer,
+} from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import { destination, nothing } from "../input";
@@ -108,6 +114,46 @@ const ordersModule = ({
         const to = order ?? opened(open ?? { kind: "counter" });
         orders.add(to, line);
         return answer(to);
+      },
+    }),
+    // What the customer on the phone ordered last time.
+    "orders.last": operation({
+      input: z.object({ contact: id }),
+      run: ({ contact }): LastOrder | null => {
+        const last = orders.last(contact);
+        return last === null
+          ? null
+          : {
+              id: last.id,
+              date: last.date,
+              dishes: last.lines
+                .filter(({ isFee, qty }) => !isFee && qty > 0)
+                .map(
+                  ({ name, portion, qty }) =>
+                    `${qtyText(qty)} x ${[name, portion].filter(Boolean).join(" · ")}`
+                ),
+            };
+      },
+    }),
+    "orders.repeat": operation({
+      input: z.object({ order: id.nullable(), open: newOrder.optional() }),
+      undo: "Son siparişi ekleme",
+      run: ({ open, order }): RepeatAnswer => {
+        const contact =
+          order === null ? open?.contactId : orders.view(order).contactId;
+        const last =
+          typeof contact === "string"
+            ? orders.last(contact, order ?? undefined)
+            : null;
+        if (last === null)
+          throw restaurantError(
+            "NOT_FOUND",
+            "Bu müşterinin daha önce siparişi yok."
+          );
+        // A last order was found by whom the new one is for.
+        const to = order ?? opened(open as z.infer<typeof newOrder>);
+        const skipped = orders.repeat(to, last.id);
+        return { ...answer(to), skipped };
       },
     }),
     "orders.line.change": operation({

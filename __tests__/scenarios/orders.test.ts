@@ -681,3 +681,122 @@ describe("tables that change (S02)", () => {
     expect(add(null, soup).no).toBe(3);
   });
 });
+
+describe("what a customer ordered last", () => {
+  const open = (place: ReturnType<typeof openKitchen>) => {
+    const { venue } = place;
+    const guest = venue.save("party.contact", {
+      name: "Ayşe Yılmaz",
+      phone: "0532 111 22 33",
+    }).id;
+    return {
+      guest,
+      last: () => venue.call("orders.last", { contact: guest }),
+      repeat: (order: string | null = null, contactId: string | null = guest) =>
+        venue.call<OrderAnswer & { skipped: readonly string[] }>(
+          "orders.repeat",
+          { order, open: { kind: "counter", contactId } }
+        ),
+    };
+  };
+
+  it("is added again as it is sold today, without what is not sold", () => {
+    const place = openKitchen();
+    const { add, ayran, get, soup, venue, water } = place;
+    const { guest, last, repeat } = open(place);
+    expect(last()).toBeNull();
+    expect(() => repeat()).toThrow(/daha önce siparişi yok/);
+    expect(() => repeat(null, null)).toThrow(/daha önce siparişi yok/);
+    const extra = venue.save("catalog.option-group", {
+      name: "Ekstra",
+      min_select: 0,
+      max_select: 1,
+      options: [{ name: "Kaşar", effect: "add", price_delta: 1_500 }],
+    });
+    const toast = venue.product("Tost", 9_000, { option_groups: [extra.id] });
+    const [cheese] = venue.read<{ id: string }>(
+      "SELECT id FROM restaurant_option"
+    ) as [{ id: string }];
+    const menu = venue.save("catalog.menu", {
+      name: "Öğle Menüsü",
+      group: venue.group(),
+      price: 45_000,
+      choices: [
+        { part: "Yemek", product: toast.id },
+        { part: "İçecek", product: ayran },
+        { part: "İçecek", product: water, extra: 100 },
+      ],
+    });
+    const first = add(
+      null,
+      toast.id,
+      { options: [cheese.id], qty: 2 * ONE, note: "Az pişmiş" },
+      { kind: "counter", contactId: guest }
+    );
+    add(first.id, menu.id, {
+      choices: [
+        { part: "Yemek", product: toast.id, options: [cheese.id] },
+        { part: "İçecek", product: water },
+      ],
+    });
+    add(first.id, soup);
+    const gone = add(first.id, ayran).lines.at(-1)?.id;
+    venue.call("orders.send", { order: first.id });
+    venue.call("orders.line.void", {
+      line: gone,
+      reasonId: venue.rows("core.reason").find((row) => row["kind"] === "void")
+        ?.id,
+    });
+    expect(last()).toMatchObject({
+      id: first.id,
+      dishes: ["2 x Tost", "1 x Öğle Menüsü", "1 x Çorba"],
+    });
+
+    venue.call("catalog.sold-out.set", { product: soup, soldOut: true });
+    const { order, skipped } = repeat();
+    expect(skipped).toEqual(["Çorba"]);
+    expect(order.id).not.toBe(first.id);
+    expect(order).toMatchObject({ contactId: guest, total: 67_600 });
+    expect(order.lines).toMatchObject([
+      { name: "Tost", qty: 2 * ONE, note: "Az pişmiş", status: "draft" },
+      {
+        name: "Öğle Menüsü",
+        parts: [{ name: "Tost", options: [{ name: "Kaşar" }] }, { name: "Su" }],
+      },
+    ]);
+    // Into an order that is open: the one before it, not itself.
+    expect(repeat(order.id).order.total).toBe(135_200);
+    expect(get(first.id).lines).toHaveLength(4);
+  });
+
+  it("hides no fault of the file as a dish that is not sold", () => {
+    const place = openKitchen();
+    const { add, soup, venue } = place;
+    const { guest, repeat } = open(place);
+    add(null, soup, {}, { kind: "counter", contactId: guest });
+    venue.engine().data.db.exec(
+      `CREATE TRIGGER full BEFORE INSERT ON restaurant_order_line
+          BEGIN SELECT RAISE(ABORT, 'disk full'); END`
+    );
+    expect(() => repeat()).toThrow();
+    expect(venue.read("SELECT id FROM restaurant_order")).toHaveLength(1);
+  });
+
+  it("opens no order when nothing of it is sold any more", () => {
+    const place = openKitchen();
+    const { add, soup, venue } = place;
+    const { guest, repeat } = open(place);
+    add(null, soup, {}, { kind: "counter", contactId: guest });
+    venue.call("catalog.sold-out.set", { product: soup, soldOut: true });
+    expect(() => repeat()).toThrow(/hiçbiri şu an satışta değil/);
+    expect(venue.read("SELECT id FROM restaurant_order")).toHaveLength(1);
+  });
+});
+
+it("knows a packed product by its barcode", () => {
+  const { venue } = openKitchen();
+  const water = venue.product("Şişe Su", 2_500, { barcode: "8690000000012" });
+  const scan = (code: string) => venue.call("catalog.scan", { code });
+  expect(scan("8690000000012")).toBe(water.id);
+  expect(scan("123")).toBeNull();
+});
