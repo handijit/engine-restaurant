@@ -19,7 +19,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { moneyText } from "../kit";
-import type { Page } from "../kit";
+import { readAll } from "../more";
 import { NO_REASON, ReasonFields, reasonOf } from "../parts/reason-fields";
 
 type Address = {
@@ -92,19 +92,12 @@ const useDestination = (
     async () =>
       contact === null
         ? []
-        : (
-            await call<Page<Address>>("party.address:list", {
-              filters: { contact: [contact] },
-              limit: 50,
-            })
-          ).rows,
+        : readAll<Address>(call, "party.address:list", {
+            filters: { contact: [contact] },
+          }),
     [contact]
   );
-  const zones = useLoad(
-    async () =>
-      (await call<Page<Zone>>("delivery.zone:list", { limit: 200 })).rows,
-    []
-  );
+  const zones = useLoad(() => readAll<Zone>(call, "delivery.zone:list"), []);
   const rows = addresses.data ?? [];
   const known = rows.some(({ id }) => id === chosen.address)
     ? chosen.address

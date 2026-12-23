@@ -139,7 +139,7 @@ const createStamps = (
           `SELECT s.id AS id, s.at AS at, r.name AS rule, s.kind AS kind, s.delta AS delta,
               s.order_id AS orderId, o.no AS "order" FROM restaurant_stamp s
             JOIN restaurant_stamp_rule r ON r.id = s.rule_id JOIN restaurant_order o ON o.id = s.order_id
-            WHERE s.contact_id = ? ORDER BY s.at DESC, s.id DESC LIMIT 200`
+            WHERE s.contact_id = ? ORDER BY s.at DESC, s.id DESC`
         )
         .all(contact)
         .map((row) => {

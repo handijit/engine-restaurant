@@ -25,7 +25,7 @@ import { useState } from "react";
 import { ActionDialog } from "../action-dialog";
 import { useDrawer, usePrintSlips } from "../devices";
 import { moneyText, useRun, useWrite } from "../kit";
-import type { Page } from "../kit";
+import { readAll } from "../more";
 import { PayDialog } from "../order/pay-dialog";
 import { Message } from "../parts/message";
 import { useDestination } from "./destination";
@@ -70,11 +70,11 @@ const OutDialog = ({
   const load = useLoad(async () => {
     const [{ couriers }, waiting] = await Promise.all([
       call<CourierState>("delivery.couriers"),
-      call<Page<DeliveryView>>("delivery.list", { tab: "preparing" }),
+      readAll<DeliveryView>(call, "delivery.list", { tab: "preparing" }),
     ]);
     return {
       couriers,
-      waiting: waiting.rows.filter(
+      waiting: waiting.filter(
         ({ hasUnsent, isPickup, orderId }) =>
           !isPickup && !hasUnsent && orderId !== packet.orderId
       ),

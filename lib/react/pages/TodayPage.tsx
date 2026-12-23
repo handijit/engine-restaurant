@@ -27,6 +27,7 @@ import type { FC } from "react";
 
 import { minutesText, moneyText, timeText } from "../kit";
 import type { Page } from "../kit";
+import { readAll } from "../more";
 import type { Route } from "../routes";
 
 type Debtor = {
@@ -59,21 +60,21 @@ const TodayPage: FC = () => {
         of("delivery", async () => {
           const [ready, away] = await Promise.all(
             ["preparing", "on_the_way"].map((tab) =>
-              call<Page<DeliveryView>>("delivery.list", { tab })
+              readAll<DeliveryView>(call, "delivery.list", { tab })
             )
           );
-          return [...(away?.rows ?? []), ...(ready?.rows ?? [])];
+          return [...(away ?? []), ...(ready ?? [])];
         }),
       guests: () =>
         of("reservations", async () => {
           const [calls, guests] = await Promise.all(
             [{ toCall: true }, { from: today(), to: today() }].map((asked) =>
-              call<Page<ReservationView>>("reservations.list", asked)
+              readAll<ReservationView>(call, "reservations.list", asked)
             )
           );
           return {
-            calls: calls?.rows ?? [],
-            waited: (guests?.rows ?? []).filter(
+            calls: calls ?? [],
+            waited: (guests ?? []).filter(
               ({ status }) => status === "booked" || status === "confirmed"
             ),
           };

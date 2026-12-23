@@ -7,8 +7,8 @@ import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
-import { countText, LIST_LIMIT } from "../kit";
 import type { Page } from "../kit";
+import { ListCount, useMoreList } from "../more";
 
 type AnyRow = { readonly id: string };
 /** One tab of a list: which rows of the record it has. */
@@ -79,15 +79,10 @@ const TabbedList = <Row extends AnyRow>({
       ) as Readonly<Record<string, number>>,
     [channel]
   );
-  const list = useLoad(
-    () =>
-      call<Page<Row>>(`${current.channel ?? channel}:list`, {
-        limit: LIST_LIMIT,
-        filters: current.filters ?? {},
-        ...(search === "" ? {} : { search, countLimit: LIST_COUNT_LIMIT }),
-      }),
-    [current.id, search]
-  );
+  const list = useMoreList<Row>(`${current.channel ?? channel}:list`, {
+    filters: current.filters ?? {},
+    ...(search === "" ? {} : { search, countLimit: LIST_COUNT_LIMIT }),
+  });
   return (
     <ListPage
       {...page}
@@ -117,7 +112,7 @@ const TabbedList = <Row extends AnyRow>({
         onChange: setSearch,
         placeholder: current.placeholder ?? placeholder,
       }}
-      footer={{ count: countText(list.data, current.noun ?? noun) }}
+      footer={{ count: <ListCount list={list} noun={current.noun ?? noun} /> }}
       isLoading={list.isLoading && list.data === null}
       error={list.error}
       onRetry={list.reload}

@@ -83,7 +83,7 @@ const createAccounts = ({
                 accountIds: [accountId],
                 ...(asked.from === undefined ? {} : { from: asked.from }),
                 ...(asked.to === undefined ? {} : { to: asked.to }),
-                limit: 1_000,
+                limit: Number.MAX_SAFE_INTEGER,
               })
               .rows.filter(
                 ({ cancelledAt, finalizedAt }) =>

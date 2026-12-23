@@ -352,7 +352,7 @@ const createPurchaseOrders = (
       for (const { id } of documents.list({
         types: [TYPE],
         status: ["draft", "final"],
-        limit: 1_000,
+        limit: Number.MAX_SAFE_INTEGER,
       }).rows) {
         const order = orderOf(id);
         const waiting = waitingOf(order);

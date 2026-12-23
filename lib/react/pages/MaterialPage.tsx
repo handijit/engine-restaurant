@@ -36,15 +36,8 @@ import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
 import { ActionDialog } from "../action-dialog";
-import {
-  countText,
-  Fact,
-  LIST_LIMIT,
-  moneyText,
-  useRun,
-  useWrite,
-} from "../kit";
-import type { Page } from "../kit";
+import { Fact, moneyText, useRun, useWrite } from "../kit";
+import { ListCount, useMoreList } from "../more";
 import type { Route } from "../routes";
 import { QtyInput } from "../stock/fields";
 import type { MaterialRow } from "../stock/fields";
@@ -367,16 +360,8 @@ const Movements = ({
   readonly hasPlaces: boolean;
   readonly onChanged: () => void;
 }): ReactElement => {
-  const { call } = useEngine();
   const run = useRun();
-  const load = useLoad(
-    () =>
-      call<Page<StockMovement>>("inventory.movements", {
-        material,
-        limit: LIST_LIMIT,
-      }),
-    [material]
-  );
+  const load = useMoreList<StockMovement>("inventory.movements", { material });
   const takeBack = async (movement: string): Promise<void> => {
     await run(
       "inventory.entry.reverse",
@@ -389,7 +374,7 @@ const Movements = ({
   return (
     <TableCard
       title="Stok hareketleri"
-      toolbar={countText(load.data, "hareket")}
+      footer={<ListCount list={load} noun="hareket" />}
     >
       <DataTable<StockMovement>
         label="Stok hareketleri"

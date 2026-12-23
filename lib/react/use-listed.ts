@@ -1,9 +1,7 @@
-import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import type { ListPageProps } from "@handijitcom/app-kit/react";
-import { useState } from "react";
+import { createElement, useState } from "react";
 
-import { countText, LIST_LIMIT } from "./kit";
-import type { Page } from "./kit";
+import { ListCount, useMoreList } from "./more";
 import { useSettled } from "./use-settled";
 
 /** What a page of tabs gives the list on its open tab. */
@@ -39,24 +37,18 @@ const useListed = <Row>(
     readonly placeholder: string;
   }
 ): Listed<Row> => {
-  const { call } = useEngine();
   const [search, setSearch] = useState("");
   const settled = useSettled(search.trim());
-  const load = useLoad(
-    () =>
-      call<Page<Row>>(channel, {
-        ...input,
-        ...(settled === "" ? {} : { search: settled }),
-        limit: LIST_LIMIT,
-      }),
-    [channel, settled, JSON.stringify(input)]
-  );
+  const load = useMoreList<Row>(channel, {
+    ...input,
+    ...(settled === "" ? {} : { search: settled }),
+  });
   return {
     rows: load.data?.rows ?? [],
     reload: load.reload,
     page: {
       search: { value: search, onChange: setSearch, placeholder },
-      footer: { count: countText(load.data, noun) },
+      footer: { count: createElement(ListCount, { list: load, noun }) },
       isLoading: load.isLoading && load.data === null,
       error: load.error,
       onRetry: load.reload,

@@ -11,7 +11,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ActionDialog } from "../action-dialog";
-import type { Page } from "../kit";
+import { readAll } from "../more";
 import { PersonField } from "../parts/picker";
 import { isAway } from "./order-panel";
 import type { OrderWork } from "./use-order";
@@ -38,9 +38,8 @@ const OrderDialog = ({
   const { call, term } = useEngine();
   const people = useLoad(
     () =>
-      call<Page<Person>>("staff.employee:list", {
+      readAll<Person>(call, "staff.employee:list", {
         filters: { active: true },
-        limit: 200,
       }),
     []
   );
@@ -55,7 +54,7 @@ const OrderDialog = ({
   const [form, setForm] = useState(first);
   const change = (values: Partial<typeof first>): void =>
     setForm({ ...form, ...values });
-  const waiters = (people.data?.rows ?? []).filter(
+  const waiters = (people.data ?? []).filter(
     ({ duty, id }) => duty === "waiter" || id === order.waiterId
   );
   return (

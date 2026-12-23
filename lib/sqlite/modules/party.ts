@@ -325,8 +325,12 @@ const partyModule = (
       }),
       // What a customer ordered, the newest first.
       "party.orders": operation({
-        input: z.object({ contact: id }),
-        run: ({ contact }) => world.orderList({ contact, limit: 200 }),
+        input: z.object({
+          contact: id,
+          offset: z.number().int().min(0).default(0),
+          limit: z.number().int().min(1).max(500).default(100),
+        }),
+        run: (asked) => world.orderList(asked),
       }),
       "party.duplicates.find": operation({
         input: z.object({

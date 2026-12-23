@@ -40,7 +40,7 @@ import { AccountTab } from "../account-tab";
 import type { Account } from "../account-tab";
 import { OrderTable } from "../cash/order-table";
 import { Fact, labelIn, moneyText, useRun } from "../kit";
-import type { Page } from "../kit";
+import { ListCount, useMoreList } from "../more";
 import { MergeDialog } from "../merge-dialog";
 import { CollectFor } from "../parts/collect";
 import { ContactAnswers, ContactFieldEditor } from "../parts/contact-fields";
@@ -327,14 +327,16 @@ const PersonOrders = ({
 }: {
   readonly contact: string;
 }): ReactElement => {
-  const { call, term } = useEngine();
+  const { term } = useEngine();
   const navigation = useNavigation<Route>();
-  const load = useLoad(
-    () => call<Page<OrderRowView>>("party.orders", { contact }),
-    [contact]
-  );
+  const load = useMoreList<OrderRowView>("party.orders", { contact });
   return (
-    <TableCard title={term("order.plural")}>
+    <TableCard
+      title={term("order.plural")}
+      footer={
+        <ListCount list={load} noun={term("order").toLocaleLowerCase("tr")} />
+      }
+    >
       <OrderTable
         rows={load.data?.rows ?? []}
         hasDate

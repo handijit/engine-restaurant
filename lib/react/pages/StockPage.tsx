@@ -44,8 +44,8 @@ import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
 import { ActionDialog } from "../action-dialog";
-import { countText, LIST_LIMIT, moneyText, useRun, useWrite } from "../kit";
-import type { Page } from "../kit";
+import { moneyText, useRun, useWrite } from "../kit";
+import { ListCount, useMoreList } from "../more";
 import { PersonField } from "../parts/picker";
 import type { Route, StockTab } from "../routes";
 import { MATERIAL_FIELDS, QtyInput } from "../stock/fields";
@@ -646,13 +646,8 @@ const GoodsList = ({ frame }: { readonly frame: Frame }): ReactElement => {
 };
 
 const Counts = (): ReactElement => {
-  const { call } = useEngine();
   const navigation = useNavigation<Route>();
-  const load = useLoad(
-    () =>
-      call<Page<CountRowView>>("inventory.count.list", { limit: LIST_LIMIT }),
-    []
-  );
+  const load = useMoreList<CountRowView>("inventory.count.list", {});
   const rows = load.data?.rows ?? [];
   return (
     <PatternState
@@ -660,7 +655,10 @@ const Counts = (): ReactElement => {
       error={load.error}
       onRetry={load.reload}
     >
-      <TableCard title="Sayımlar" toolbar={countText(load.data, "sayım")}>
+      <TableCard
+        title="Sayımlar"
+        footer={<ListCount list={load} noun="sayım" />}
+      >
         {rows.length === 0 ? (
           <EmptyState
             title="Henüz sayım yok."

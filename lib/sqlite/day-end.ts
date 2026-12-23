@@ -164,7 +164,9 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
       .get() as { count: number; amount: number };
   const packets = (): number =>
     (["new", "preparing", "on_the_way"] as const)
-      .flatMap((tab) => packetList({ tab, limit: 500 }).rows)
+      .flatMap(
+        (tab) => packetList({ tab, limit: Number.MAX_SAFE_INTEGER }).rows
+      )
       .filter(({ status }) => status !== "returned").length;
   const blockers = (): readonly DayBlocker[] => {
     const { count } = openOrders();

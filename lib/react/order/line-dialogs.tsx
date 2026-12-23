@@ -22,7 +22,7 @@ import { useState } from "react";
 import { Stepper } from "../parts/stepper";
 import { ActionDialog } from "../action-dialog";
 import { moneyText } from "../kit";
-import type { Page } from "../kit";
+import { readAll } from "../more";
 import { NO_REASON, ReasonFields, reasonOf } from "../parts/reason-fields";
 import type { OrderWork } from "./use-order";
 
@@ -262,10 +262,7 @@ const LineDialog = ({
   readonly onClose: () => void;
 }): ReactElement => {
   const { call, term } = useEngine();
-  const ready = useLoad(
-    () => call<Page<Note>>("catalog.note:list", { limit: 50 }),
-    []
-  );
+  const ready = useLoad(() => readAll<Note>(call, "catalog.note:list"), []);
   const [form, setForm] = useState({
     note: line.note,
     course: line.course,
@@ -279,7 +276,7 @@ const LineDialog = ({
     .split(",")
     .map((part) => part.trim())
     .filter((part) => part !== "");
-  const names = (ready.data?.rows ?? [])
+  const names = (ready.data ?? [])
     .filter(({ group }) => group === null || group === groupId)
     .map(({ text }) => text);
   return (

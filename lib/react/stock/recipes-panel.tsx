@@ -1,4 +1,3 @@
-import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import {
   PatternState,
   TableCard,
@@ -9,8 +8,8 @@ import { DataTable, Input, SegmentedControl } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { countText, LIST_LIMIT, moneyText } from "../kit";
-import type { Page } from "../kit";
+import { moneyText } from "../kit";
+import { ListCount, useMoreList } from "../more";
 import type { Route } from "../routes";
 import { useSettled } from "../use-settled";
 import { RatioBadge } from "./recipe-tab";
@@ -20,22 +19,16 @@ type Sort = "name" | "ratio";
 
 /** Reçeteler: what each dish costs beside its price, and which are not written yet. */
 const RecipesPanel = (): ReactElement => {
-  const { call } = useEngine();
   const navigation = useNavigation<Route>();
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [sort, setSort] = useState<Sort>("name");
   const settled = useSettled(search.trim());
-  const load = useLoad(
-    () =>
-      call<Page<RecipeRowView>>("recipes.list", {
-        search: settled,
-        show,
-        sort,
-        limit: LIST_LIMIT,
-      }),
-    [settled, show, sort]
-  );
+  const load = useMoreList<RecipeRowView>("recipes.list", {
+    search: settled,
+    show,
+    sort,
+  });
   return (
     <PatternState
       isLoading={load.data === null}
@@ -71,7 +64,9 @@ const RecipesPanel = (): ReactElement => {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <span>{countText(load.data, "ürün")}</span>
+            <span>
+              <ListCount list={load} noun="ürün" />
+            </span>
           </div>
         }
       >
