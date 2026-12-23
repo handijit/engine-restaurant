@@ -44,6 +44,11 @@ const HELP: readonly HelpArticle<Route>[] = [
           fişler hazırlık noktalarının yazıcılarından çıkar.
         </p>
         <p>
+          Klavyeden: F2 satış, F3 paket servis, F6 masalar, F5 mutfağa gönder,
+          F8 hesap yazdır, F4 ödeme al, F9 kasa. Ctrl+K müşteriyi, ürünü, masayı
+          ve sipariş numarasını bulur.
+        </p>
+        <p>
           Gönderilmemiş satır “−” ile azalır ve silinir. Gönderilmiş satır
           silinmez: satırın “İşlemler” düğmesinden neden seçerek iptal edilir.
           İkram, indirim ve fiyat değişikliği de oradadır ve nedeniyle birlikte
@@ -65,6 +70,8 @@ const HELP: readonly HelpArticle<Route>[] = [
       "indirim",
       "beklet",
       "paket",
+      "kısayol",
+      "klavye",
     ],
     screens: ["sale", "table"],
     route: { view: "sale" },
@@ -463,6 +470,53 @@ const HELP: readonly HelpArticle<Route>[] = [
     keywords: ["damga", "sadakat", "hediye", "kart", "müşteri"],
     screens: ["campaigns", "sale", "person"],
     route: { view: "campaigns", tab: "stamps" },
+  },
+  {
+    id: "reports",
+    title: "Raporları okumak",
+    summary: "Satış, ödeme, ürün, garson, stok ve gün sonu raporları.",
+    body: (
+      <>
+        <p>
+          Raporlar’da bir rapora basın, üstten tarihi ve varsa öteki süzgeçleri
+          seçin. Yazdırabilir ya da Excel dosyası olarak kaydedebilirsiniz.
+        </p>
+        <p>
+          Bahşiş ciroya katılmaz, ayrı görünür. İade, satışın yapıldığı güne
+          değil iadenin yapıldığı güne yazılır. Satış, gece yarısını geçse de
+          gün sonu alınana kadar açık olan güne sayılır.
+        </p>
+      </>
+    ),
+    keywords: ["rapor", "ciro", "excel", "en çok satan", "garson satışı"],
+    screens: ["reports", "report"],
+    route: { view: "reports" },
+  },
+  {
+    id: "papers",
+    title: "Fiyat listesi, masa karekodu ve bardak etiketi",
+    summary: "Menüyü yazdırmak, masaya karekod koymak, bardağı etiketlemek.",
+    body: (
+      <>
+        <p>
+          Menü’nün üstündeki üç noktada “Fiyat listesini yazdır” vardır; seçenek
+          farkları ve teslimat ücretleri de listeye yazılır. Fiyat değişince
+          yeniden yazdırın.
+        </p>
+        <p>
+          Menünüz internette duruyorsa Masalar &gt; Salon düzeni’nde “Masa
+          karekodları” deyip adresini yazın; her masaya aynı adresi açan bir
+          karekod basılır. Karekod sipariş almaz, menüyü gösterir.
+        </p>
+        <p>
+          Bardağa ya da kutuya yapışacak etiket siparişin ve ürünün “İşlemler”
+          düğmesindedir: “Etiketleri yazdır”, “Etiketini yazdır”.
+        </p>
+      </>
+    ),
+    keywords: ["fiyat listesi", "karekod", "qr", "etiket", "menü yazdır"],
+    screens: ["menu", "tables"],
+    route: { view: "menu" },
   },
   {
     id: "backup",

@@ -1,5 +1,5 @@
 import { useEngine } from "@handijitcom/app-kit/program-react";
-import { WriteButton } from "@handijitcom/app-kit/react";
+import { useReadOnly, WriteButton } from "@handijitcom/app-kit/react";
 import {
   courseName,
   ONE,
@@ -23,6 +23,7 @@ import type { MenuItem } from "@handijitcom/ui";
 import type { ReactElement, ReactNode } from "react";
 import { Dash, Plus, ThreeDots } from "react-bootstrap-icons";
 
+import { useKeys } from "../keys";
 import { moneyText } from "../kit";
 import { StampStrip } from "../stamps";
 import type { Exception } from "./line-dialogs";
@@ -271,6 +272,25 @@ const OrderPanel = ({
 }): ReactElement => {
   const { has, print, term } = useEngine();
   const { order } = work;
+  const isReadOnly = useReadOnly() !== null;
+  const canCharge =
+    !isReadOnly && order !== null && order.lines.some(({ qty }) => qty > 0);
+  const send = (id: string): void =>
+    void work.attempt(
+      "orders.send",
+      { order: id },
+      { text: "Mutfağa gönderildi." }
+    );
+  // F4, F5 and F8 do what the buttons under the order do.
+  useKeys(
+    canCharge
+      ? {
+          pay: () => onDialog({ kind: "pay" }),
+          bill: onBill,
+          ...(order.hasDrafts ? { send: () => send(order.id) } : {}),
+        }
+      : {}
+  );
   /** The labels of an order's cups and boxes, or of one line's. */
   const printLabels = (record: string): void =>
     void print({ output: OUTPUT.cupLabel, record });
@@ -476,13 +496,7 @@ const OrderPanel = ({
             <WriteButton
               type="button"
               variant={sendsFirst ? UIVariant.PRIMARY : UIVariant.SECONDARY}
-              onClick={() =>
-                void work.attempt(
-                  "orders.send",
-                  { order: order.id },
-                  { text: "Mutfağa gönderildi." }
-                )
-              }
+              onClick={() => send(order.id)}
             >
               Mutfağa gönder
             </WriteButton>

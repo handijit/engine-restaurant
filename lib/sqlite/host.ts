@@ -116,7 +116,7 @@ const createRestaurantDataHost = ({
         ...inventoryModule(world),
         ...recipesModule(world),
         ...loyaltyModule(world),
-        ...shellModule(world, { sources: [], hasRecords: () => false }),
+        ...shellModule(world),
         ...dashboardModule(world),
         ...transferModule(world),
         ...sampleModule(world, sector.sample ?? RESTAURANT_SAMPLE),

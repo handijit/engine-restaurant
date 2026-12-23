@@ -47,6 +47,16 @@ All notable changes to this package are documented here. The format follows
   sale never waits for the stock, and what is past its date is never used.
 - Damga kartı in a café and a fast food place: stamps by what is paid, a gift from a full card.
 - The count, the recipe and the shopping list on paper.
+- Gün sonu: what is still open is told first, the drawer counted, the card machine's and the till's
+  own totals compared when they are typed in; a closed day stays as it is. What was taken by card
+  waits under Kart alacakları until the bank pays it.
+- Bugün: the day in tiles, what waits, and a new place's first steps.
+- Raporlar: 18 reports on sales, payments, dishes, exceptions, staff, tips, the kitchen, delivery,
+  reservations, stock, recipes, campaigns, gifts, debts and the till, on paper and in Excel.
+- The price list, the labels of cups and boxes, and a code for each table that opens the menu.
+- Ctrl+K finds a guest, a dish, a table, an order's number, a material and an invoice; F2–F9 open the
+  sale, delivery, tables and till and send, bill and pay the order on the screen.
+- A guided tour for each main task, those of the kind of business alone, and sample data for each.
 - "Geri al" beside a message takes back that change and no other.
 - The cards and accounts of domain-party; a merge of two cards moves every row that names the one
   that goes, and a test proves it over the file's own tables (`auditPartyMerge`).

@@ -11,6 +11,7 @@ import {
 } from "@handijitcom/app-kit/program-react";
 import type { ProgramFrameProps } from "@handijitcom/app-kit/program-react";
 import { PatternState } from "@handijitcom/app-kit/react";
+import type { SearchHit } from "@handijitcom/app-kit/react";
 import { ALL_RECORDS, SETTING } from "@handijitcom/engine-restaurant";
 import type { RestaurantProgramDefinition } from "@handijitcom/engine-restaurant";
 import { useEffect, useMemo, useState } from "react";
@@ -18,6 +19,7 @@ import type { FC, ReactElement, ReactNode } from "react";
 
 import { DevicesProvider } from "./devices";
 import { HELP } from "./help";
+import { createKeyboard, KeyboardContext, MenuKeys, shortcutsOf } from "./keys";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
 import { CampaignPage, CampaignsPage } from "./pages/CampaignPages";
@@ -42,7 +44,7 @@ import { StockPage } from "./pages/StockPage";
 import { TablesPage } from "./pages/TablesPage";
 import { TodayPage } from "./pages/TodayPage";
 import type { Route } from "./routes";
-import { TOURS } from "./tours";
+import { toursOf } from "./tours";
 
 type RestaurantProgramProps = {
   readonly program: RestaurantProgramDefinition;
@@ -89,6 +91,37 @@ const KindGate = ({
   );
 };
 
+/** The page of what the search found (`shell.search`). */
+const routeOf = ({ id: found, kind }: SearchHit): Route | null => {
+  const id = String(found);
+  switch (kind) {
+    case "table":
+    case "order":
+    case "material":
+    case "invoice":
+      return { view: kind, id };
+    case "contact":
+      return { view: "person", id };
+    case "product":
+      return { view: "product", id };
+    case "menu":
+      return { view: "product", id, isMenu: true };
+    default:
+      return null;
+  }
+};
+
+/** What the search finds, each named by its term. */
+const FOUND = [
+  "table",
+  "order",
+  "contact",
+  "product",
+  "menu",
+  "material",
+  "invoice",
+];
+
 /** A whole program on the engine: app-kit's frame with the program's menu and screens. */
 const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
   const glyph = program.glyph as ProgramFrameProps<Route>["glyph"];
@@ -111,6 +144,12 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
           : { id, ...item };
       }),
     [face]
+  );
+  const tours = useMemo(() => toursOf(face), [face]);
+  const [keyboard] = useState(createKeyboard);
+  const shortcuts = useMemo(
+    () => shortcutsOf(face.menu, keyboard),
+    [face, keyboard]
   );
   const helpScreenOf = useMemo(
     () => createHelpScreenOf([...items, SETTINGS_ITEM]),
@@ -264,9 +303,18 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
       initial={{ view: "start" }}
       items={items}
       settings={SETTINGS_ITEM}
-      search={<ProgramSearch<Route> routeOf={() => null} />}
+      shortcuts={shortcuts}
+      search={
+        <ProgramSearch<Route>
+          routeOf={routeOf}
+          placeholder={`Müşteri, ürün ya da ${face.term("order").toLocaleLowerCase("tr-TR")} no ara`}
+          kindLabels={Object.fromEntries(
+            FOUND.map((kind) => [kind, face.term(kind)])
+          )}
+        />
+      }
       help={HELP}
-      tours={TOURS}
+      tours={tours}
       helpScreenOf={helpScreenOf}
       firstRun={(done) => (
         <FirstStart
@@ -300,9 +348,12 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
           records={ALL_RECORDS}
         >
           <DevicesProvider bridge={bridge}>
-            <KindGate kind={kind} onKind={setKind}>
-              {screenOf(route)}
-            </KindGate>
+            <KeyboardContext value={keyboard}>
+              <MenuKeys />
+              <KindGate kind={kind} onKind={setKind}>
+                {screenOf(route)}
+              </KindGate>
+            </KeyboardContext>
           </DevicesProvider>
         </EngineProvider>
       )}

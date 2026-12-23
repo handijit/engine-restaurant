@@ -123,6 +123,8 @@ type RestaurantWorld = EngineWorld & {
     definition: RecordDefinition<F>,
     service: RecordService
   ) => OperationTable;
+  /** The service that keeps a bridged record. */
+  readonly record: (id: string) => RecordService;
 };
 
 /**
@@ -226,6 +228,7 @@ const createWorld = (
         refs: (id) => records.get(id),
       });
     },
+    record: (id) => records.get(id) as RecordService,
   };
   return { ...world, dayEnd: createDayEnd(world) };
 };
