@@ -146,7 +146,7 @@ describe("The day's end", () => {
           sales: 500 * TL,
           expected: 390 * TL,
           counted: 385 * TL,
-          difference: -5 * TL,
+          tills: [{ name: "Kasa", difference: -5 * TL }],
           note: "Bozuk para",
         },
       ],
@@ -230,7 +230,7 @@ describe("The day's end", () => {
     expect(place.closed().rows[0]).toMatchObject({
       date: "2026-12-23",
       expected: 345 * TL,
-      difference: 0,
+      tills: [{ name: "Kasa", difference: 0 }],
     });
   });
 
@@ -325,5 +325,55 @@ describe("What the cards still owe", () => {
         date: "2026-12-23",
       })
     ).toBe("Yatan ödemeleri seçin.");
+  });
+
+  it("keeps one till whatever is taken, and counts another one on file with it", () => {
+    const place = venue();
+    const { treasury } = place.engine().services;
+    const tills = () =>
+      treasury
+        .listAccounts({ kind: "cash" })
+        .filter(({ ownerType }) => ownerType === null);
+    const sell = (tender: string, lira: number) => {
+      const { id } = place.counter(lira * TL);
+      place.pay(id, [{ tender: place.tender(tender), amount: lira * TL }]);
+    };
+    sell("cash", 100);
+    sell("card", 101);
+    sell("meal_card", 102);
+    sell("transfer", 103);
+    expect(tills()).toHaveLength(1);
+    // The program opens no second one; a file that holds one counts both at the day's end.
+    treasury.createAccount({ kind: "cash", name: "Bar kasası" });
+    sell("cash", 50);
+    const both = place.read().tills as readonly OpenDay["tills"][number][];
+    expect(both.map(({ summary }) => summary.expected)).toEqual([150 * TL, 0]);
+    expect(place.refused("treasury.session.close", place.count(150 * TL))).toBe(
+      "Her kasayı ayrı sayıp yazın."
+    );
+    const [first, second] = both.map(({ summary }) => summary.session.id);
+    const { id } = place.call<{ id: string }>("treasury.session.close", {
+      counts: [
+        { sessionId: second, counted: 5 * TL, note: "Bahşiş kalmış" },
+        { sessionId: first, counted: 149 * TL, note: "Bozuk" },
+      ],
+    });
+    expect(place.closed().rows).toMatchObject([
+      {
+        expected: 150 * TL,
+        counted: 154 * TL,
+        tills: [
+          { name: "Kasa", difference: -TL },
+          { name: "Bar kasası", difference: 5 * TL },
+        ],
+      },
+    ]);
+    const { html } = place.call<{ html: string }>("outputs.render", {
+      output: "cash-close",
+      record: id,
+    });
+    expect(html).toContain("Bar kasası, fazla");
+    sell("cash", 60);
+    expect(place.read().tills[0].summary.expected).toBe(209 * TL);
   });
 });

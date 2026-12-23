@@ -23,10 +23,12 @@ const dayEnds = defineReport({
   description: "Kapanan günlerin satışı, sayılan kasası ve farkı.",
   keywords: "kasa farkı eksik fazla sayım z",
   source: `SELECT d.id AS id, d.business_date AS day, d.totals_json ->> '$.orders' AS orders,
-      d.totals_json ->> '$.sales' AS sales, s.expected AS expected, s.counted AS counted,
-      MAX(-s.difference, 0) AS short, MAX(s.difference, 0) AS over, COALESCE(s.note, '') AS note
-    FROM restaurant_business_day d JOIN treasury_session s ON s.id = d.session_id
-    WHERE d.status = 'closed' AND d.deleted_at IS NULL`,
+      d.totals_json ->> '$.sales' AS sales, SUM(s.expected) AS expected, SUM(s.counted) AS counted,
+      SUM(MAX(-s.difference, 0)) AS short, SUM(MAX(s.difference, 0)) AS over,
+      COALESCE(group_concat(NULLIF(s.note, ''), ' · '), '') AS note
+    FROM restaurant_business_day d JOIN treasury_session s ON s.closing_date = d.business_date
+    JOIN treasury_account a ON a.id = s.account_id AND a.kind = 'cash' AND a.owner_type IS NULL
+    WHERE d.status = 'closed' AND d.deleted_at IS NULL GROUP BY d.id`,
   rowKey: "id",
   columns: [
     reportColumn.day("day", "Gün"),

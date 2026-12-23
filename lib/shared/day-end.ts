@@ -31,8 +31,11 @@ type DayEndRow = {
   readonly sales: number;
   readonly expected: number;
   readonly counted: number;
-  /** Counted less expected: below zero it was short. */
-  readonly difference: number;
+  /** Counted less expected, a till at a time: below zero it was short. */
+  readonly tills: readonly {
+    readonly name: string;
+    readonly difference: number;
+  }[];
   readonly note: string;
 };
 

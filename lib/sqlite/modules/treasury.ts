@@ -317,12 +317,10 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
                 note: z.string().trim().max(300).nullable().default(null),
               })
             )
-            .length(1),
+            .min(1),
         }),
         write: true,
-        run: ({ counts }) => ({
-          id: dayEnd.close(counts[0] as (typeof counts)[number]),
-        }),
+        run: ({ counts }) => ({ id: dayEnd.close(counts) }),
       }),
       "treasury.session.list": operation({
         input: z.object({

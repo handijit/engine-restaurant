@@ -218,7 +218,10 @@ scenario(
     await button(page, "Ödeme al").click();
     await select(page, box(dialog(page), /^1\. ödeme/), "Veresiye");
     // A debt is somebody's.
-    await expect(button(dialog(page), "Ödemeyi al")).toBeDisabled();
+    await button(dialog(page), "Ödemeyi al").click();
+    await expect(
+      dialog(page).getByText("Veresiye için müşteri seçin.")
+    ).toBeVisible();
     await contact(page, "Burak Koç");
     await button(dialog(page), "Ödemeyi al").click();
     await closed(page);

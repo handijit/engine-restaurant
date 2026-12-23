@@ -1,6 +1,7 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import { ListPage, useNavigation } from "@handijitcom/app-kit/react";
+import { formatCashDifference } from "@handijitcom/domain-treasury/react";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
 import type {
   BusinessDayState,
@@ -14,6 +15,21 @@ import { moneyText, timeText } from "../kit";
 import type { Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
+
+/** What was short or over; with a second till each one that differed is named, never added up. */
+const differenceText = (tills: DayEndRow["tills"]): string => {
+  const off = tills.filter(({ difference }) => difference !== 0);
+  const [first] = off;
+  if (first === undefined) return formatCashDifference(0);
+  return tills.length === 1
+    ? formatCashDifference(first.difference)
+    : off
+        .map(
+          ({ difference, name }) =>
+            `${name}: ${formatCashDifference(difference)}`
+        )
+        .join(", ");
+};
 
 /** Gün sonu: the open day's end, and the days closed before with their papers. */
 const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
@@ -90,8 +106,8 @@ const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
           {
             key: "difference",
             label: "Fark",
-            isMoney: true,
-            render: ({ difference }) => moneyText(difference),
+            isNumeric: true,
+            render: ({ tills }) => differenceText(tills),
           },
           {
             key: "note",

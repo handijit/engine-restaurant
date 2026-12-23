@@ -50,19 +50,43 @@ it("closes the day after what is in its way is done, and prints its paper", asyn
   await waitFor(() =>
     expect(
       venue.call<{ rows: DayEndRow[] }>("treasury.session.list", {}).rows
-    ).toMatchObject([{ difference: -100, sales: 45_000, note: "Para üstü" }])
+    ).toMatchObject([
+      { tills: [{ difference: -100 }], sales: 45_000, note: "Para üstü" },
+    ])
   );
   await click("Tutanağı yazdır");
   await waitFor(() =>
     expect(till).toHaveBeenCalledWith("cash-close", expect.any(String))
   );
-  await screen.findByText("-1,00 TL");
+  await screen.findByText("Eksik 1,00 TL");
   await click("Tutanağı yazdır: 22.12.2026");
   await waitFor(() => expect(till).toHaveBeenCalledTimes(2));
   await click("Gün sonu yap");
   await screen.findByText("Kapatılacak gün yok.");
   await click("Geçmiş gün sonları");
   await screen.findByRole("table", { name: "Kapanan günler" });
+});
+
+it("counts a second till with the first and names what each was off by", async () => {
+  const venue = openVenue();
+  pay(venue, order(venue, 30_000));
+  venue
+    .engine()
+    .services.treasury.createAccount({ kind: "cash", name: "Bar kasası" });
+  await openProgram("Kasa", { venue });
+  await tab("Gün sonu");
+  await click("Gün sonu yap");
+  await fill(/Sayılan/, "299,00");
+  await click(/İleri|Devam/);
+  await screen.findByRole("heading", { name: "Bar kasası" });
+  await fill(/Sayılan/, "5,00");
+  await click(/İleri|Devam/);
+  for (const why of await screen.findAllByRole("textbox", {
+    name: /^Fark nedeni/,
+  }))
+    fireEvent.change(why, { target: { value: "Sayım" } });
+  await click("Kasayı kapat");
+  await screen.findByText("Kasa: Eksik 1,00 TL, Bar kasası: Fazla 5,00 TL");
 });
 
 it("writes what the card's company paid into the bank", async () => {

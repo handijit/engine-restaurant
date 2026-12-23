@@ -334,7 +334,12 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
     <>
       <RecordPage
         testId="order"
-        title={order.name}
+        // The name every list and account gives it, with the table it stood on.
+        title={
+          order.kind === "table" && !isRefund
+            ? `${term("order")} ${String(order.no)} · ${order.name}`
+            : order.name
+        }
         reference={`No ${String(order.no)}`}
         status={{
           label: isRefund ? "İade" : (status?.label ?? ""),

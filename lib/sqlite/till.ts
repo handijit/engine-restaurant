@@ -33,8 +33,10 @@ type Till = {
   readonly tender: (id: string) => TenderRow;
   /** Puts in a way to pay the program comes with. */
   readonly install: (tender: NewTender) => void;
-  /** The drawer, its day open. */
+  /** The drawer, its day open: the first one the place had. */
   readonly cash: () => Account;
+  /** Every drawer of the place, that one first, their days open. */
+  readonly drawers: () => readonly Account[];
   /** The cash a courier has with them. */
   readonly courier: (staff: string) => Account;
   /** The account a way to pay is taken into; what is left on account has none. */
@@ -46,6 +48,8 @@ const TENDER_OWNER = "restaurant.tender";
 
 /** A courier's account names them by this. */
 const COURIER_OWNER = "restaurant.courier";
+
+const LIRA = "TRY";
 
 const createTill = (
   data: DataContext,
@@ -64,15 +68,22 @@ const createTill = (
       treasury.openSession({ accountId: account.id, date });
     return account;
   };
-  const cash = (): Account => {
+  const drawers = (): readonly Account[] => {
     const { date } = days.need();
-    const till =
-      treasury
-        .listAccounts({ kind: "cash" })
-        .find(({ ownerType }) => ownerType === null) ??
-      treasury.createAccount({ kind: "cash", name: "Kasa" });
-    return opened(till, date);
+    // By age, not by name: a drawer added later never takes the first one's money.
+    const own = treasury
+      .listAccounts({ kind: "cash" })
+      .filter(
+        ({ currency, ownerType }) => ownerType === null && currency === LIRA
+      )
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    return (
+      own.length === 0
+        ? [treasury.createAccount({ kind: "cash", name: "Kasa" })]
+        : own
+    ).map((account) => opened(account, date));
   };
+  const cash = (): Account => drawers()[0] as Account;
   const courier = (staff: string): Account => {
     const { date } = days.need();
     return opened(
@@ -106,6 +117,7 @@ const createTill = (
       } as Readonly<Record<string, JsonValue>>);
     },
     cash,
+    drawers,
     courier,
     accountOf: ({ commission, id, kind, name }) => {
       if (kind === "cash") return cash();
