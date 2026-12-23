@@ -58,6 +58,16 @@ const {
   whole,
 } = column;
 
+/**
+ * An index of the rows that have the column. Of one empty on nearly every row (what a line takes
+ * back) a plain index looks useless to SQLite once it has counted, and every look-up reads it all.
+ */
+const whenSet = (...columns: readonly string[]): readonly string[] =>
+  columns.map(
+    (name) =>
+      `CREATE INDEX $_${name}_idx ON $ (${name}) WHERE ${name} IS NOT NULL`
+  );
+
 /** Section 3.1's tables in its order, by the module that writes them. */
 const TABLES = {
   // core
@@ -87,7 +97,8 @@ const TABLES = {
       staff_id: optionalRef("employee_staff"),
       at: instant,
     },
-    index: [["business_day_id", "action"], ["order_id"], ["at"]],
+    index: [["business_day_id", "action"], ["at"]],
+    raw: whenSet("order_id"),
   },
   business_day: {
     columns: {
@@ -271,8 +282,9 @@ const TABLES = {
       refund_of_id: optionalRef("restaurant_order"),
     },
     unique: [["business_day_id", "no"]],
-    index: [["status"], ["contact_id"], ["refund_of_id"]],
+    index: [["status"], ["opened_at", "no"]],
     raw: [
+      ...whenSet("contact_id", "refund_of_id"),
       "CREATE UNIQUE INDEX $_external_idx ON $ (channel, external_ref) WHERE external_ref <> '' AND deleted_at IS NULL",
     ],
     checks: ["(status IN ('open','bill_requested')) = (closed_at IS NULL)"],
@@ -345,6 +357,7 @@ const TABLES = {
       "(qty < 0) = (void_of_id IS NOT NULL)",
       "prep_status = 'draft' OR sent_at IS NOT NULL",
     ],
+    raw: whenSet("void_of_id", "menu_line_id"),
   },
   // kitchen
   kitchen_ticket: {
@@ -362,7 +375,7 @@ const TABLES = {
       print_error: text,
     },
     unique: [["order_id", "station_id", "seq"]],
-    index: [["printed_at"]],
+    raw: ["CREATE INDEX $_waiting_idx ON $ (at) WHERE printed_at IS NULL"],
   },
   // billing
   tender: {
@@ -400,7 +413,8 @@ const TABLES = {
       reason: text,
       at: instant,
     },
-    index: [["order_id"], ["business_day_id"], ["reverses_id"], ["account_id"]],
+    index: [["order_id"], ["business_day_id"]],
+    raw: whenSet("reverses_id", "account_id"),
   },
   bill: {
     class: "ledger",
@@ -426,7 +440,8 @@ const TABLES = {
       reverses_id: optionalRef("restaurant_tip_share"),
       at: instant,
     },
-    index: [["business_day_id"], ["staff_id"], ["reverses_id"]],
+    index: [["business_day_id"], ["staff_id"]],
+    raw: whenSet("reverses_id"),
   },
   // delivery
   delivery_zone: {
@@ -466,7 +481,8 @@ const TABLES = {
       reverses_id: optionalRef("restaurant_courier_settlement"),
       at: instant,
     },
-    index: [["business_day_id"], ["courier_id"], ["reverses_id"]],
+    index: [["business_day_id"], ["courier_id"]],
+    raw: whenSet("reverses_id"),
   },
   delivery: {
     columns: {
@@ -487,11 +503,12 @@ const TABLES = {
       settlement_id: optionalRef("restaurant_courier_settlement"),
     },
     unique: [["order_id"]],
-    index: [["status"], ["courier_id"], ["settlement_id"]],
+    index: [["status"]],
     checks: [
       "(status = 'delivered') = (delivered_at IS NOT NULL)",
       "status <> 'on_the_way' OR courier_id IS NOT NULL",
     ],
+    raw: whenSet("courier_id", "settlement_id"),
   },
   // reservations
   reservation: {
@@ -506,7 +523,8 @@ const TABLES = {
       appointment_id: optionalRef("scheduling_appointment"),
       order_id: optionalRef("restaurant_order"),
     },
-    index: [["starts_at"], ["contact_id"], ["order_id"]],
+    index: [["starts_at"], ["contact_id"]],
+    raw: whenSet("order_id"),
   },
   reservation_table: {
     columns: {
@@ -555,7 +573,8 @@ const TABLES = {
       reversed_at: optionalInstant,
       reverse_reason: text,
     },
-    index: [["date"], ["contact_id"], ["return_of_id"]],
+    index: [["date"]],
+    raw: whenSet("contact_id", "return_of_id"),
   },
   goods_line: {
     columns: {
@@ -575,7 +594,8 @@ const TABLES = {
       lot_id: optionalRef("stock_lot"),
       return_of_id: optionalRef("restaurant_goods_line"),
     },
-    index: [["goods_id"], ["material_id"], ["return_of_id"]],
+    index: [["goods_id"], ["material_id"]],
+    raw: whenSet("return_of_id"),
   },
   count: {
     columns: {
@@ -685,7 +705,8 @@ const TABLES = {
       delta: signed(),
       at: instant,
     },
-    index: [["contact_id", "rule_id"], ["order_id"], ["line_id"]],
+    index: [["contact_id", "rule_id"], ["order_id"]],
+    raw: whenSet("line_id"),
   },
 } satisfies Readonly<Record<string, SchemaTable>>;
 

@@ -80,7 +80,10 @@ type PrintJob = StationPrinter & {
   readonly station: string;
 };
 
-/** The dishes sent and not yet given, what was taken back of them taken off. */
+/**
+ * The open day's dishes sent and not yet given, what was taken back of them taken off. A place that
+ * cooks from its paper slips marks none of them; the day end clears them all.
+ */
 const BOARD_SQL = `SELECT * FROM (SELECT o.id AS orderId, o.no AS no, o.kind AS kind, s.id AS stationId,
     s.name AS station, s.target_min AS targetMin, l.id AS id, l.kitchen_name AS dish,
     l.portion AS portion, l.options_json AS options, l.note AS note, l.prep_status AS status,
@@ -91,9 +94,10 @@ const BOARD_SQL = `SELECT * FROM (SELECT o.id AS orderId, o.no AS no, o.kind AS 
       JOIN restaurant_table t ON t.id = m.table_id
       WHERE m.order_id = o.id AND m.released_at IS o.closed_at AND m.deleted_at IS NULL
       ORDER BY m.joined_at, m.id)) AS tables
-  FROM restaurant_order_line l JOIN restaurant_order o ON o.id = l.order_id
+  FROM restaurant_business_day d JOIN restaurant_order o ON o.business_day_id = d.id
+  JOIN restaurant_order_line l ON l.order_id = o.id
   JOIN restaurant_station s ON s.id = l.station_id
-  WHERE l.prep_status IN ('sent','ready') AND l.void_of_id IS NULL AND l.deleted_at IS NULL
+  WHERE d.status = 'open' AND d.deleted_at IS NULL AND l.prep_status IN ('sent','ready') AND l.void_of_id IS NULL AND l.deleted_at IS NULL
     AND o.status <> 'cancelled' AND (?1 IS NULL OR s.id = ?1))
   WHERE qty > 0 ORDER BY sentAt, orderId, stationId, sort, id`;
 

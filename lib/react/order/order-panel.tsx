@@ -25,6 +25,7 @@ import { Dash, Plus, ThreeDots } from "react-bootstrap-icons";
 
 import { useKeys } from "../keys";
 import { moneyText } from "../kit";
+import { PersonField } from "../parts/picker";
 import { StampStrip } from "../stamps";
 import type { Exception } from "./line-dialogs";
 import type { Move } from "./move-dialog";
@@ -408,6 +409,16 @@ const OrderPanel = ({
       {order.note !== "" && <Text>{`Not: ${order.note}`}</Text>}
       {has("loyalty") && order.contactId !== null && (
         <StampStrip contact={order.contactId} order={order} work={work} />
+      )}
+      {has("loyalty") && order.contactId === null && !leaves && (
+        // The guest at the counter gives a phone number while the dishes are typed.
+        <PersonField
+          label="Damga kartı için müşteri"
+          value={null}
+          onChange={(contactId) =>
+            void work.attempt("orders.update", { order: order.id, contactId })
+          }
+        />
       )}
       <ul className="restaurant-lines">
         {order.lines.map((line) => (

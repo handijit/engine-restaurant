@@ -73,7 +73,7 @@ it("fills a guest's card, and gives the gift of a full one (A3)", async () => {
   });
   const open = { kind: "counter", contactId: guest.id };
   place.pay(place.order({ product: coffee.id, qty: 9 * KG }, null, open));
-  const { id } = place.order({ product: cake.id }, null, open);
+  const { id } = place.order({ product: cake.id });
   const card = () =>
     place.call<{ cards: StampCard[] }>("loyalty.cards", { contact: guest.id })
       .cards[0];
@@ -81,6 +81,10 @@ it("fills a guest's card, and gives the gift of a full one (A3)", async () => {
 
   fireEvent.click(screen.getByRole("link", { name: "Satış" }));
   fireEvent.click(await screen.findByRole("radio", { name: /70,00/ }));
+  fireEvent.click(
+    await screen.findByRole("combobox", { name: "Damga kartı için müşteri" })
+  );
+  fireEvent.click(await screen.findByRole("option", { name: "Ece Kaya" }));
   await screen.findByText("Kahve kartı: 9 / 9 damga");
   await click("Ödülü ekle: Filtre kahve");
   expect((await inDialog()).queryByLabelText("Adet")).toBeNull();

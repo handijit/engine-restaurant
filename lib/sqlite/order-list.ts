@@ -31,7 +31,8 @@ const TABLES_SQL = `(SELECT group_concat(name, ' + ') FROM (SELECT t.name AS nam
   FROM restaurant_order_table s JOIN restaurant_table t ON t.id = s.table_id
   WHERE s.order_id = o.id AND s.deleted_at IS NULL AND s.released_at IS o.closed_at
   ORDER BY s.joined_at, s.id))`;
-const FROM = `FROM restaurant_order o JOIN restaurant_business_day d ON d.id = o.business_day_id
+// Read from the orders, whose own index has them in the list's order: a page of years is its rows only.
+const FROM = `FROM restaurant_order o LEFT JOIN restaurant_business_day d ON d.id = o.business_day_id
   LEFT JOIN party_contact c ON c.id = o.contact_id
   LEFT JOIN employee_staff e ON e.id = o.waiter_id LEFT JOIN party_contact w ON w.id = e.contact_id`;
 
@@ -66,10 +67,13 @@ const createOrderList =
     add("o.contact_id = ?", contact);
     if (status !== undefined) where.push(STATUS_SQL[status] as string);
     for (const word of searchWords(search)) {
+      // Who and which table are looked up once, not again for every order.
       where.push(
-        `(CAST(o.no AS TEXT) = ? OR c.search LIKE ? OR w.search LIKE ? OR EXISTS (SELECT 1
-          FROM restaurant_order_table s JOIN restaurant_table t ON t.id = s.table_id
-          WHERE s.order_id = o.id AND t.search LIKE ?))`
+        `(CAST(o.no AS TEXT) = ? OR o.contact_id IN (SELECT id FROM party_contact WHERE search LIKE ?)
+          OR o.waiter_id IN (SELECT x.id FROM employee_staff x JOIN party_contact y ON y.id = x.contact_id
+            WHERE y.search LIKE ?)
+          OR o.id IN (SELECT s.order_id FROM restaurant_order_table s
+            JOIN restaurant_table t ON t.id = s.table_id WHERE t.search LIKE ?))`
       );
       params.push(word, ...Array.from({ length: 3 }, () => `%${word}%`));
     }

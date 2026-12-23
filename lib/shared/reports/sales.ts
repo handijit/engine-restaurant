@@ -115,14 +115,16 @@ const dishes = defineReport({
   keywords: "en çok satan en az satan yemek içecek porsiyon kâr",
   source: (values) => ({
     sql: `SELECT *, net - cost AS profit FROM (
-        SELECT COALESCE(p.id, '') || l.portion AS id, COALESCE(p.name, l.name) AS name, l.portion AS portion,
-          COALESCE(g.name, '–') AS group_name, SUM(CASE l.is_comp WHEN 1 THEN 0 ELSE l.qty END) AS qty,
-          SUM(CASE l.is_comp WHEN 1 THEN l.qty ELSE 0 END) AS given,
-          SUM(${LINE_TOTAL}) AS total, SUM(${LINE_NET}) AS net,
-          SUM((SELECT SUM(k.cost) FROM restaurant_consumption k WHERE k.order_line_id = l.id)) AS cost
-        FROM ${PAID_ORDERS} JOIN ${LIVE_LINES} LEFT JOIN product_product p ON p.id = l.product_id
-        LEFT JOIN product_group g ON g.id = p.group_id
-        WHERE b.business_date BETWEEN ? AND ? GROUP BY 1)`,
+        SELECT COALESCE(s.product_id, '') || s.portion AS id, COALESCE(p.name, s.name) AS name, s.portion AS portion,
+          COALESCE(g.name, '–') AS group_name, s.qty AS qty, s.given AS given, s.total AS total, s.net AS net, s.cost AS cost
+        FROM (SELECT l.product_id AS product_id, l.portion AS portion, MAX(l.name) AS name,
+            SUM(CASE l.is_comp WHEN 1 THEN 0 ELSE l.qty END) AS qty,
+            SUM(CASE l.is_comp WHEN 1 THEN l.qty ELSE 0 END) AS given,
+            SUM(${LINE_TOTAL}) AS total, SUM(${LINE_NET}) AS net,
+            SUM((SELECT SUM(k.cost) FROM restaurant_consumption k WHERE k.order_line_id = l.id)) AS cost
+          FROM ${PAID_ORDERS} JOIN ${LIVE_LINES}
+          WHERE b.business_date BETWEEN ? AND ? GROUP BY l.product_id, l.portion) s
+        LEFT JOIN product_product p ON p.id = s.product_id LEFT JOIN product_group g ON g.id = p.group_id)`,
     params: [...periodDays(values)],
   }),
   rowKey: "id",

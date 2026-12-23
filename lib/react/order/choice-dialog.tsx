@@ -150,14 +150,15 @@ const ChoiceDialog = ({
   const { optionGroups, parts, portions } = card;
   const [portionId, setPortion] = useState(portions[0]?.id ?? "");
   const [options, setOptions] = useState<readonly string[]>([]);
-  // A part with one dish has it already.
+  // Each part starts with the first dish that is there: most guests take the menu as it is.
   const [dishes, setDishes] = useState<Readonly<Record<string, Dish>>>(() =>
     Object.fromEntries(
       parts.map(({ name, products }) => [
         name,
-        products.length === 1
-          ? { product: products[0]?.id ?? "", options: [] }
-          : NO_DISH,
+        {
+          product: products.find(({ isSoldOut }) => !isSoldOut)?.id ?? "",
+          options: [],
+        },
       ])
     )
   );
