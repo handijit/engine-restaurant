@@ -133,4 +133,4 @@ const createTill = (
 };
 
 export type { NewTender, TenderRow, Till };
-export { COURIER_OWNER, createTill };
+export { COURIER_OWNER, createTill, TENDER_OWNER };

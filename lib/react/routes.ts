@@ -2,7 +2,14 @@ import type { SettingsSectionId } from "@handijitcom/app-kit/react";
 
 type StaffTab = "active" | "left" | "all";
 type CashTab =
-  "orders" | "movements" | "invoices" | "tips" | "tenders" | "reasons";
+  | "orders"
+  | "movements"
+  | "claims"
+  | "invoices"
+  | "tips"
+  | "day-end"
+  | "tenders"
+  | "reasons";
 type PeopleTab = "customers" | "debtors" | "suppliers";
 type PersonTab = "summary" | "account" | "addresses" | "orders" | "stamps";
 type DeliveryTab =
@@ -70,6 +77,8 @@ type Route =
   | { readonly view: "people"; readonly tab?: PeopleTab }
   | { readonly view: "person"; readonly id: string; readonly tab?: PersonTab }
   | { readonly view: "cash"; readonly tab?: CashTab }
+  /** The open day being counted and closed. */
+  | { readonly view: "day-end" }
   /** An order as a paper: its lines, payments and what was given back of it. */
   | { readonly view: "order"; readonly id: string }
   | { readonly view: "invoice"; readonly id: string }

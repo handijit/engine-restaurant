@@ -90,7 +90,7 @@ const TOURS: readonly GuidedTour<Route>[] = [
         target: menu("Kasa"),
         title: "Kasa",
         content:
-          "Alınan ödemeler, kasa hareketleri, bahşiş ve faturalar. İade de siparişin buradaki sayfasından yapılır.",
+          "Alınan ödemeler, kasa hareketleri, bahşiş, faturalar ve gün sonu. İade de siparişin buradaki sayfasından yapılır.",
         placement: "right",
         route: { view: "cash" },
       },

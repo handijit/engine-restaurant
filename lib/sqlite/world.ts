@@ -37,6 +37,8 @@ import { createCounts } from "./counts";
 import type { Counts } from "./counts";
 import { createCouriers } from "./couriers";
 import type { Couriers } from "./couriers";
+import { createDayEnd } from "./day-end";
+import type { DayEnd } from "./day-end";
 import { createDeliveries } from "./deliveries";
 import type { Deliveries } from "./deliveries";
 import { createGoods } from "./goods";
@@ -110,6 +112,7 @@ type RestaurantWorld = EngineWorld & {
   readonly goods: Goods;
   readonly counts: Counts;
   readonly stamps: Stamps;
+  readonly dayEnd: DayEnd;
   /** The domain packages' services. */
   readonly services: RestaurantServices;
   /**
@@ -178,7 +181,7 @@ const createWorld = (
   const recipes = createRecipes(data, { days, now: clock.now, stockroom });
   const stamps = createStamps(data, { now: clock.now, orders });
   followers.push(["recipes", recipes.follow], ["loyalty", stamps.follow]);
-  return {
+  const world: Omit<RestaurantWorld, "dayEnd"> = {
     ...engine,
     definition,
     program,
@@ -224,6 +227,7 @@ const createWorld = (
       });
     },
   };
+  return { ...world, dayEnd: createDayEnd(world) };
 };
 
 export type { RestaurantWorld, WorldOptions };

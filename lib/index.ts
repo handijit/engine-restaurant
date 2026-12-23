@@ -3,6 +3,7 @@ export {
   CASH_ENTRIES,
   equalParts,
   TENDER_KINDS,
+  TILL_KINDS,
   TIP_RULES,
 } from "./shared/billing";
 export type { CashEntryKind, TenderKind, TipRule } from "./shared/billing";
@@ -13,6 +14,13 @@ export {
 } from "./shared/channels";
 export { nextBusinessDate, OPEN_DAY_WARNING_HOURS } from "./shared/day";
 export type { BusinessDayState } from "./shared/day";
+export type {
+  ClaimAccount,
+  DayBlocker,
+  DayEndRow,
+  DayFigures,
+  TodayView,
+} from "./shared/day-end";
 export {
   DELIVERY_STATUSES,
   DELIVERY_STEPS,
@@ -124,7 +132,9 @@ export { ADDRESS, CONTACT, CONTACT_KINDS } from "./shared/records/party";
 export type { ContactKindId } from "./shared/records/party";
 export { DUTIES, EMPLOYEE } from "./shared/records/staff";
 export type { Duty } from "./shared/records/staff";
-export { REPORT_GROUPS, REPORTS } from "./shared/reports";
+export type { ReportPorts } from "./shared/reports";
+export { reportGroups, restaurantReports } from "./shared/reports";
+export { stockStateSql } from "./shared/reports/stock";
 export { SETTING, SETTING_DEFAULTS } from "./shared/settings";
 export { ENGINE_TERMS } from "./shared/terms";
 export {

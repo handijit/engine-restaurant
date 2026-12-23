@@ -22,6 +22,7 @@ import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
 import { CampaignPage, CampaignsPage } from "./pages/CampaignPages";
 import { CountPage } from "./pages/CountPage";
+import { DayEndPage } from "./pages/DayEndPage";
 import { DeliveryPage } from "./pages/DeliveryPage";
 import { GoodsPage, ReceivePage } from "./pages/GoodsPages";
 import { KitchenPage } from "./pages/KitchenPage";
@@ -226,6 +227,8 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
+      case "day-end":
+        return <DayEndPage />;
       case "order":
         return <OrderPage key={route.id} id={route.id} />;
       case "invoice":

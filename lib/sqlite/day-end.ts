@@ -1,0 +1,347 @@
+import type { JsonValue } from "@handijitcom/data";
+import { createStore } from "@handijitcom/data/sqlite";
+import type { Kurus } from "@handijitcom/decimal";
+import type { SessionId, SessionSummary } from "@handijitcom/domain-treasury";
+import {
+  sessionPrintData,
+  treasuryTemplates,
+} from "@handijitcom/domain-treasury";
+import {
+  omit,
+  OUTPUT,
+  OUTPUT_NAMES,
+  restaurantError,
+} from "@handijitcom/engine-restaurant";
+import type {
+  DayBlocker,
+  DayEndRow,
+  DayFigures,
+} from "@handijitcom/engine-restaurant";
+
+import { createDeliveryList } from "./delivery-list";
+import { RESTAURANT_TABLE } from "./schema";
+import { TILL_KINDS } from "./services";
+import type { RestaurantWorld } from "./world";
+
+type Compared = {
+  readonly label: string;
+  readonly expected: number;
+};
+type Reported = Compared & { readonly reported: number };
+type Line = { readonly label: string; readonly amount: Kurus };
+
+/** The day as the closing's steps show it (`CashCloseWizard`). */
+type OpenDay = {
+  readonly tills: readonly {
+    readonly accountId: string;
+    readonly summary: SessionSummary;
+    readonly comparisons: readonly Compared[];
+    readonly lines: readonly Line[];
+    readonly sales: readonly Line[];
+  }[];
+  readonly blockers: readonly DayBlocker[];
+};
+type Closing = {
+  readonly sessionId: string;
+  readonly counted: number;
+  readonly comparisons: readonly Omit<Reported, "expected">[];
+  readonly note: string | null;
+};
+type DayEnd = {
+  readonly figures: (day: string) => DayFigures;
+  /** What stands open now: orders on no packet, and what they come to. */
+  readonly openOrders: () => {
+    readonly count: number;
+    readonly amount: number;
+  };
+  /** The orders that leave the place and are not there yet. */
+  readonly packets: () => number;
+  readonly read: () => OpenDay;
+  /** Closes the open day with its till's count; answers the day. */
+  readonly close: (closing: Closing) => string;
+  readonly list: (page: {
+    /** A part of the date as it is shown: `22.12.2026`. */
+    readonly search: string;
+    readonly offset: number;
+    readonly limit: number;
+  }) => {
+    readonly rows: readonly DayEndRow[];
+    readonly total: number;
+  };
+};
+
+/** The receipts of the cash register, typed in from its Z report. */
+const Z_REPORT = "Yazarkasa Z toplamı";
+const NO_DAY = "Kapatılacak gün yok; ilk satışla yeni gün açılır.";
+
+const LINE_TOTAL =
+  "CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END";
+
+/** Gün sonu: what is in its way, the till's count and the day as it was then. */
+const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
+  const {
+    clock,
+    couriers,
+    data,
+    days,
+    outputs,
+    program,
+    services: { treasury },
+    till,
+    tips,
+  } = world;
+  const { db } = data;
+  const store = createStore<{
+    readonly id: string;
+    readonly version: number;
+    readonly session_id: SessionId;
+    readonly totals_json: string;
+  }>(data, RESTAURANT_TABLE.business_day);
+  const { list: packetList } = createDeliveryList(data, clock.now);
+
+  const sumOf = (sql: string, day: string): number =>
+    (db.prepare(sql).get(day) as { amount: number }).amount;
+  /** What the day was paid with, the tips left out or, as a slip says it, in it. */
+  const paid = (day: string, of: string, kinds: readonly string[]) =>
+    db
+      .prepare(
+        `SELECT t.name AS label, SUM(${of}) AS amount FROM restaurant_payment y
+          JOIN restaurant_tender t ON t.id = y.tender_id
+          WHERE y.business_day_id = ? AND t.kind IN (${kinds.map((kind) => `'${kind}'`).join()})
+          GROUP BY t.id HAVING SUM(${of}) <> 0 ORDER BY t.sort, t.id`
+      )
+      .all(day) as Line[];
+  const figures: DayEnd["figures"] = (day) => {
+    const row = db
+      .prepare(
+        `SELECT COUNT(DISTINCT CASE WHEN o.refund_of_id IS NULL THEN o.id END) AS orders,
+            COALESCE(SUM(${LINE_TOTAL}), 0) AS sales,
+            COALESCE(SUM(CASE WHEN o.refund_of_id IS NULL AND l.is_comp = 0 THEN l.discount END), 0) AS discount,
+            COALESCE(SUM(CASE WHEN o.refund_of_id IS NULL AND l.is_comp = 1 THEN l.amount END), 0) AS comp,
+            0 - COALESCE(SUM(CASE WHEN o.refund_of_id IS NOT NULL THEN ${LINE_TOTAL} END), 0) AS refunds
+          FROM restaurant_order o JOIN restaurant_order_line l ON l.order_id = o.id AND l.deleted_at IS NULL
+          WHERE o.business_day_id = ? AND o.status = 'paid' AND o.deleted_at IS NULL`
+      )
+      .get(day) as Omit<DayFigures, "byTender" | "tips" | "voids">;
+    return {
+      ...row,
+      voids: sumOf(
+        `SELECT COALESCE(SUM(amount), 0) AS amount FROM restaurant_audit_event
+          WHERE business_day_id = ? AND action IN ('void', 'cancel')`,
+        day
+      ),
+      tips: sumOf(
+        "SELECT COALESCE(SUM(tip), 0) AS amount FROM restaurant_payment WHERE business_day_id = ?",
+        day
+      ),
+      byTender: paid(day, "y.amount", [
+        "cash",
+        "card",
+        "transfer",
+        "meal_card",
+        "credit",
+      ]),
+    };
+  };
+  const openOrders: DayEnd["openOrders"] = () =>
+    db
+      .prepare(
+        `SELECT COUNT(*) AS count, COALESCE(SUM((SELECT SUM(${LINE_TOTAL}) FROM restaurant_order_line l
+            WHERE l.order_id = o.id AND l.deleted_at IS NULL)), 0) AS amount
+          FROM restaurant_order o WHERE o.closed_at IS NULL AND o.deleted_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM restaurant_delivery d WHERE d.order_id = o.id
+              AND d.status IN ('waiting', 'on_the_way') AND d.deleted_at IS NULL)`
+      )
+      .get() as { count: number; amount: number };
+  const packets = (): number =>
+    (["new", "preparing", "on_the_way"] as const)
+      .flatMap((tab) => packetList({ tab, limit: 500 }).rows)
+      .filter(({ status }) => status !== "returned").length;
+  const blockers = (): readonly DayBlocker[] => {
+    const { count } = openOrders();
+    const waiting = packets();
+    const owing = couriers
+      .state()
+      .couriers.filter(({ cash, delivered }) => cash !== 0 || delivered > 0)
+      .map(({ name }) => name);
+    return [
+      ...(count === 0
+        ? []
+        : [
+            {
+              action: "orders" as const,
+              text: `${String(count)} açık ${program.term("order").toLocaleLowerCase("tr")} var; ödemesini alın ya da iptal edin.`,
+            },
+          ]),
+      ...(waiting === 0
+        ? []
+        : [
+            {
+              action: "deliveries" as const,
+              text: `${String(waiting)} paket teslim edilmedi; teslim edildi ya da döndü olarak işaretleyin.`,
+            },
+          ]),
+      ...(owing.length === 0
+        ? []
+        : [
+            {
+              action: "couriers" as const,
+              text: `Kurye hesabı kapanmadı: ${owing.join(", ")}.`,
+            },
+          ]),
+    ];
+  };
+  const openDay = (): string => {
+    const { open } = days.state();
+    if (open === null) throw restaurantError("WRONG_STATUS", NO_DAY);
+    return open.id;
+  };
+  const compared = (day: string): readonly Compared[] => {
+    const { sales } = figures(day);
+    return [
+      ...paid(day, "y.amount + y.tip", ["card", "meal_card"]).map(
+        ({ amount, label }) => ({ label, expected: amount })
+      ),
+      ...(sales === 0 ? [] : [{ label: Z_REPORT, expected: sales }]),
+    ];
+  };
+
+  const templates = treasuryTemplates();
+  outputs.register({
+    code: OUTPUT.dayEnd,
+    layouts: { "receipt-80": templates.closingRoll, A4: templates.closing },
+    title: (day) => {
+      const { closingDate } = treasury.sessionSummary(
+        (store.get(day) as { session_id: SessionId }).session_id
+      ).session;
+      return `${OUTPUT_NAMES[OUTPUT.dayEnd] as string} ${(closingDate as string).split("-").reverse().join(".")}`;
+    },
+    data: (day, company) => {
+      const { session_id, totals_json } = store.get(day) as {
+        session_id: SessionId;
+        totals_json: string;
+      };
+      const said = JSON.parse(totals_json) as DayFigures;
+      const line = (label: string, amount: number) =>
+        amount === 0 ? [] : [{ label, amount }];
+      return sessionPrintData(treasury.sessionSummary(session_id), {
+        company,
+        kinds: TILL_KINDS,
+        lines: [
+          { label: "Satış (KDV dahil)", amount: said.sales },
+          ...said.byTender.map(({ amount, label }) => ({
+            label: `Satış, ${label}`,
+            amount,
+          })),
+          ...line("İade edilen", said.refunds),
+          ...line("İndirim", said.discount),
+          ...line("İkram", said.comp),
+          ...line("İptal", said.voids),
+          ...line("Bahşiş (satışa girmez)", said.tips),
+        ],
+      });
+    },
+    frozen: () => true,
+  });
+
+  return {
+    figures,
+    openOrders,
+    packets,
+    read: () => {
+      const day = openDay();
+      const account = till.cash();
+      const { byTender } = figures(day);
+      const waiting = tips.waiting();
+      return {
+        tills: [
+          {
+            accountId: account.id,
+            summary: treasury.sessionSummary(
+              (treasury.currentSession(account.id) as { id: SessionId }).id
+            ),
+            comparisons: compared(day),
+            lines:
+              waiting === 0
+                ? []
+                : [{ label: "Dağıtılacak bahşiş", amount: waiting as Kurus }],
+            sales: byTender as readonly Line[],
+          },
+        ],
+        blockers: blockers(),
+      };
+    },
+    close: ({ comparisons, counted, note, sessionId }) => {
+      const id = openDay();
+      const [blocker] = blockers();
+      if (blocker !== undefined) throw restaurantError("BLOCKED", blocker.text);
+      const { date } = days.need();
+      const expected = compared(id);
+      const reported = comparisons.flatMap(({ label, reported: said }) =>
+        expected
+          .filter((each) => each.label === label)
+          .map((each) => ({ ...each, reported: said }))
+      );
+      // The couriers have handed all over: their accounts close empty, with the till.
+      const ofCouriers = treasury
+        .listAccounts({ kind: "cash" })
+        .filter(({ ownerType }) => ownerType !== null)
+        .flatMap((account) => treasury.currentSession(account.id) ?? []);
+      treasury.closeSessions([
+        {
+          sessionId: sessionId as SessionId,
+          date,
+          counted: counted as Kurus,
+          comparisons: reported as never,
+          note,
+        },
+        ...ofCouriers.map((session) => ({
+          sessionId: session.id,
+          date,
+          counted: 0 as Kurus,
+        })),
+      ]);
+      const { version } = store.get(id) as { version: number };
+      store.update(id, version, {
+        status: "closed",
+        closed_at: clock.now(),
+        session_id: sessionId as SessionId,
+        totals_json: { ...figures(id) } as unknown as JsonValue,
+      } as never);
+      outputs.render({ output: OUTPUT.dayEnd, record: id });
+      return id;
+    },
+    list: ({ limit, offset, search }) => {
+      const from = `FROM restaurant_business_day d JOIN treasury_session s ON s.id = d.session_id
+        WHERE d.status = 'closed' AND d.deleted_at IS NULL
+          AND strftime('%d.%m.%Y', d.business_date) LIKE '%' || ? || '%'`;
+      return {
+        total: (
+          db.prepare(`SELECT COUNT(*) AS total ${from}`).get(search) as {
+            total: number;
+          }
+        ).total,
+        rows: (
+          db
+            .prepare(
+              `SELECT d.id AS id, d.business_date AS date, d.closed_at AS closedAt, d.totals_json AS totals,
+                  s.expected AS expected, s.counted AS counted, s.difference AS difference, COALESCE(s.note, '') AS note
+                ${from} ORDER BY d.business_date DESC LIMIT ? OFFSET ?`
+            )
+            .all(search, limit, offset) as (Omit<
+            DayEndRow,
+            "orders" | "sales"
+          > & {
+            totals: string;
+          })[]
+        ).map((row) => {
+          const { orders, sales } = JSON.parse(row.totals) as DayFigures;
+          return { ...omit(row, "totals"), orders, sales };
+        }),
+      };
+    },
+  };
+};
+
+export type { DayEnd };
+export { createDayEnd, Z_REPORT };

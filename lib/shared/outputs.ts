@@ -12,6 +12,7 @@ const OUTPUT = Object.freeze({
   countSheet: "count-sheet",
   recipeCard: "recipe-card",
   toBuy: "to-buy",
+  dayEnd: "cash-close",
 } as const);
 
 /** Each output's name, on screen and as a file, by the code a page asks for it with. */
@@ -28,6 +29,7 @@ const OUTPUT_NAMES: Readonly<Record<string, string>> = Object.freeze({
   [OUTPUT.countSheet]: "Sayım listesi",
   [OUTPUT.recipeCard]: "Reçete kartı",
   [OUTPUT.toBuy]: "Alınacaklar listesi",
+  [OUTPUT.dayEnd]: "Gün sonu tutanağı",
 });
 
 export { OUTPUT, OUTPUT_NAMES };

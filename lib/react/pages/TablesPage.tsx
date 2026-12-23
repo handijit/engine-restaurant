@@ -36,7 +36,7 @@ import type { StatusTone } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
-import { moneyText, useRun } from "../kit";
+import { minutesText, moneyText, useRun } from "../kit";
 import { FloorPlan } from "../parts/floor-plan";
 import { RemoveButton } from "../parts/remove-button";
 import type { Route } from "../routes";
@@ -312,11 +312,6 @@ const toneOf = ({ order }: PlanTable): StatusTone =>
           ? "success"
           : "info";
 
-const lasted = (minutes: number): string =>
-  minutes < 60
-    ? `${String(minutes)} dk`
-    : `${String(Math.floor(minutes / 60))} sa ${String(minutes % 60)} dk`;
-
 /** What stands under a table's name: how many it seats, or what is open on it. */
 const detailOf = ({ capacity, order, reserved }: PlanTable): ReactElement =>
   order === null ? (
@@ -338,7 +333,7 @@ const detailOf = ({ capacity, order, reserved }: PlanTable): ReactElement =>
         : order.hasReady
           ? "Yemeği hazır"
           : reserved === null
-            ? lasted(order.minutes)
+            ? minutesText(order.minutes)
             : `Rezerve ${reserved.at}`}
     </>
   );

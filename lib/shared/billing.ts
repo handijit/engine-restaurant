@@ -37,4 +37,33 @@ const equalParts = (amount: number, parts: number): readonly number[] => {
 };
 
 export type { CashEntryKind, TenderKind, TipRule };
-export { CASH_ENTRIES, equalParts, TENDER_KINDS, TIP_RULES };
+/** What a till does here beside what every till does. */
+const TILL_KINDS = Object.freeze(
+  (
+    [
+      ["sale", "Satış", "in", true],
+      ["sale_return", "Satış iadesi", "out", true],
+      // A tip is the staff's money in the till: no sale, no income.
+      ["tip", "Bahşiş", "in", false],
+      ["tip_return", "Bahşiş ödemesi", "out", false],
+      ["cash_in", "Kasaya para koyma", "in", false],
+      ["cash_out", "Kasadan para alma", "out", false],
+      // What a courier takes from the till and hands over to it: two sides of one move.
+      ["courier_float", "Kuryeye para üstü", "out", false],
+      ["courier_float_in", "Kasadan alınan para üstü", "in", false],
+      ["courier_handover", "Kasaya teslim", "out", false],
+      ["courier_handover_in", "Kuryeden teslim alınan", "in", false],
+      ["courier_short", "Kurye hesabı eksiği", "out", true],
+      ["courier_over", "Kurye hesabı fazlası", "in", true],
+    ] as const
+  ).map(([id, label, sign, pnl]) => ({
+    id,
+    label,
+    sign,
+    manual: true,
+    internal: false,
+    pnl,
+  }))
+);
+
+export { CASH_ENTRIES, equalParts, TENDER_KINDS, TILL_KINDS, TIP_RULES };

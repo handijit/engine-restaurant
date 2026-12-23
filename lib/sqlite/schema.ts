@@ -47,7 +47,6 @@ const {
   optionalId,
   optionalInstant,
   optionalRef,
-  optionalScaled,
   optionalWhole,
   quantity,
   ref,
@@ -98,9 +97,8 @@ const TABLES = {
       closed_at: optionalInstant,
       // What the closing counted, as it was then.
       totals_json: object,
-      fiscal_z_amount: optionalScaled("kurus"),
-      fiscal_z_no: text,
-      pos_total: optionalScaled("kurus"),
+      // The till's own closing, its count in it.
+      session_id: optionalRef("treasury_session"),
     },
     unique: [["business_date"]],
     // One day is open at a time.

@@ -29,7 +29,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ActionDialog } from "../action-dialog";
-import { moneyText } from "../kit";
+import { minutesText, moneyText } from "../kit";
 import type { Frame } from "../use-listed";
 
 type Share = TipState["shares"][number];
@@ -224,14 +224,7 @@ const TipsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                       key: "hours",
                       label: "Çalıştığı süre",
                       render: ({ minutes }) =>
-                        minutes === null
-                          ? "–"
-                          : [
-                              `${String(Math.floor(minutes / 60))} sa`,
-                              ...(minutes % 60 === 0
-                                ? []
-                                : [`${String(minutes % 60)} dk`]),
-                            ].join(" "),
+                        minutes === null ? "–" : minutesText(minutes),
                     },
                     {
                       key: "amount",

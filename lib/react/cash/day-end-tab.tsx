@@ -1,0 +1,133 @@
+import { formatDay } from "@handijitcom/app-kit";
+import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
+import { ListPage, useNavigation } from "@handijitcom/app-kit/react";
+import { OUTPUT } from "@handijitcom/engine-restaurant";
+import type {
+  BusinessDayState,
+  DayEndRow,
+} from "@handijitcom/engine-restaurant";
+import { Button, DataTable, UISize, UIVariant } from "@handijitcom/ui";
+import type { ReactElement } from "react";
+
+import { usePrintPaper } from "../devices";
+import { moneyText, timeText } from "../kit";
+import type { Route } from "../routes";
+import { useListed } from "../use-listed";
+import type { Frame } from "../use-listed";
+
+const differenceText = (amount: number): string =>
+  amount === 0
+    ? "Fark yok"
+    : amount > 0
+      ? `Fazla ${moneyText(amount)}`
+      : `Eksik ${moneyText(0 - amount)}`;
+
+/** Gün sonu: the open day's end, and the days closed before with their papers. */
+const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
+  const { call } = useEngine();
+  const printPaper = usePrintPaper();
+  const navigation = useNavigation<Route>();
+  const list = useListed<DayEndRow>("treasury.session.list", {
+    noun: "gün",
+    placeholder: "Tarih ara (22.12.2026)",
+  });
+  const day = useLoad(
+    () => call<BusinessDayState>("core.businessDay.state"),
+    []
+  );
+  const open = day.data?.open ?? null;
+  return (
+    <ListPage
+      {...frame}
+      {...list.page}
+      {...(day.data === null
+        ? {}
+        : {
+            subtitle:
+              open === null
+                ? "Açık gün yok; yeni gün ilk satışla açılır."
+                : `Açık gün: ${formatDay(open.date)}`,
+          })}
+      primaryAction={{
+        label: "Gün sonu yap",
+        isWrite: true,
+        onClick: () => navigation.navigate({ view: "day-end" }),
+      }}
+      empty={{
+        title: "Henüz kapanmış gün yok.",
+        description:
+          "Günün sonunda kasayı sayıp günü kapatın; tutanağı burada saklanır.",
+      }}
+    >
+      <DataTable<DayEndRow>
+        label="Kapanan günler"
+        rows={[...list.rows]}
+        getRowKey={({ id }) => id}
+        columns={[
+          {
+            key: "date",
+            label: "Gün",
+            isAlwaysVisible: true,
+            render: ({ date }) => formatDay(date),
+          },
+          {
+            key: "closed",
+            label: "Kapanış",
+            render: ({ closedAt }) => timeText(closedAt),
+          },
+          {
+            key: "sales",
+            label: "Satış",
+            isMoney: true,
+            isAlwaysVisible: true,
+            render: ({ sales }) => moneyText(sales),
+          },
+          {
+            key: "expected",
+            label: "Kasada olması gereken",
+            isMoney: true,
+            render: ({ expected }) => moneyText(expected),
+          },
+          {
+            key: "counted",
+            label: "Sayılan",
+            isMoney: true,
+            render: ({ counted }) => moneyText(counted),
+          },
+          {
+            key: "difference",
+            label: "Fark",
+            isMoney: true,
+            render: ({ difference }) => differenceText(difference),
+          },
+          {
+            key: "note",
+            label: "Not",
+            render: ({ note }) => (note === "" ? "–" : note),
+          },
+          {
+            key: "act",
+            srLabel: "İşlemler",
+            align: "end",
+            isPrintHidden: true,
+            render: ({ date, id }) => (
+              <Button
+                type="button"
+                size={UISize.SMALL}
+                variant={UIVariant.GHOST}
+                aria-label={`Tutanağı yazdır: ${formatDay(date)}`}
+                onClick={() =>
+                  void printPaper({ output: OUTPUT.dayEnd, record: id })
+                }
+              >
+                Tutanak
+              </Button>
+            ),
+          },
+        ]}
+      />
+    </ListPage>
+  );
+};
+
+export { DayEndTab };

@@ -19,7 +19,7 @@ import {
 import type { FC, ReactElement } from "react";
 
 import { usePrintSlips } from "../devices";
-import { useRun } from "../kit";
+import { minutesText, useRun } from "../kit";
 import type { Page as Rows } from "../kit";
 import type { Route } from "../routes";
 import { useRepeat } from "../use-repeat";
@@ -58,7 +58,7 @@ const Card = ({
         >
           {cooking.length === 0
             ? "Hazır"
-            : `${String(minutes)} dk${isLate ? ", gecikti" : ""}`}
+            : `${minutesText(minutes)}${isLate ? ", gecikti" : ""}`}
         </StatusBadge>
       </header>
       <ul>

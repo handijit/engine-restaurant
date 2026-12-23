@@ -79,7 +79,7 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
   cash: {
     label: "Kasa",
     route: { view: "cash" },
-    matches: ["order", "invoice"],
+    matches: ["order", "invoice", "day-end"],
     icon: <CashStack />,
   },
   staff: { label: "Personel", route: { view: "staff" }, icon: <People /> },

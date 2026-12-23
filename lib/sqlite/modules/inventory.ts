@@ -21,6 +21,7 @@ import {
   qtyText,
   restaurantError,
   STOCK_STATES,
+  stockStateSql,
 } from "@handijitcom/engine-restaurant";
 import type {
   GoodsRowView,
@@ -95,12 +96,7 @@ const materialRecord = ({
   );
   const useOf = (material: string): string | undefined =>
     (usedIn.get(material) as { name: string } | undefined)?.name;
-  const state = (): string => `CASE WHEN f.is_made = 1 THEN 'made'
-    WHEN EXISTS (SELECT 1 FROM stock_balance b JOIN stock_lot l ON l.id = b.lot_key
-      WHERE b.variant_id = v.id AND b.quantity > 0 AND l.expires_on < '${clock.today()}') THEN 'expired'
-    WHEN COALESCE(s.quantity, 0) <= 0 AND (o.min_qty IS NOT NULL OR EXISTS (
-      SELECT 1 FROM stock_movement m WHERE m.variant_id = v.id)) THEN 'out'
-    WHEN COALESCE(s.quantity, 0) <= o.min_qty THEN 'critical' ELSE 'enough' END`;
+  const state = (): string => stockStateSql(clock.today());
   const view = tableView(data, {
     table: PRODUCT_MODULE.tables.find(
       ({ name }) => name === "product_product"

@@ -7,7 +7,8 @@ import {
   MODULE_LIST,
   OUTPUT_NAMES,
   RECORDS,
-  REPORTS,
+  reportGroups,
+  restaurantReports,
   SERVICE_RECORDS,
   SETTING_DEFAULTS,
   RESTAURANT_CHANNELS,
@@ -94,7 +95,18 @@ describe("the engine's lists", () => {
   it("puts every record and report in a module of the engine", () => {
     for (const { module } of [...RECORDS, ...SERVICE_RECORDS])
       expect(MODULE_LIST).toContain(module);
-    for (const { group } of REPORTS) expect(MODULE_LIST).toContain(group);
+    const term = (key: string): string => key;
+    const groups = reportGroups(term).map(({ id }) => id);
+    for (const group of groups) expect(MODULE_LIST).toContain(group);
+    const reports = restaurantReports({
+      term,
+      today: () => "2026-12-22",
+      dishCosts: () => [],
+      variance: () => [],
+    });
+    expect([...new Set(reports.map(({ group }) => group))].sort()).toEqual(
+      [...groups].sort()
+    );
   });
 
   it("has a default for every message text, with only the marks the text fills", () => {

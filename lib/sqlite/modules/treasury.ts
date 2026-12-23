@@ -18,14 +18,16 @@ import type {
   CashEntryKind,
   CashMovement,
   CashState,
+  ClaimAccount,
   TenderChoice,
 } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
-import { chosen, day, id, kurus, nothing, written } from "../input";
+import { chosen, day, id, kurus, money, nothing, written } from "../input";
 import { freeKey } from "../names";
 import { RESTAURANT_TABLE } from "../schema";
 import { TILL_KINDS } from "../services";
+import { TENDER_OWNER } from "../till";
 import type { RestaurantWorld } from "../world";
 
 /** The name of every kind of movement: the package's own, and what a till does here. */
@@ -111,6 +113,7 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
     audit,
     bridge,
     data,
+    dayEnd,
     days,
     operations,
     outputs,
@@ -254,6 +257,80 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
           treasury.takeBack(row.id, { date: days.need().date, reason });
           return {};
         },
+      }),
+      // What the cards' companies still owe, one account a way to pay.
+      "treasury.claims": operation({
+        input: nothing,
+        run: (): readonly ClaimAccount[] =>
+          treasury
+            .listAccounts({ kind: "pos" })
+            .filter(({ ownerType }) => ownerType === TENDER_OWNER)
+            .map(({ balance, id: account, name }) => ({
+              account,
+              name,
+              balance,
+              rows: treasury.posPending(account).map((row) => ({
+                id: row.movementId,
+                date: row.date,
+                amount: row.amount,
+                commission: row.expectedCommission,
+                description: row.description ?? "",
+              })),
+            }))
+            .filter(({ balance, rows }) => balance !== 0 || rows.length > 0),
+      }),
+      "treasury.claims.settle": operation({
+        input: z.object({
+          account: id,
+          movements: z.array(id).min(1, "Yatan ödemeleri seçin.").max(5_000),
+          commission: money,
+          date: day,
+        }),
+        write: true,
+        run: ({ account, commission, date, movements }) => {
+          const { net } = treasury.settlePos({
+            posAccountId: account as never,
+            movementIds: movements as never,
+            bankAccountId: treasury.accountFor({ method: "wire_transfer" }).id,
+            commission: commission as Kurus,
+            date,
+          });
+          return { net };
+        },
+      }),
+      // Asking opens the till's day: a day of cards alone is counted too.
+      "treasury.session.read": operation({
+        input: nothing,
+        write: true,
+        run: dayEnd.read,
+      }),
+      "treasury.session.close": operation({
+        input: z.object({
+          counts: z
+            .array(
+              z.object({
+                sessionId: id,
+                counted: money,
+                comparisons: z
+                  .array(z.object({ label: z.string(), reported: money }))
+                  .default([]),
+                note: z.string().trim().max(300).nullable().default(null),
+              })
+            )
+            .length(1),
+        }),
+        write: true,
+        run: ({ counts }) => ({
+          id: dayEnd.close(counts[0] as (typeof counts)[number]),
+        }),
+      }),
+      "treasury.session.list": operation({
+        input: z.object({
+          search: z.string().trim().max(20).default(""),
+          offset: z.number().int().min(0).default(0),
+          limit: z.number().int().min(1).max(500).default(100),
+        }),
+        run: dayEnd.list,
       }),
       "treasury.drawer.open": operation({
         input: chosen,

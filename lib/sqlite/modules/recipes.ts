@@ -215,6 +215,78 @@ const createDishes = ({
   return { costed, dish, portions };
 };
 
+/** What the materials' recipes say was used in the days, and what is really gone. */
+const varianceOf = (
+  { data: { db }, stockroom }: RestaurantWorld,
+  from: string,
+  to: string
+): readonly VarianceRow[] =>
+  (
+    db
+      .prepare(
+        `SELECT p.id AS id, p.name AS name, u.symbol AS unit,
+                    COALESCE((SELECT SUM(k.qty) FROM restaurant_consumption k
+                      JOIN restaurant_business_day d ON d.id = k.business_day_id
+                      WHERE k.material_id = p.id AND d.business_date BETWEEN ?1 AND ?2), 0) AS planned,
+                    COALESCE((SELECT -SUM(m.direction * m.quantity) FROM stock_movement m
+                      WHERE m.variant_id = v.id AND m.kind = 'scrap' AND m.date BETWEEN ?1 AND ?2), 0) AS waste,
+                    COALESCE((SELECT -SUM(m.direction * m.quantity) FROM stock_movement m
+                      WHERE m.variant_id = v.id AND m.kind IN ('count_surplus','count_shortage')
+                        AND m.date BETWEEN ?1 AND ?2), 0) AS missing
+                  FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
+                  JOIN product_unit u ON u.id = p.base_unit_id
+                  JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
+                  WHERE f.is_made = 0 AND f.deleted_at IS NULL ORDER BY p.name_sort, p.id`
+      )
+      .all(from, to) as Omit<VarianceRow, "actual" | "value">[]
+  )
+    .filter(
+      ({ missing, planned, waste }) =>
+        planned !== 0 || waste !== 0 || missing !== 0
+    )
+    .map((row) => ({
+      ...row,
+      actual: row.planned + row.waste + row.missing,
+      value: stockroom.worth(stockroom.material(row.id), row.missing),
+    }));
+
+/** Every dish's portions, each with its price and what it costs by its recipe. */
+const dishCosts = (world: RestaurantWorld): readonly object[] => {
+  const { costed, portions } = createDishes(world);
+  return (
+    world.data.db
+      .prepare(
+        `SELECT p.id AS id, p.name AS name, p.vat_rate AS vatRate, COALESCE(g.name, '–') AS "group"
+          FROM restaurant_product_profile f JOIN product_product p ON p.id = f.product_id
+          LEFT JOIN product_group g ON g.id = p.group_id
+          WHERE f.is_menu = 0 AND f.deleted_at IS NULL AND p.deleted_at IS NULL
+            AND p.status = 'active' ORDER BY p.name_sort, p.id`
+      )
+      .all() as {
+      id: string;
+      name: string;
+      vatRate: number;
+      group: string;
+    }[]
+  ).flatMap(({ group, id: product, name, vatRate }) =>
+    portions(product).map((portion) => {
+      const { cost, ratio } = costed(product, vatRate, portion);
+      const net = shareOf(portion.price, ONE, ONE + vatRate);
+      return {
+        id: portion.id,
+        name,
+        portion: portion.name,
+        group,
+        price: portion.price,
+        net,
+        cost,
+        profit: cost === null ? null : net - cost,
+        ratio,
+      };
+    })
+  );
+};
+
 /** `recipes`: what a dish is made of, what it costs, and what was used against it. */
 const recipesModule = (world: RestaurantWorld): OperationTable => {
   const { bridge, data, operations, stockroom } = world;
@@ -375,37 +447,10 @@ const recipesModule = (world: RestaurantWorld): OperationTable => {
       "recipes.variance": operation({
         input: z.object({ from: day, to: day }),
         run: ({ from, to }): readonly VarianceRow[] =>
-          (
-            db
-              .prepare(
-                `SELECT p.id AS id, p.name AS name, u.symbol AS unit,
-                    COALESCE((SELECT SUM(k.qty) FROM restaurant_consumption k
-                      JOIN restaurant_business_day d ON d.id = k.business_day_id
-                      WHERE k.material_id = p.id AND d.business_date BETWEEN ?1 AND ?2), 0) AS planned,
-                    COALESCE((SELECT -SUM(m.direction * m.quantity) FROM stock_movement m
-                      WHERE m.variant_id = v.id AND m.kind = 'scrap' AND m.date BETWEEN ?1 AND ?2), 0) AS waste,
-                    COALESCE((SELECT -SUM(m.direction * m.quantity) FROM stock_movement m
-                      WHERE m.variant_id = v.id AND m.kind IN ('count_surplus','count_shortage')
-                        AND m.date BETWEEN ?1 AND ?2), 0) AS missing
-                  FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
-                  JOIN product_unit u ON u.id = p.base_unit_id
-                  JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
-                  WHERE f.is_made = 0 AND f.deleted_at IS NULL ORDER BY p.name_sort, p.id`
-              )
-              .all(from, to) as Omit<VarianceRow, "actual" | "value">[]
-          )
-            .filter(
-              ({ missing, planned, waste }) =>
-                planned !== 0 || waste !== 0 || missing !== 0
-            )
-            .map((row) => ({
-              ...row,
-              actual: row.planned + row.waste + row.missing,
-              value: stockroom.worth(stockroom.material(row.id), row.missing),
-            })),
+          varianceOf(world, from, to),
       }),
     }),
   };
 };
 
-export { createDishes, recipesModule };
+export { createDishes, dishCosts, recipesModule, varianceOf };

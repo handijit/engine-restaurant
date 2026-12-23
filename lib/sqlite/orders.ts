@@ -1051,7 +1051,13 @@ const createOrders = (
       audit.write({
         action: "discount",
         orderId: id,
-        amount: wanted,
+        // A changed discount adds its difference: the day's events sum to what was given.
+        amount:
+          wanted -
+          kept.reduce(
+            (sum, each) => sum + each.discount - each.campaign_amount,
+            0
+          ),
         reason,
         note: given?.note ?? (wanted === 0 ? "İndirim kaldırıldı" : ""),
         staffId: order.waiter_id,

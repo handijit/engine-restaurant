@@ -35,8 +35,14 @@ const dishes = (where: string): string =>
     AND l.qty + COALESCE((SELECT SUM(v.qty) FROM restaurant_order_line v
       WHERE v.void_of_id = l.id AND v.deleted_at IS NULL), 0) > 0)`;
 
+/** Called off: cancelled, or given back whole before it arrived. */
+const OFF_SQL = `(o.status = 'cancelled' OR (d.status <> 'delivered'
+  AND EXISTS (SELECT 1 FROM restaurant_order b WHERE b.refund_of_id = o.id)
+  AND (SELECT COALESCE(SUM(CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END), 0)
+    FROM restaurant_order_line l JOIN restaurant_order b ON b.id = l.order_id
+    WHERE (b.id = o.id OR b.refund_of_id = o.id) AND l.deleted_at IS NULL) = 0))`;
 /** Where it stands: what is written of it, and before it leaves what the kitchen says. */
-const STATUS_SQL = `CASE WHEN o.status = 'cancelled' THEN 'cancelled'
+const STATUS_SQL = `CASE WHEN ${OFF_SQL} THEN 'cancelled'
   WHEN d.status <> 'waiting' THEN d.status
   WHEN NOT ${dishes("l.prep_status <> 'draft'")} THEN 'new'
   WHEN ${dishes("l.prep_status IN ('draft', 'sent')")} THEN 'preparing' ELSE 'ready' END`;
@@ -137,4 +143,4 @@ const createDeliveryList = (
 };
 
 export type { DeliveryList, DeliveryTab };
-export { createDeliveryList, DELIVERY_TABS };
+export { createDeliveryList, DELIVERY_TABS, OFF_SQL };

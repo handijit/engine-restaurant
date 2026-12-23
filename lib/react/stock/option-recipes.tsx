@@ -2,7 +2,7 @@ import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import type { OptionRecipe } from "@handijitcom/engine-restaurant";
 import { ChipGroup, Field, FormGridItem, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ActionDialog } from "../action-dialog";
 import { missingOf, RecipeLinesField } from "./recipe-lines";
@@ -27,6 +27,12 @@ const OptionRecipesDialog = ({
   >({});
   const options = load.data ?? [];
   const current = options.find((option) => option.id === chosen) ?? options[0];
+  // Nothing to fill in without the options: it says why and closes.
+  useEffect(() => {
+    if (load.error === null) return;
+    toast.error(load.error);
+    onClose();
+  }, [load.error, onClose]);
   if (current === undefined) return null;
   return (
     <ActionDialog

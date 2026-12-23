@@ -34,6 +34,26 @@ const moneyText = (kurus: number): string => formatMoney(kurus as never);
 /** The hour of a moment, as the clock on the wall says it. */
 const timeText = (at: string): string => formatDateTime(at).slice(-5);
 
+/** How long something took: "45 dk", "2 sa 5 dk", "1 gün 3 sa". */
+const minutesText = (minutes: number): string => {
+  const units: readonly (readonly [number, string])[] =
+    minutes < 24 * 60
+      ? [
+          [Math.floor(minutes / 60), "sa"],
+          [minutes % 60, "dk"],
+        ]
+      : [
+          [Math.floor(minutes / (24 * 60)), "gün"],
+          [Math.floor(minutes / 60) % 24, "sa"],
+        ];
+  return (
+    units
+      .filter(([count]) => count > 0)
+      .map(([count, unit]) => `${String(count)} ${unit}`)
+      .join(" ") || "0 dk"
+  );
+};
+
 const labelIn = (
   options: readonly { readonly value: string; readonly label: string }[],
   value: string
@@ -144,6 +164,7 @@ export {
   Fact,
   labelIn,
   LIST_LIMIT,
+  minutesText,
   moneyText,
   timeText,
   useRun,

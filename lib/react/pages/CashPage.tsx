@@ -13,6 +13,8 @@ import type {
 import { formatNumber } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 
+import { ClaimsTab } from "../cash/claims-tab";
+import { DayEndTab } from "../cash/day-end-tab";
 import { InvoicesTab } from "../cash/invoices-tab";
 import { MovementsTab } from "../cash/movements-tab";
 import { OrdersTab } from "../cash/orders-tab";
@@ -108,8 +110,10 @@ const Tenders = (): ReactElement => (
 
 const TABS: readonly { readonly id: CashTab; readonly label: string }[] = [
   { id: "movements", label: "Kasa hareketleri" },
+  { id: "claims", label: "Kart alacakları" },
   { id: "invoices", label: "Faturalar" },
   { id: "tips", label: "Bahşiş dağıtımı" },
+  { id: "day-end", label: "Gün sonu" },
   { id: "tenders", label: "Ödeme türleri" },
   { id: "reasons", label: "Nedenler" },
 ];
@@ -133,6 +137,10 @@ const CashPage: FC<{ readonly tab?: CashTab }> = ({ tab = "orders" }) => {
       return <OrdersTab frame={frame} />;
     case "movements":
       return <MovementsTab frame={frame} />;
+    case "claims":
+      return <ClaimsTab frame={frame} />;
+    case "day-end":
+      return <DayEndTab frame={frame} />;
     case "invoices":
       return <InvoicesTab frame={frame} />;
     case "tips":

@@ -1,0 +1,97 @@
+import { cashDayReport } from "@handijitcom/domain-treasury";
+import { defineReport, reportColumn, reportFilter } from "@handijitcom/report";
+import type { ReportDefinition } from "@handijitcom/report";
+
+import { TILL_KINDS } from "../billing";
+import { BY_DAY, money } from "./common";
+import type { Term } from "./common";
+
+/** The till's movements of the days (R10). */
+const cashDay = (term: Term): ReportDefinition =>
+  cashDayReport({
+    id: "cash-day",
+    group: "treasury",
+    partyLabel: term("contact"),
+    kinds: TILL_KINDS.map(({ id, label }) => ({ id, label })),
+  });
+
+/** What each closing expected, counted and missed (R10). */
+const dayEnds = defineReport({
+  id: "day-ends",
+  group: "treasury",
+  title: "Gün sonları",
+  description: "Kapanan günlerin satışı, sayılan kasası ve farkı.",
+  keywords: "kasa farkı eksik fazla sayım z",
+  source: `SELECT d.id AS id, d.business_date AS day, d.totals_json ->> '$.orders' AS orders,
+      d.totals_json ->> '$.sales' AS sales, s.expected AS expected, s.counted AS counted,
+      s.difference AS difference, COALESCE(s.note, '') AS note
+    FROM restaurant_business_day d JOIN treasury_session s ON s.id = d.session_id
+    WHERE d.status = 'closed' AND d.deleted_at IS NULL`,
+  rowKey: "id",
+  columns: [
+    reportColumn.day("day", "Gün"),
+    reportColumn.integer("orders", "Hesap", "sum"),
+    money("sales", "Satış"),
+    money("expected", "Kasada olması gereken", { total: undefined }),
+    money("counted", "Sayılan", { total: undefined }),
+    money("difference", "Fark"),
+    reportColumn.text("note", "Farkın nedeni", { width: 30 }),
+  ],
+  filters: [reportFilter.period("day")],
+  sort: { key: "day", direction: "desc" },
+});
+
+/** What the cards' companies took, and what they still owe (R11). */
+const claims = defineReport({
+  id: "card-claims",
+  group: "treasury",
+  title: "Kart alacakları ve komisyon",
+  description:
+    "Kartla ve yemek kartıyla alınan ödemeler; yatanın kesilen, bekleyenin beklenen komisyonu.",
+  keywords: "banka pos yemek kartı multinet sodexo ticket komisyon",
+  // A payout's commission is shared out over the payments it came for.
+  source: `SELECT id, day, tender, status, status_name, amount, commission, amount - commission AS net, paid_on
+    FROM (SELECT m.id AS id, m.date AS day, a.name AS tender, m.amount AS amount, x.date AS paid_on,
+        CASE WHEN m.settlement_id IS NULL THEN 'waiting' ELSE 'paid' END AS status,
+        CASE WHEN m.settlement_id IS NULL THEN 'Bekliyor' ELSE 'Yattı' END AS status_name,
+        CAST(ROUND(CASE WHEN m.settlement_id IS NULL THEN m.amount * COALESCE(a.commission_ppm, 0) / 1000000.0
+          ELSE m.amount * 1.0 * COALESCE(x.commission, 0) / SUM(m.amount) OVER (PARTITION BY m.settlement_id) END) AS INTEGER) AS commission
+      FROM treasury_movement m JOIN treasury_account a ON a.id = m.account_id
+      LEFT JOIN (SELECT group_id, MAX(date) AS date, SUM(CASE kind WHEN 'commission' THEN -amount ELSE 0 END) AS commission
+        FROM treasury_movement WHERE kind IN ('pos_settlement', 'commission') AND reversed_by IS NULL AND reversal_of IS NULL
+        GROUP BY group_id) x ON x.group_id = m.settlement_id
+      WHERE a.kind = 'pos' AND a.owner_type = 'restaurant.tender' AND m.method = 'card' AND m.amount > 0
+        AND m.reversed_by IS NULL AND m.reversal_of IS NULL)`,
+  rowKey: "id",
+  fields: ["status"],
+  columns: [
+    reportColumn.day("day", "Gün"),
+    reportColumn.text("tender", "Ödeme türü", { width: 24 }),
+    reportColumn.text("status_name", "Durum"),
+    reportColumn.day("paid_on", "Yattığı gün"),
+    money("amount", "Ödeme"),
+    money("commission", "Komisyon"),
+    money("net", "Kalan"),
+  ],
+  filters: [
+    reportFilter.period("day"),
+    reportFilter.choice("status", "Durum", {
+      column: "status",
+      options: [
+        { value: "waiting", label: "Bekliyor" },
+        { value: "paid", label: "Yattı" },
+      ],
+    }),
+  ],
+  groupings: [
+    {
+      key: "tender",
+      label: "Ödeme türüne göre",
+      columns: ["tender", "status_name"],
+    },
+    BY_DAY,
+  ],
+  sort: { key: "day", direction: "desc" },
+});
+
+export { cashDay, claims, dayEnds };

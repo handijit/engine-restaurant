@@ -151,6 +151,45 @@ const HELP: readonly HelpArticle<Route>[] = [
     route: { view: "cash", tab: "movements" },
   },
   {
+    id: "day-end",
+    title: "Gün sonu yapmak",
+    summary: "Kasayı saymak, farkı yazmak ve günü kapatmak.",
+    body: (
+      <>
+        <p>
+          Kasa &gt; Gün sonu’nda “Gün sonu yap” deyin. Açık sipariş, teslim
+          edilmemiş paket ya da kapanmamış kurye hesabı varsa önce onlar
+          sayılır; düğmesi sizi oraya götürür. Sonra kasadaki parayı sayıp
+          toplamını yazın. Pos cihazının ve yazarkasanın gün sonu fişindeki
+          tutarları da yazarsanız farkları görünür; boş bırakabilirsiniz.
+        </p>
+        <p>
+          Fark varsa nedenini yazın ve günü kapatın. Kapanan günün satışları
+          değişmez; sonradan yapılan iade o günkü kasaya yazılır. Gece yarısını
+          geçen satış, gün kapanana kadar aynı güne yazılır.
+        </p>
+      </>
+    ),
+    keywords: ["gün sonu", "kasa sayımı", "z raporu", "kapanış", "fark"],
+    screens: ["day-end", "cash", "today"],
+    route: { view: "cash", tab: "day-end" },
+  },
+  {
+    id: "claims",
+    title: "Kartla alınan paranın bankaya yatması",
+    summary: "Bekleyen kart ve yemek kartı alacakları, kesilen komisyon.",
+    body: (
+      <p>
+        Kartla alınan ödeme bankaya yatana kadar Kasa &gt; Kart alacakları’nda
+        bekler. Para yatınca “Bankaya yattı” deyin, hangi günlerin yattığını
+        işaretli bırakın ve kesilen komisyonu dekonttaki gibi yazın.
+      </p>
+    ),
+    keywords: ["pos", "yemek kartı", "komisyon", "banka", "kart"],
+    screens: ["cash"],
+    route: { view: "cash", tab: "claims" },
+  },
+  {
     id: "people",
     title: "Müşteri borçlarını izlemek",
     summary: "Borçlular, hesap dökümü, tahsilat ve ödeme tarihi.",
