@@ -108,6 +108,9 @@ type OrderLine = {
   /** Before the discount. */
   readonly amount: number;
   readonly discount: number;
+  /** The campaign on it, empty for none, and its part of the discount. */
+  readonly campaign: string;
+  readonly campaignAmount: number;
   /** What is asked for it; 0 when it is given free. */
   readonly total: number;
   readonly isComp: boolean;

@@ -17,9 +17,13 @@ import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
 import { deliveryModule } from "./modules/delivery";
 import { floorModule } from "./modules/floor";
+import { inventoryModule } from "./modules/inventory";
 import { kitchenModule } from "./modules/kitchen";
+import { loyaltyModule } from "./modules/loyalty";
 import { ordersModule } from "./modules/orders";
 import { partyModule } from "./modules/party";
+import { pricingModule } from "./modules/pricing";
+import { recipesModule } from "./modules/recipes";
 import { reservationsModule } from "./modules/reservations";
 import { sampleModule } from "./modules/sample";
 import { shellModule } from "./modules/shell";
@@ -83,6 +87,7 @@ const createRestaurantDataHost = ({
       });
       engine.context.transaction(() => {
         world.services.invoices.ensureSeries();
+        world.goods.installSeries();
         const kind = world.settings.read(SETTING.kind) as string | null;
         program.become(kind);
         // A program with a choice of kind gets its lists when the kind is chosen.
@@ -104,6 +109,10 @@ const createRestaurantDataHost = ({
         ...billingModule(world),
         ...deliveryModule(world),
         ...reservationsModule(world),
+        ...pricingModule(world),
+        ...inventoryModule(world),
+        ...recipesModule(world),
+        ...loyaltyModule(world),
         ...shellModule(world, { sources: [], hasRecords: () => false }),
         ...dashboardModule(world),
         ...transferModule(world),

@@ -31,6 +31,7 @@ const newOrder = z.object({
   /** Where it is brought; only of an order that leaves the place. */
   delivery: z.object(destination).optional(),
 });
+/** A dish as it is asked for. */
 const newLine = z.object({
   product: id,
   portion: id.optional(),
@@ -241,4 +242,4 @@ const ordersModule = ({
   });
 };
 
-export { ordersModule };
+export { newLine, ordersModule };

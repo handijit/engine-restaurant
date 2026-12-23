@@ -15,6 +15,10 @@ const MODULE_LIST = [
   "billing",
   "delivery",
   "reservations",
+  "pricing",
+  "inventory",
+  "recipes",
+  "loyalty",
   "shell",
   "sample",
   "transfer",
@@ -36,6 +40,10 @@ const MODULE_NEEDS: Readonly<Record<string, string>> = Object.freeze({
   billing: "orders",
   delivery: "billing",
   reservations: "floor",
+  pricing: "orders",
+  inventory: "billing",
+  recipes: "inventory",
+  loyalty: "billing",
 });
 
 /** The modules no kind of business is without. */
@@ -48,6 +56,9 @@ const BASE_MODULES: readonly RestaurantModule[] = Object.freeze([
   "treasury",
   "orders",
   "billing",
+  "pricing",
+  "inventory",
+  "recipes",
   "shell",
   "sample",
   "transfer",

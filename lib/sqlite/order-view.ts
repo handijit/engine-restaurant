@@ -44,14 +44,19 @@ type LineRow = {
   readonly menu_line_id: string | null;
   readonly part: string;
   readonly qty: number;
+  readonly base_price: number;
   readonly list_price: number;
   readonly unit_price: number;
   readonly amount: number;
   readonly discount: number;
+  readonly campaign_id: string | null;
+  readonly campaign: string;
+  readonly campaign_amount: number;
   readonly is_comp: boolean;
   readonly note: string;
   readonly course: number;
   readonly held: boolean;
+  readonly ordered_at: string;
   readonly prep_status: PrepStatus;
   readonly sent_at: string | null;
   readonly ready_at: string | null;
@@ -107,8 +112,9 @@ const createOrderView = ({
       )
       .map((row): OrderLine => {
         const taken = rows.filter(({ void_of_id }) => void_of_id === row.id);
-        const sum = (of: "amount" | "discount" | "qty"): number =>
-          taken.reduce((total, each) => total + each[of], row[of]);
+        const sum = (
+          of: "amount" | "campaign_amount" | "discount" | "qty"
+        ): number => taken.reduce((total, each) => total + each[of], row[of]);
         const amount = sum("amount");
         const discount = sum("discount");
         const qty = sum("qty");
@@ -138,6 +144,8 @@ const createOrderView = ({
           listPrice: row.list_price,
           amount,
           discount,
+          campaign: row.campaign,
+          campaignAmount: sum("campaign_amount"),
           total: row.is_comp ? 0 : amount - discount,
           isComp: row.is_comp,
           taxRate: row.tax_rate,

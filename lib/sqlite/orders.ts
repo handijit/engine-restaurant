@@ -22,6 +22,8 @@ import type {
 
 import type { Audit, GivenReason, KnownReason } from "./audit";
 import type { BusinessDays } from "./business-day";
+import { FLAG } from "./campaigns";
+import type { Campaigns, Off } from "./campaigns";
 import type { Catalog } from "./catalog";
 import { createOrderView } from "./order-view";
 import type { LineRow, OrderRow } from "./order-view";
@@ -65,18 +67,38 @@ type NewLine = {
 type LinePart = { readonly line: string; readonly qty?: number | undefined };
 
 /** What becomes of a line, told to the modules that follow it (the stock, the stamps). */
-type LineEvent = {
-  readonly type: "restaurant.line.sent" | "restaurant.line.voided";
-  readonly lineId: string;
-  /** Of a line taken back: how much of it, and what becomes of its materials. */
-  readonly qty: number;
-  readonly reason: KnownReason | null;
-};
+type LineEvent =
+  | { readonly type: "restaurant.line.sent"; readonly lineId: string }
+  | {
+      readonly type: "restaurant.line.voided";
+      readonly lineId: string;
+      /** The line written against it. */
+      readonly voidId: string;
+      /** How much of it is taken back, and what becomes of its materials. */
+      readonly qty: number;
+      readonly reason: KnownReason;
+    }
+  /** A part of a line became a line of its own. */
+  | {
+      readonly type: "restaurant.line.split";
+      readonly lineId: string;
+      readonly intoId: string;
+      readonly qty: number;
+      /** How much the line had before. */
+      readonly of: number;
+    }
+  /** A line that was never sent is gone. */
+  | { readonly type: "restaurant.line.dropped"; readonly lineId: string }
+  /** A line given free is asked for after all. */
+  | { readonly type: "restaurant.line.charged"; readonly lineId: string }
+  | { readonly type: "restaurant.order.paid"; readonly orderId: string };
 
 type Orders = {
   readonly view: (order: string) => OrderView;
   readonly open: (given: NewOrder) => string;
   readonly add: (order: string, line: NewLine) => string;
+  /** Adds a dish that is earned and not paid for; `why` is written down. */
+  readonly gift: (order: string, line: NewLine, why: string) => string;
   readonly change: (
     line: string,
     to: {
@@ -134,6 +156,8 @@ type Orders = {
 
 /** Where the line of the fee stands among the others. */
 const FEE_SORT = 100_000;
+/** A line nothing is taken off. */
+const NO_OFF = Object.freeze({ discount: 0, campaign_amount: 0 });
 const NOT_FOUND = "Adisyon bulunamadı.";
 const CLOSED = "Adisyon kapanmış; değiştirilemez.";
 const LEAVES = "Paket sipariş masaya ya da başka hesaba taşınmaz.";
@@ -143,6 +167,7 @@ const createOrders = (
   data: DataContext,
   {
     audit,
+    campaigns,
     catalog,
     days,
     emit,
@@ -151,6 +176,7 @@ const createOrders = (
     tickets,
   }: {
     readonly audit: Audit;
+    readonly campaigns: Campaigns;
     readonly catalog: Catalog;
     readonly days: BusinessDays;
     readonly emit: (event: LineEvent) => void;
@@ -262,18 +288,91 @@ const createOrders = (
   /** What is left of a line after what was taken back of it. */
   const leftOf = (
     line: LineRow
-  ): Pick<LineRow, "amount" | "discount" | "qty"> => {
+  ): Pick<LineRow, "amount" | "campaign_amount" | "discount" | "qty"> => {
     const taken = voidsOf(line.id);
-    const sum = (of: "amount" | "discount" | "qty"): number =>
-      taken.reduce((total, each) => total + each[of], line[of]);
+    const sum = (
+      of: "amount" | "campaign_amount" | "discount" | "qty"
+    ): number => taken.reduce((total, each) => total + each[of], line[of]);
     return {
       qty: sum("qty"),
       amount: sum("amount"),
       discount: sum("discount"),
+      campaign_amount: sum("campaign_amount"),
     };
   };
   const patch = (line: LineRow, values: Partial<LineRow>): void => {
     lines.update(line.id, line.version, values);
+  };
+  /** Writes a line's discount on what is left of it: what was taken back gives its share up. */
+  const putOff = (
+    line: LineRow,
+    own: number,
+    campaign: Off | undefined
+  ): void => {
+    for (const taken of voidsOf(line.id))
+      patch(taken, { discount: 0, campaign_amount: 0 });
+    const amount = campaign?.amount ?? 0;
+    patch(line, {
+      discount: Math.min(leftOf(line).amount, own + amount),
+      campaign_id: campaign?.id ?? null,
+      campaign: campaign?.name ?? "",
+      campaign_amount: amount,
+    });
+  };
+  const cardOf = db.prepare(
+    `SELECT p.group_id AS groupId, f.has_portions AS hasPortions FROM product_product p
+      JOIN restaurant_product_profile f ON f.product_id = p.id WHERE p.id = ?`
+  );
+  /** Counts the campaigns of an order again: what two for one takes off changes with every line. */
+  const reprice = (order: string): void => {
+    const rows = allOf(order).filter(
+      (line) =>
+        line.void_of_id === null &&
+        line.menu_line_id === null &&
+        line.product_id !== null
+    );
+    const off = campaigns.of(
+      rows
+        // A price given by hand and what is given free are out of every campaign.
+        .filter((line) => !line.is_comp && line.unit_price === line.list_price)
+        .flatMap((line) => {
+          const { qty } = leftOf(line);
+          if (qty === 0) return [];
+          const product = line.product_id as string;
+          const { groupId, hasPortions } = cardOf.get(product) as {
+            groupId: string;
+            hasPortions: number;
+          };
+          return [
+            {
+              id: line.id,
+              product,
+              groupId,
+              flags: [
+                ...(line.is_alcohol ? [FLAG.alcohol] : []),
+                ...(hasPortions === 1 ? [FLAG.portions] : []),
+              ],
+              orderedAt: line.ordered_at,
+              qty,
+              // An option that makes it cheaper leaves less to take off.
+              amount: amountOf(qty, Math.min(line.base_price, line.list_price)),
+            },
+          ];
+        })
+    );
+    for (const line of rows) {
+      const next = off.get(line.id);
+      const { campaign_amount, discount } = leftOf(line);
+      if (
+        (next?.id ?? null) !== line.campaign_id ||
+        (next?.amount ?? 0) !== campaign_amount
+      )
+        putOff(line, discount - campaign_amount, next);
+    }
+  };
+  const dropRow = (line: LineRow): void => {
+    lines.remove(line.id, line.version);
+    emit({ type: "restaurant.line.dropped", lineId: line.id });
   };
   const nextSort = (order: string): number =>
     (
@@ -362,7 +461,7 @@ const createOrders = (
   const saidOnce = (options: readonly ChosenOption[]): string =>
     options.map(({ id }) => id).join();
 
-  const add: Orders["add"] = (id, given) => {
+  const put = (id: string, given: NewLine, isGift: boolean): string => {
     const order = editable(id);
     const card = onSale(given.product);
     const portion =
@@ -405,6 +504,7 @@ const createOrders = (
     if (unitPrice < 0)
       throw restaurantError("INVALID", "Fiyat sıfırın altına inemez.");
     reopen(order);
+    const at = now();
     const qty = given.qty ?? ONE;
     const note = (given.note ?? "").trim();
     const course = given.course ?? 0;
@@ -413,6 +513,7 @@ const createOrders = (
     const same = allOf(id).find(
       (line) =>
         choices.length === 0 &&
+        !isGift &&
         line.prep_status === "draft" &&
         line.product_id === card.id &&
         line.portion_id === portion.id &&
@@ -421,14 +522,16 @@ const createOrders = (
         line.course === course &&
         line.held === held &&
         !line.is_comp &&
-        line.discount === 0 &&
-        saidOnce(line.options_json) === saidOnce(options)
+        line.discount === line.campaign_amount &&
+        saidOnce(line.options_json) === saidOnce(options) &&
+        campaigns.isSame(line.ordered_at, at)
     );
     if (same !== undefined) {
       patch(same, {
         qty: same.qty + qty,
         amount: amountOf(same.qty + qty, unitPrice),
       });
+      reprice(id);
       return same.id;
     }
     const sort = nextSort(id);
@@ -446,13 +549,16 @@ const createOrders = (
       is_alcohol: card.isAlcohol,
       options_json: options as unknown as JsonValue,
       qty,
+      base_price: portion.price,
       list_price: unitPrice,
       unit_price: unitPrice,
       amount: amountOf(qty, unitPrice),
-      discount: 0,
+      ...NO_OFF,
+      is_comp: isGift,
       note,
       course,
       held,
+      ordered_at: at,
     });
     for (const [index, { dish, options: picked, part }] of choices.entries()) {
       // A menu has a dish in its first portion.
@@ -471,15 +577,18 @@ const createOrders = (
         menu_line_id: line,
         part,
         qty,
+        base_price: 0,
         list_price: 0,
         unit_price: 0,
         amount: 0,
-        discount: 0,
+        ...NO_OFF,
         note,
         course,
         held,
+        ordered_at: at,
       });
     }
+    reprice(id);
     return line;
   };
 
@@ -494,6 +603,7 @@ const createOrders = (
       throw restaurantError("INVALID", "Satırda bu kadar ürün kalmadı.", "qty");
     if (qty === left.qty) return line;
     const discount = shareOf(left.discount, qty, left.qty);
+    const campaign_amount = shareOf(left.campaign_amount, qty, left.qty);
     const copyOf = (row: LineRow): Partial<LineRow> =>
       Object.fromEntries(
         Object.keys(RESTAURANT_TABLE.order_line.columns).map((key) => [
@@ -506,15 +616,32 @@ const createOrders = (
       qty,
       amount: amountOf(qty, line.unit_price),
       discount,
+      campaign_amount,
     } as never);
     patch(line, {
       qty: line.qty - qty,
       amount: amountOf(line.qty - qty, line.unit_price),
       discount: line.discount - discount,
+      campaign_amount: line.campaign_amount - campaign_amount,
     });
+    const told = (row: LineRow, intoId: string): void => {
+      emit({
+        type: "restaurant.line.split",
+        lineId: row.id,
+        intoId,
+        qty,
+        of: row.qty,
+      });
+    };
+    told(line, id);
     for (const part of partsOf(line.id)) {
-      lines.insert({ ...copyOf(part), menu_line_id: id, qty } as never);
+      const copy = lines.insert({
+        ...copyOf(part),
+        menu_line_id: id,
+        qty,
+      } as never);
       patch(part, { qty: part.qty - qty });
+      told(part, copy.id);
     }
     return lineOf(id);
   };
@@ -559,12 +686,7 @@ const createOrders = (
         held: false,
         ...(line.station_id === null ? { served_at: at } : {}),
       });
-      emit({
-        type: "restaurant.line.sent",
-        lineId: line.id,
-        qty: line.qty,
-        reason: null,
-      });
+      emit({ type: "restaurant.line.sent", lineId: line.id });
     }
     return tickets.write(
       course === undefined ? "new" : "fire",
@@ -584,7 +706,7 @@ const createOrders = (
     const back = (row: LineRow): void => {
       // The last of it takes what is left to the kuruş.
       const left = leftOf(row);
-      lines.insert({
+      const { id: voidId } = lines.insert({
         order_id: into ?? row.order_id,
         sort: row.sort,
         product_id: row.product_id,
@@ -598,21 +720,27 @@ const createOrders = (
         options_json: row.options_json as unknown as JsonValue,
         menu_line_id: row.menu_line_id,
         part: row.part,
+        base_price: row.base_price,
         list_price: row.list_price,
         unit_price: row.unit_price,
         is_comp: row.is_comp,
         course: row.course,
+        ordered_at: now(),
         prep_status: "served",
         sent_at: now(),
         qty: -qty,
         amount: 0 - shareOf(left.amount, qty, left.qty),
         discount: 0 - shareOf(left.discount, qty, left.qty),
+        campaign_id: row.campaign_id,
+        campaign: row.campaign,
+        campaign_amount: 0 - shareOf(left.campaign_amount, qty, left.qty),
         void_of_id: row.id,
         reason_id: reason.id,
       });
       emit({
         type: "restaurant.line.voided",
         lineId: row.id,
+        voidId,
         qty,
         reason,
       });
@@ -646,6 +774,7 @@ const createOrders = (
       note: given.note,
       staffId: order.waiter_id,
     });
+    reprice(order.id);
     covered(order.id);
     return tickets.write("void", head, gone);
   };
@@ -666,6 +795,7 @@ const createOrders = (
     const shift = nextSort(intoId);
     for (const line of allOf(fromId))
       patch(line, { order_id: intoId, sort: line.sort + shift });
+    reprice(intoId);
     close(from, "merged", { merged_into_id: intoId });
     for (const table of tables)
       seats.insert({ order_id: intoId, table_id: table, joined_at: at });
@@ -690,7 +820,12 @@ const createOrders = (
     const order = editable(id);
     if (amount === 0 && line !== undefined) lines.remove(line.id, line.version);
     else if (line !== undefined)
-      patch(line, { list_price: amount, unit_price: amount, amount });
+      patch(line, {
+        base_price: amount,
+        list_price: amount,
+        unit_price: amount,
+        amount,
+      });
     else {
       const at = now();
       lines.insert({
@@ -702,10 +837,12 @@ const createOrders = (
         tax_rate: feeRate(),
         options_json: [],
         qty: ONE,
+        base_price: amount,
         list_price: amount,
         unit_price: amount,
         amount,
-        discount: 0,
+        ...NO_OFF,
+        ordered_at: at,
         // The kitchen has nothing to do with it.
         prep_status: "served",
         sent_at: at,
@@ -775,7 +912,19 @@ const createOrders = (
   return {
     view,
     open,
-    add,
+    add: (id, given) => put(id, given, false),
+    gift: (id, given, why) => {
+      const line = put(id, given, true);
+      audit.write({
+        action: "comp",
+        orderId: id,
+        lineId: line,
+        amount: lineOf(line).amount,
+        note: why,
+        staffId: orderOf(id).waiter_id,
+      });
+      return line;
+    },
     send,
     voidLine,
     merge,
@@ -809,8 +958,10 @@ const createOrders = (
         ...same,
         amount: amountOf(qty, line.unit_price),
         discount: shareOf(line.discount, qty, line.qty),
+        campaign_amount: shareOf(line.campaign_amount, qty, line.qty),
       });
       for (const part of partsOf(id)) patch(part, same);
+      reprice(line.order_id);
       covered(line.order_id);
     },
     drop: (id) => {
@@ -821,8 +972,8 @@ const createOrders = (
           "WRONG_STATUS",
           "Mutfağa giden satır silinmez; “İptal et”i kullanın."
         );
-      for (const row of [...partsOf(id), line])
-        lines.remove(row.id, row.version);
+      for (const row of [...partsOf(id), line]) dropRow(row);
+      reprice(order.id);
       covered(order.id);
       if (allOf(order.id).some(({ product_id }) => product_id !== null)) return;
       // Bringing alone is no order.
@@ -841,6 +992,7 @@ const createOrders = (
       const worth = amount - discount;
       patch(part, { is_comp: isComp, reason_id: reason?.id ?? null });
       for (const taken of voidsOf(part.id)) patch(taken, { is_comp: isComp });
+      if (!isComp) emit({ type: "restaurant.line.charged", lineId: part.id });
       audit.write({
         action: "comp",
         orderId: order.id,
@@ -850,6 +1002,7 @@ const createOrders = (
         note: given?.note ?? (isComp ? "" : "İkram kaldırıldı"),
         staffId: order.waiter_id,
       });
+      reprice(order.id);
       covered(order.id);
     },
     discount: (id, asked, of, given) => {
@@ -862,7 +1015,9 @@ const createOrders = (
           !line.is_comp &&
           (asked === null || asked.includes(line.id))
       );
-      const left = rows.map((line) => leftOf(line).amount);
+      // What a campaign took off already is not taken off again.
+      const kept = rows.map((line) => leftOf(line));
+      const left = kept.map((each) => each.amount - each.campaign_amount);
       const whole = left.reduce((sum, amount) => sum + amount, 0);
       const wanted =
         "percent" in of ? shareOf(whole, of.percent, ONE) : of.amount;
@@ -881,11 +1036,18 @@ const createOrders = (
       if (wanted > 0 && reason === null)
         throw restaurantError("INVALID", "Bir neden seçin.", "reasonId");
       const shares = allocate(wanted, left, "largestShare");
-      for (const [index, line] of rows.entries()) {
-        // What was taken back gives its share up: the discount stands on what is left.
-        for (const taken of voidsOf(line.id)) patch(taken, { discount: 0 });
-        patch(line, { discount: shares[index] as number });
-      }
+      for (const [index, line] of rows.entries())
+        putOff(
+          line,
+          shares[index] as number,
+          line.campaign_id === null
+            ? undefined
+            : {
+                id: line.campaign_id,
+                name: line.campaign,
+                amount: (kept[index] as (typeof kept)[number]).campaign_amount,
+              }
+        );
       audit.write({
         action: "discount",
         orderId: id,
@@ -905,13 +1067,18 @@ const createOrders = (
       patch(line, {
         unit_price: unitPrice,
         amount: amountOf(line.qty, unitPrice),
-        discount: Math.min(before.discount, after),
+        // No campaign is on a price given by hand; the line's own discount stays.
+        discount: Math.min(before.discount - before.campaign_amount, after),
+        campaign_id: null,
+        campaign: "",
+        campaign_amount: 0,
       });
       for (const taken of voidsOf(id))
         patch(taken, {
           unit_price: unitPrice,
           amount: 0 - amountOf(0 - taken.qty, unitPrice),
           discount: 0,
+          campaign_amount: 0,
         });
       audit.write({
         action: "price_override",
@@ -922,6 +1089,7 @@ const createOrders = (
         note: given.note,
         staffId: order.waiter_id,
       });
+      reprice(order.id);
       covered(order.id);
     },
     moveTable: (id, table) => {
@@ -972,6 +1140,8 @@ const createOrders = (
         note: `${String(parts.length)} satır → ${view(target).name}`,
         staffId: order.waiter_id,
       });
+      reprice(target);
+      reprice(id);
       covered(id);
       // The last line gone, the table is free.
       if (allOf(id).length === 0)
@@ -999,8 +1169,7 @@ const createOrders = (
         takeBack(line, leftOf(line).qty, reason)
       );
       for (const line of rows.filter((each) => each.prep_status === "draft"))
-        for (const row of [...partsOf(line.id), line])
-          lines.remove(row.id, row.version);
+        for (const row of [...partsOf(line.id), line]) dropRow(row);
       close(orderOf(id), "cancelled");
       audit.write({
         action: "cancel",
@@ -1014,6 +1183,7 @@ const createOrders = (
     },
     settle: (id) => {
       close(editable(id), "paid");
+      emit({ type: "restaurant.order.paid", orderId: id });
     },
     returnable: (id) => {
       const { refund_of_id, status } = orderOf(id);

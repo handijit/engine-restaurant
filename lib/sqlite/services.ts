@@ -153,8 +153,12 @@ const createServices = (
       onEvent(event);
     },
   });
-  const stock = createStockService(data, { onEvent });
-  const promotions = createPromotionService(data, {});
+  const stock = createStockService(data, {
+    onEvent,
+    // A dish is made whatever the records say; a count puts them right.
+    negativeStock: () => "allow",
+  });
+  const promotions = createPromotionService(data, { stacking: "onePerLine" });
   const scheduling = createSchedulingService(data, { onEvent });
   const followups = createFollowupService({ context: data, triggers: [] });
   return {

@@ -30,20 +30,31 @@ import { createAudit } from "./audit";
 import type { Audit } from "./audit";
 import { createBusinessDays } from "./business-day";
 import type { BusinessDays } from "./business-day";
+import { createCampaigns } from "./campaigns";
 import { createCatalog } from "./catalog";
 import type { Catalog } from "./catalog";
+import { createCounts } from "./counts";
+import type { Counts } from "./counts";
 import { createCouriers } from "./couriers";
 import type { Couriers } from "./couriers";
 import { createDeliveries } from "./deliveries";
 import type { Deliveries } from "./deliveries";
+import { createGoods } from "./goods";
+import type { Goods } from "./goods";
 import { createOrderList } from "./order-list";
 import type { OrderList } from "./order-list";
 import { createOrders } from "./orders";
-import type { Orders } from "./orders";
+import type { LineEvent, Orders } from "./orders";
 import { createPapers } from "./papers";
 import type { Papers } from "./papers";
 import { createPayments } from "./payments";
 import type { Payments } from "./payments";
+import { createRecipes } from "./recipes";
+import type { Recipes } from "./recipes";
+import { createStamps } from "./stamps";
+import type { Stamps } from "./stamps";
+import { createStockroom } from "./stockroom";
+import type { Stockroom } from "./stockroom";
 import { createTickets } from "./tickets";
 import { createTill } from "./till";
 import type { Till } from "./till";
@@ -94,6 +105,11 @@ type RestaurantWorld = EngineWorld & {
   readonly couriers: Couriers;
   /** The bills and the address slips, each kept as it was printed. */
   readonly papers: Papers;
+  readonly stockroom: Stockroom;
+  readonly recipes: Recipes;
+  readonly goods: Goods;
+  readonly counts: Counts;
+  readonly stamps: Stamps;
   /** The domain packages' services. */
   readonly services: RestaurantServices;
   /**
@@ -133,12 +149,18 @@ const createWorld = (
     defaults: SETTING_DEFAULTS,
   });
   const till = createTill(data, { days, treasury: services.treasury });
+  /** The modules told what becomes of a line, each made after the orders. */
+  const followers: [string, (event: LineEvent) => void][] = [];
   const orders = createOrders(data, {
     audit,
+    campaigns: createCampaigns(services.promotions, data.db),
     catalog,
     days,
     now: clock.now,
-    emit: context.events.emit as never,
+    emit: (event) => {
+      for (const [module, follow] of followers)
+        if (program.isModuleOn(module)) follow(event);
+    },
     feeRate: () => settings.read(SETTING.vatFood) as number,
     tickets: createTickets(data, clock.now),
   });
@@ -151,6 +173,11 @@ const createWorld = (
   const work = { audit, days, now: clock.now, orders, services, till };
   const deliveries = createDeliveries(data, { ...work, settings });
   const money = { ...work, deliveries };
+  const payments = createPayments(data, money);
+  const stockroom = createStockroom(data, { clock, services });
+  const recipes = createRecipes(data, { days, now: clock.now, stockroom });
+  const stamps = createStamps(data, { now: clock.now, orders });
+  followers.push(["recipes", recipes.follow], ["loyalty", stamps.follow]);
   return {
     ...engine,
     definition,
@@ -167,7 +194,19 @@ const createWorld = (
     orders,
     orderList: createOrderList(data),
     till,
-    payments: createPayments(data, money),
+    payments,
+    stockroom,
+    recipes,
+    goods: createGoods(data, {
+      clock,
+      days,
+      payments,
+      services,
+      stockroom,
+      till,
+    }),
+    counts: createCounts(data, { clock, services, stockroom }),
+    stamps,
     tips: createTips(data, money),
     deliveries,
     couriers: createCouriers(data, money),

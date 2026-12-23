@@ -17,6 +17,8 @@ const BUSINESS_KINDS: readonly SetupKind[] = Object.freeze([
     label: "Restoran",
     description: "Masaya servis, garson, mutfak ve rezervasyon.",
     start: "tables",
+    // Coffee is stamped, dinner is not.
+    without: ["loyalty"],
   },
   {
     value: "cafe",

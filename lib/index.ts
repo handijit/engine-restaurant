@@ -107,6 +107,14 @@ export {
   PRODUCT_GROUP,
 } from "./shared/records/catalog";
 export type { OptionEffect } from "./shared/records/catalog";
+export {
+  CAMPAIGN,
+  CAMPAIGN_DAYS,
+  CAMPAIGN_KINDS,
+  CAMPAIGN_STATUSES,
+  STAMP_RULE,
+} from "./shared/records/campaign";
+export type { CampaignKind, CampaignStatus } from "./shared/records/campaign";
 export { REASON } from "./shared/records/core";
 export { HALL, TABLE, TABLE_SHAPES } from "./shared/records/floor";
 export type { TableShape } from "./shared/records/floor";
@@ -119,6 +127,33 @@ export type { Duty } from "./shared/records/staff";
 export { REPORT_GROUPS, REPORTS } from "./shared/reports";
 export { SETTING, SETTING_DEFAULTS } from "./shared/settings";
 export { ENGINE_TERMS } from "./shared/terms";
+export {
+  COUNT_STATUSES,
+  MATERIAL_UNITS,
+  qtyText,
+  smallText,
+  STOCK_STATES,
+  unitOf,
+} from "./shared/stock";
+export type { CountStatus, MaterialUnit, StockState } from "./shared/stock";
+export { MATERIAL, RECIPE } from "./shared/records/stock";
+export type {
+  CampaignResult,
+  CountDetail,
+  CountRowView,
+  DishRecipe,
+  GoodsDetail,
+  GoodsRowView,
+  MaterialDetail,
+  OptionRecipe,
+  RecipeRowView,
+  RecipeView,
+  StampCard,
+  StampHistory,
+  StockMovement,
+  ToBuy,
+  VarianceRow,
+} from "./shared/stock-views";
 export type {
   BoardCard,
   CashMovement,

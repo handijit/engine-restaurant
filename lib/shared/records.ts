@@ -8,11 +8,13 @@ import {
   PRODUCT,
   PRODUCT_GROUP,
 } from "./records/catalog";
+import { CAMPAIGN, STAMP_RULE } from "./records/campaign";
 import { REASON } from "./records/core";
 import { HALL, TABLE } from "./records/floor";
 import { STATION } from "./records/kitchen";
 import { ZONE } from "./records/delivery";
 import { ADDRESS, CONTACT } from "./records/party";
+import { MATERIAL, RECIPE } from "./records/stock";
 import { EMPLOYEE } from "./records/staff";
 
 /** The records engine-kit keeps itself (their tables come from the definition). */
@@ -26,6 +28,10 @@ const SERVICE_RECORDS: readonly RecordDefinition[] = Object.freeze([
   PRODUCT,
   MENU,
   NOTE_PRESET,
+  CAMPAIGN,
+  MATERIAL,
+  RECIPE,
+  STAMP_RULE,
   HALL,
   TABLE,
   EMPLOYEE,

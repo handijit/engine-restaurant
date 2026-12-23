@@ -312,14 +312,22 @@ const TABLES = {
       part: text,
       // Below zero on the line that takes a sent one back.
       qty: signed("qty4"),
+      // The portion's price without its options: what a campaign is taken off.
+      base_price: scaled("kurus"),
       list_price: scaled("kurus"),
       unit_price: scaled("kurus"),
       amount: signed("kurus"),
+      // All that is taken off, the campaign's part of it apart.
       discount: signed("kurus"),
+      campaign_id: optionalId,
+      campaign: text,
+      campaign_amount: signed("kurus"),
       is_comp: flag(),
       note: text,
       course: whole("$ BETWEEN 0 AND 3", 0),
       held: flag(),
+      // The moment a campaign's hours are read at.
+      ordered_at: instant,
       prep_status: choice(PREP_STATUS_IDS, "draft"),
       sent_at: optionalInstant,
       ready_at: optionalInstant,
@@ -510,6 +518,176 @@ const TABLES = {
     },
     unique: [["reservation_id", "table_id"]],
     index: [["table_id"]],
+  },
+  // inventory
+  material_profile: {
+    columns: {
+      product_id: ref("product_product"),
+      // Made here from other materials: what it is made of leaves the stock, not itself.
+      is_made: flag(),
+    },
+    unique: [["product_id"]],
+  },
+  material_pack: {
+    columns: {
+      material_id: ref("product_product"),
+      // What it is bought in: a case, a tin.
+      name: required,
+      name_key: key("name"),
+      // How much of the material's own unit is in one.
+      factor: quantity,
+      sort: whole("$ >= 0", 0),
+    },
+    unique: [["material_id", "name_key"]],
+  },
+  goods: {
+    columns: {
+      kind: choice(["receipt", "return"]),
+      contact_id: optionalRef("party_contact"),
+      // The supplier's own number of the paper.
+      doc_no: text,
+      doc_key: key("doc_no"),
+      date: day,
+      note: text,
+      total: scaled("kurus"),
+      document_id: optionalId,
+      payment_movement_id: optionalRef("treasury_movement"),
+      // What is sent back, of which receipt.
+      return_of_id: optionalRef("restaurant_goods"),
+      reversed_at: optionalInstant,
+      reverse_reason: text,
+    },
+    index: [["date"], ["contact_id"], ["return_of_id"]],
+  },
+  goods_line: {
+    columns: {
+      goods_id: ref("restaurant_goods"),
+      sort: whole("$ >= 0", 0),
+      material_id: ref("product_product"),
+      // As it is on the paper: how many of what, and for how much.
+      pack: text,
+      factor: quantity,
+      qty: quantity,
+      unit_price: scaled("price4"),
+      vat_rate: whole("$ BETWEEN 0 AND 10000"),
+      // With its VAT.
+      total: scaled("kurus"),
+      // What one of the material's own unit cost, without VAT.
+      unit_cost: scaled("price4"),
+      lot_id: optionalRef("stock_lot"),
+      return_of_id: optionalRef("restaurant_goods_line"),
+    },
+    index: [["goods_id"], ["material_id"], ["return_of_id"]],
+  },
+  count: {
+    columns: {
+      status: choice(["open", "posted", "reversed", "cancelled"], "open"),
+      started_at: instant,
+      posted_at: optionalInstant,
+    },
+    index: [["started_at"]],
+    raw: [
+      "CREATE UNIQUE INDEX $_open_idx ON $ (status) WHERE status = 'open' AND deleted_at IS NULL",
+    ],
+  },
+  count_line: {
+    columns: {
+      count_id: ref("restaurant_count"),
+      material_id: ref("product_product"),
+      // What the records said when it was counted: what is sold after that is no difference.
+      expected: signed("qty4"),
+      counted: whole("$ >= 0"),
+      unit_cost: scaled("price4"),
+      at: instant,
+    },
+    unique: [["count_id", "material_id"]],
+  },
+  // recipes
+  recipe: {
+    columns: {
+      // A dish, or a material that is made here.
+      product_id: ref("product_product"),
+      // Empty: of every portion, each by its own share.
+      portion_id: optionalRef("restaurant_portion"),
+      // How much of it the lines make.
+      yield_qty: quantity,
+    },
+    unique: [["product_id", "IFNULL(portion_id, '')"]],
+  },
+  recipe_line: {
+    columns: {
+      recipe_id: ref("restaurant_recipe"),
+      material_id: ref("product_product"),
+      qty: quantity,
+      waste_pct: whole("$ BETWEEN 0 AND 10000", 0),
+      sort: whole("$ >= 0", 0),
+    },
+    unique: [["recipe_id", "material_id"]],
+    index: [["material_id"]],
+  },
+  option_recipe_delta: {
+    columns: {
+      option_id: ref("restaurant_option"),
+      material_id: ref("product_product"),
+      // Below zero: left out of the dish.
+      qty: signed("qty4"),
+      sort: whole("$ >= 0", 0),
+    },
+    unique: [["option_id", "material_id"]],
+    index: [["material_id"]],
+    checks: ["qty <> 0"],
+  },
+  consumption: {
+    class: "ledger",
+    columns: {
+      business_day_id: ref("restaurant_business_day"),
+      order_line_id: ref("restaurant_order_line"),
+      material_id: ref("product_product"),
+      lot_id: optionalRef("stock_lot"),
+      kind: choice(["sale", "split", "return", "waste"]),
+      // Below zero on what goes back, or goes to another line.
+      qty: signed("qty4"),
+      cost: signed("kurus"),
+      // Empty of what no lot fit to use held: the dish was made, the stock says nothing of it.
+      stock_movement_id: optionalRef("stock_movement"),
+      is_recorded: flag(true),
+      at: instant,
+    },
+    index: [["order_line_id"], ["material_id"], ["business_day_id"]],
+  },
+  // loyalty
+  stamp_rule: {
+    columns: {
+      name: required,
+      name_key: key("name"),
+      stamps: whole("$ BETWEEN 1 AND 100"),
+      reward_id: ref("product_product"),
+      active: flag(true),
+    },
+    search: ["name"],
+    unique: [["name_key"]],
+  },
+  stamp_rule_group: {
+    columns: {
+      rule_id: ref("restaurant_stamp_rule"),
+      product_group_id: ref("product_group"),
+      sort: whole("$ >= 0", 0),
+    },
+    unique: [["rule_id", "product_group_id"]],
+  },
+  stamp: {
+    class: "ledger",
+    columns: {
+      contact_id: ref("party_contact"),
+      rule_id: ref("restaurant_stamp_rule"),
+      order_id: ref("restaurant_order"),
+      // The gift it was spent on.
+      line_id: optionalId,
+      kind: choice(["earned", "taken_back", "spent", "given_back"]),
+      delta: signed(),
+      at: instant,
+    },
+    index: [["contact_id", "rule_id"], ["order_id"], ["line_id"]],
   },
 } satisfies Readonly<Record<string, SchemaTable>>;
 
