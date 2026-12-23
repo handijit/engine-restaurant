@@ -126,11 +126,9 @@ const MergeDialog = ({
           )}
           {plan !== null && (
             <FormGridItem span={12}>
-              <Alert
-                tone="warning"
-                title="İki kartta da dolu olan ek bilgide kalan kartınki durur. Bu işlem geri alınamaz"
-              >
+              <Alert tone="warning" title="Bu işlem geri alınamaz">
                 <p>{`Kalan kart: ${person.name}. Kapanan kart: ${plan.name}.`}</p>
+                <p>İki kartta da dolu olan ek bilgide kalan kartınki durur.</p>
                 <TotalsList
                   items={[
                     ...plan.moves.map(({ count, label }) => ({
