@@ -247,6 +247,8 @@ type OrderDetail = {
     readonly id: string;
     readonly name: string;
     readonly date: string;
+    /** An invoice was cut from it: what is given back needs one too. */
+    readonly hasInvoice: boolean;
   } | null;
   readonly invoice: {
     readonly id: string;

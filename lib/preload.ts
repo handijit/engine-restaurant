@@ -8,6 +8,8 @@ const RESTAURANT_PRELOAD_CHANNELS = Object.freeze({
   invoke: Object.freeze({
     "hardware:printers": true,
     "hardware:slips": true,
+    "hardware:receipt": true,
+    "hardware:drawer": true,
   } as const),
 });
 

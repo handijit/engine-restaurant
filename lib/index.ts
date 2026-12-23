@@ -90,6 +90,7 @@ export { HALL, TABLE, TABLE_SHAPES } from "./shared/records/floor";
 export type { TableShape } from "./shared/records/floor";
 export { STATION } from "./shared/records/kitchen";
 export { CONTACT, CONTACT_KINDS } from "./shared/records/party";
+export type { ContactKindId } from "./shared/records/party";
 export { DUTIES, EMPLOYEE } from "./shared/records/staff";
 export type { Duty } from "./shared/records/staff";
 export { REPORT_GROUPS, REPORTS } from "./shared/reports";

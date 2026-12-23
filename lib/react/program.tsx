@@ -21,8 +21,11 @@ import { HELP } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
 import { KitchenPage } from "./pages/KitchenPage";
+import { InvoicePage } from "./pages/InvoicePage";
 import { MenuPage } from "./pages/MenuPage";
+import { OrderPage } from "./pages/OrderPage";
 import { SalePage, TablePage } from "./pages/OrderPages";
+import { PeoplePage, PersonPage } from "./pages/PeoplePages";
 import { ProductPage } from "./pages/ProductPage";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
 import { SettingsScreen } from "./pages/SettingsScreen";
@@ -156,6 +159,25 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
+      case "people":
+        return (
+          <PeoplePage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "person":
+        return (
+          <PersonPage
+            key={route.id}
+            id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "order":
+        return <OrderPage key={route.id} id={route.id} />;
+      case "invoice":
+        return <InvoicePage key={route.id} id={route.id} />;
       case "staff":
         return (
           <StaffPage

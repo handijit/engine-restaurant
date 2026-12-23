@@ -7,6 +7,7 @@ import type { SettingsSectionState } from "@handijitcom/app-kit/program-react";
 import { SettingsBlock, SettingsGroup } from "@handijitcom/app-kit/react";
 import { ROLL_PAPERS, SETTING } from "@handijitcom/engine-restaurant";
 import type {
+  DrawerSettings,
   PrinterSettings,
   RollPaper,
   StationPrinter,
@@ -15,11 +16,13 @@ import {
   Field,
   FormGrid,
   FormGridItem,
-  QuantityStepper,
+  Input,
+  ScaledInput,
   Select,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
+import { Stepper } from "../parts/stepper";
 import { useDevices } from "../devices";
 import type { Page } from "../kit";
 
@@ -97,7 +100,12 @@ const PaperField = ({
   </FormGridItem>
 );
 
-/** Ayarlar › Cihazlar: the till's printer and each place's slip printer with its backup. */
+type DeviceForm = {
+  readonly printers: PrinterSettings;
+  readonly drawer: DrawerSettings;
+};
+
+/** Ayarlar › Cihazlar: the till's printer, the drawer and each place's slip printer with its backup. */
 const useDeviceSettings = (): SettingsSectionState => {
   const { call } = useEngine();
   const ask = useDevices();
@@ -112,13 +120,26 @@ const useDeviceSettings = (): SettingsSectionState => {
       }),
     []
   );
-  const settings = useSettingsForm<PrinterSettings>({
-    keys: [SETTING.printers],
-    read: (values) => values[SETTING.printers] as PrinterSettings,
-    write: (form) => ({ [SETTING.printers]: form }),
-    savedText: "Yazıcılar kaydedildi.",
+  const settings = useSettingsForm<DeviceForm>({
+    keys: [SETTING.printers, SETTING.drawer],
+    read: (values) => ({
+      printers: values[SETTING.printers] as PrinterSettings,
+      drawer: values[SETTING.drawer] as DrawerSettings,
+    }),
+    write: ({ drawer, printers: chosen }) => ({
+      [SETTING.printers]: chosen,
+      [SETTING.drawer]: drawer,
+    }),
+    savedText: "Cihazlar kaydedildi.",
   });
-  const { form, setForm } = settings;
+  const form = settings.form?.printers ?? null;
+  const setForm = (chosen: PrinterSettings): void =>
+    settings.setForm({ ...(settings.form as DeviceForm), printers: chosen });
+  const drawer = settings.form?.drawer ?? null;
+  const setDrawer = (values: Partial<DrawerSettings>): void => {
+    const whole = settings.form as DeviceForm;
+    settings.setForm({ ...whole, drawer: { ...whole.drawer, ...values } });
+  };
   const known = printers.data ?? [];
   const change = (id: string, values: Partial<StationPrinter>): void => {
     if (form === null) return;
@@ -143,7 +164,7 @@ const useDeviceSettings = (): SettingsSectionState => {
                 <PrinterField
                   label="Yazıcı"
                   none="Önce ekranda göster"
-                  hint="Hesap dökümü bu yazıcıdan çıkar."
+                  hint="Hesap dökümü ve ödeme fişi bu yazıcıdan çıkar."
                   printers={known}
                   value={form.receipt.printer}
                   onChange={(printer) =>
@@ -156,6 +177,44 @@ const useDeviceSettings = (): SettingsSectionState => {
                     setForm({ ...form, receipt: { ...form.receipt, paper } })
                   }
                 />
+              </FormGrid>
+            </SettingsBlock>
+          </SettingsGroup>
+          <SettingsGroup title="Para çekmecesi">
+            <SettingsBlock>
+              <FormGrid>
+                <FormGridItem span={6}>
+                  <Field
+                    label="Yazıcının ağ adresi"
+                    hint="Çekmece, ağa bağlı fiş yazıcısının çekmece girişine takılır. Çekmece yoksa boş bırakın."
+                  >
+                    {(control) => (
+                      <Input
+                        {...control}
+                        value={drawer?.host ?? ""}
+                        maxLength={255}
+                        placeholder="192.168.1.50"
+                        onChange={(event) =>
+                          setDrawer({ host: event.target.value.trim() })
+                        }
+                      />
+                    )}
+                  </Field>
+                </FormGridItem>
+                <FormGridItem span={6}>
+                  <Field label="Bağlantı noktası" hint="Çoğu yazıcıda 9100.">
+                    {(control) => (
+                      <ScaledInput
+                        {...control}
+                        scaleDigits={0}
+                        min={1}
+                        max={65_535}
+                        value={drawer?.port ?? 9_100}
+                        onChange={(port) => setDrawer({ port: port ?? 9_100 })}
+                      />
+                    )}
+                  </Field>
+                </FormGridItem>
               </FormGrid>
             </SettingsBlock>
           </SettingsGroup>
@@ -188,7 +247,7 @@ const useDeviceSettings = (): SettingsSectionState => {
                     <FormGridItem span={6}>
                       <Field label="Kaç nüsha">
                         {(control) => (
-                          <QuantityStepper
+                          <Stepper
                             {...control}
                             label="Kaç nüsha"
                             min={1}

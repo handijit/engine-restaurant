@@ -252,7 +252,7 @@ it("holds a course back, writes who serves and marks what is ready as served", a
     expect(ordersOf(venue)[0]?.lines[0]?.status).toBe("served")
   );
 
-  await act("Adisyon işlemleri", "Kişi, garson ve not");
+  await act("Adisyon işlemleri", "Kişi, garson, müşteri ve not");
   await fill("Kişi", "3");
   fireEvent.click(await screen.findByRole("combobox", { name: "Garson" }));
   fireEvent.click(await screen.findByRole("option", { name: "Ayşe Yılmaz" }));

@@ -47,9 +47,7 @@ const movementView = (row: MovementListRow): CashMovement => ({
     .join(" · "),
   // An order's money goes back with the order, what was collected with its receipt.
   canReverse:
-    row.sourceType === null &&
-    row.partyAccountId === null &&
-    row.undo !== null,
+    row.sourceType === null && row.partyAccountId === null && row.undo !== null,
   isCollection: row.partyAccountId !== null && row.undo !== null,
   isTakenBack: row.reversedBy !== null || row.takenBackBy !== null,
 });

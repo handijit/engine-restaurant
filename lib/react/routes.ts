@@ -1,7 +1,10 @@
 import type { SettingsSectionId } from "@handijitcom/app-kit/react";
 
 type StaffTab = "active" | "left" | "all";
-type CashTab = "reasons";
+type CashTab =
+  "orders" | "movements" | "invoices" | "tips" | "tenders" | "reasons";
+type PeopleTab = "customers" | "debtors" | "suppliers";
+type PersonTab = "summary" | "account" | "orders";
 type MenuTab =
   "products" | "menus" | "options" | "groups" | "stations" | "notes" | "rules";
 
@@ -24,11 +27,16 @@ type Route =
       /** The card is a menu's (`catalog.menu`). */
       readonly isMenu?: boolean;
     }
+  | { readonly view: "people"; readonly tab?: PeopleTab }
+  | { readonly view: "person"; readonly id: string; readonly tab?: PersonTab }
   | { readonly view: "cash"; readonly tab?: CashTab }
+  /** An order as a paper: its lines, payments and what was given back of it. */
+  | { readonly view: "order"; readonly id: string }
+  | { readonly view: "invoice"; readonly id: string }
   | { readonly view: "staff"; readonly tab?: StaffTab }
   | { readonly view: "reports" }
   | { readonly view: "report"; readonly id: string }
   | { readonly view: "import" }
   | { readonly view: "settings"; readonly section?: SettingsSectionId };
 
-export type { CashTab, MenuTab, Route, StaffTab };
+export type { CashTab, MenuTab, PeopleTab, PersonTab, Route, StaffTab };

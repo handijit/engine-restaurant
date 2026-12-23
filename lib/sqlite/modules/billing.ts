@@ -214,7 +214,15 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
           )
           .all(order) as { id: string }[]
       ).map((row) => briefOf(row.id)),
-      original: view.refundOf === null ? null : briefOf(view.refundOf),
+      original:
+        view.refundOf === null
+          ? null
+          : {
+              ...briefOf(view.refundOf),
+              hasInvoice:
+                (invoiceOf(view.refundOf, SALES_INVOICE)?.finalizedAt ??
+                  null) !== null,
+            },
       invoice:
         invoice === null
           ? null
@@ -380,9 +388,14 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
       }),
 
       "billing.invoice.draft": operation({
-        input: z.object({ order: id }),
+        // `contact`: whom it is written to, of an order nobody was named on.
+        input: z.object({ order: id, contact: id.optional() }),
         undo: "Fatura taslağı hazırlandı",
-        run: ({ order }) => {
+        run: ({ contact, order }) => {
+          if (contact !== undefined) {
+            payments.accountOf(contact);
+            orders.nameCustomer(order, contact);
+          }
           const view = orders.view(order);
           if (view.status !== "paid" || view.refundOf !== null)
             throw restaurantError(
@@ -393,7 +406,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
             throw restaurantError(
               "WRONG_STATUS",
               "Fatura müşteri kartına kesilir; önce müşteriyi seçin.",
-              "contactId"
+              "contact"
             );
           if (invoiceOf(order, SALES_INVOICE) !== null)
             throw restaurantError("CONFLICT", "Bu hesabın faturası zaten var.");

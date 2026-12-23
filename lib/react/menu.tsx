@@ -9,6 +9,7 @@ import {
   House,
   JournalText,
   People,
+  PersonLinesFill,
 } from "react-bootstrap-icons";
 
 import type { Route } from "./routes";
@@ -42,7 +43,18 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     matches: ["product"],
     icon: <JournalText />,
   },
-  cash: { label: "Kasa", route: { view: "cash" }, icon: <CashStack /> },
+  people: {
+    label: "Müşteriler",
+    route: { view: "people" },
+    matches: ["person"],
+    icon: <PersonLinesFill />,
+  },
+  cash: {
+    label: "Kasa",
+    route: { view: "cash" },
+    matches: ["order", "invoice"],
+    icon: <CashStack />,
+  },
   staff: { label: "Personel", route: { view: "staff" }, icon: <People /> },
   reports: {
     label: "Raporlar",

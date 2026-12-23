@@ -6,13 +6,13 @@ import {
   Field,
   FormGridItem,
   formatNumber,
-  QuantityStepper,
   Select,
 } from "@handijitcom/ui";
 import type { SelectOption } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { Stepper } from "../parts/stepper";
 import { ActionDialog } from "../action-dialog";
 import type { OrderWork } from "./use-order";
 
@@ -200,7 +200,7 @@ const MoveDialog = ({
             <FormGridItem span={12}>
               <Field label="Adet">
                 {(control) => (
-                  <QuantityStepper
+                  <Stepper
                     {...control}
                     label="Adet"
                     min={1}

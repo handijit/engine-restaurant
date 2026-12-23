@@ -1,16 +1,22 @@
 import type { ProgramOptions } from "@handijitcom/app-kit/program";
-import type { StationPrinter } from "@handijitcom/engine-restaurant";
-import { OUTPUT } from "@handijitcom/engine-restaurant";
+import type {
+  DrawerSettings,
+  PrinterSettings,
+  StationPrinter,
+} from "@handijitcom/engine-restaurant";
+import { OUTPUT, SETTING } from "@handijitcom/engine-restaurant";
 import type { Handlers } from "@handijitcom/electron/main";
+import { EscPosBuilder } from "@handijitcom/print";
 import {
   listSystemPrinters,
   PRINT_WINDOW_OPTIONS,
   printHtmlSilently,
 } from "@handijitcom/print/electron";
+import { sendRaw } from "@handijitcom/print/node";
 import { BrowserWindow } from "electron";
 import { z } from "zod";
 
-/** What the main process does for the page: the printers in sight and the kitchen's slips. */
+/** What the main process does for the page: the kitchen's slips, the till's printer and drawer. */
 const PRINTING_CONTRACT = {
   invoke: {
     "hardware:printers": {
@@ -26,6 +32,18 @@ const PRINTING_CONTRACT = {
         failed: z.array(z.string()),
       }),
     },
+    // Prints a paper of the till on its own printer; without one the page shows it instead.
+    "hardware:receipt": {
+      input: z.object({ output: z.string().max(60), record: z.string() }),
+      output: z.object({
+        hasPrinter: z.boolean(),
+        error: z.string().nullable(),
+      }),
+    },
+    // Opens the drawer, when there is one.
+    "hardware:drawer": {
+      output: z.object({ error: z.string().nullable() }),
+    },
   },
   events: {},
 } as const;
@@ -38,6 +56,10 @@ type Job = StationPrinter & {
 type Slip = { readonly html: string; readonly widthMm: number };
 
 const NOT_PRINTED = "Yazıcı yanıt vermedi.";
+const RECEIPT_FAILED =
+  "Fiş basılamadı. Kasa yazıcısını kontrol edip yeniden yazdırın.";
+const DRAWER_FAILED =
+  "Çekmece açılamadı. Fiş yazıcısının açık ve bağlı olduğunu kontrol edin.";
 
 const printingHandlers = ({
   data,
@@ -54,22 +76,40 @@ const printingHandlers = ({
         actorId: null,
       })) as { value: T }
     ).value;
+  const settingOf = async <T>(key: string): Promise<T> =>
+    (
+      await ask<Readonly<Record<string, { readonly value: T }>>>(
+        "core.settings.get",
+        { keys: [key] }
+      )
+    )[key]?.value as T;
+  const printRoll = async (
+    item: {
+      readonly output: string;
+      readonly record: string;
+      readonly layout: string;
+    },
+    deviceName: string,
+    copies = 1
+  ): Promise<void> => {
+    const { html, widthMm } = await ask<Slip>("outputs.render", item);
+    for (let copy = 0; copy < copies; copy += 1)
+      await printHtmlSilently(
+        () => new BrowserWindow(PRINT_WINDOW_OPTIONS) as never,
+        { html, widthMm, heightMm: "content", deviceName }
+      );
+  };
   /** Whether a printer took every copy of a slip. */
   const isPrinted = async (
     { copies, paper, ticket }: Job,
     deviceName: string
   ): Promise<boolean> => {
     try {
-      const { html, widthMm } = await ask<Slip>("outputs.render", {
-        output: OUTPUT.kitchenTicket,
-        record: ticket,
-        layout: paper,
-      });
-      for (let copy = 0; copy < copies; copy += 1)
-        await printHtmlSilently(
-          () => new BrowserWindow(PRINT_WINDOW_OPTIONS) as never,
-          { html, widthMm, heightMm: "content", deviceName }
-        );
+      await printRoll(
+        { output: OUTPUT.kitchenTicket, record: ticket, layout: paper },
+        deviceName,
+        copies
+      );
       return true;
     } catch {
       return false;
@@ -100,6 +140,32 @@ const printingHandlers = ({
         });
       }
       return { onBackup, failed };
+    },
+    "hardware:receipt": async (item) => {
+      const {
+        receipt: { paper, printer },
+      } = await settingOf<PrinterSettings>(SETTING.printers);
+      if (printer === "") return { hasPrinter: false, error: null };
+      try {
+        await printRoll({ ...item, layout: paper }, printer);
+        return { hasPrinter: true, error: null };
+      } catch {
+        return { hasPrinter: true, error: RECEIPT_FAILED };
+      }
+    },
+    "hardware:drawer": async () => {
+      const { host, port } = await settingOf<DrawerSettings>(SETTING.drawer);
+      if (host === "") return { error: null };
+      try {
+        await sendRaw({
+          host,
+          port,
+          data: new EscPosBuilder("pc857").drawerKick().build(),
+        });
+        return { error: null };
+      } catch {
+        return { error: DRAWER_FAILED };
+      }
     },
   };
 };

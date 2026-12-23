@@ -13,19 +13,19 @@ import {
   Input,
   MoneyInput,
   PercentInput,
-  QuantityStepper,
   SegmentedControl,
   Select,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { Stepper } from "../parts/stepper";
 import { ActionDialog } from "../action-dialog";
 import { moneyText } from "../kit";
 import type { Page } from "../kit";
+import { NO_REASON, ReasonFields, reasonOf } from "../parts/reason-fields";
 import type { OrderWork } from "./use-order";
 
-type Reason = { readonly id: string; readonly label: string };
 type Note = {
   readonly id: string;
   readonly text: string;
@@ -94,26 +94,17 @@ const ExceptionDialog = ({
   readonly work: OrderWork;
   readonly onClose: () => void;
 }): ReactElement => {
-  const { call, term } = useEngine();
+  const { term } = useEngine();
   const { done, reason: kind, submit, title } = ACTS[act];
-  const reasons = useLoad(
-    () =>
-      call<Page<Reason>>("core.reason:list", {
-        filters: { kind: [kind] },
-        limit: 100,
-      }),
-    [kind]
-  );
   const left = Math.floor((line?.qty ?? 0) / ONE);
-  const [reasonId, setReason] = useState<string | null>(null);
-  const [note, setNote] = useState("");
+  const [given, setGiven] = useState(NO_REASON);
   const [count, setCount] = useState(left);
   const [isPercent, setPercent] = useState(true);
   const [value, setValue] = useState<number | null>(
     act === "price" ? (line?.unitPrice ?? null) : null
   );
   const asksCount = (act === "void" || act === "comp") && left > 1;
-  const why = { reasonId: reasonId ?? "", note };
+  const why = reasonOf(given);
   const part = {
     line: line?.id,
     ...(asksCount ? { qty: count * ONE } : {}),
@@ -155,7 +146,7 @@ const ExceptionDialog = ({
           : `${line.name}, ${moneyText(line.total)}`
       }
       submitLabel={act === "cancel" ? "İptal et" : submit}
-      isDirty={reasonId !== null || note !== ""}
+      isDirty={given !== NO_REASON}
       fields={["reasonId", "amount", "qty"]}
       missing={
         act === "price" && value === null
@@ -173,7 +164,7 @@ const ExceptionDialog = ({
             <FormGridItem span={12}>
               <Field label="Adet" error={problem("qty")}>
                 {(control) => (
-                  <QuantityStepper
+                  <Stepper
                     {...control}
                     label="Adet"
                     min={1}
@@ -245,34 +236,12 @@ const ExceptionDialog = ({
               </Field>
             </FormGridItem>
           )}
-          <FormGridItem span={12}>
-            <Field label="Neden" isRequired error={problem("reasonId")}>
-              {(control) => (
-                <ChipGroup
-                  {...control}
-                  label="Neden"
-                  options={(reasons.data?.rows ?? []).map(({ id, label }) => ({
-                    value: id,
-                    label,
-                  }))}
-                  value={reasonId}
-                  onChange={setReason}
-                />
-              )}
-            </Field>
-          </FormGridItem>
-          <FormGridItem span={12}>
-            <Field label="Açıklama">
-              {(control) => (
-                <Input
-                  {...control}
-                  value={note}
-                  maxLength={200}
-                  onChange={(event) => setNote(event.target.value)}
-                />
-              )}
-            </Field>
-          </FormGridItem>
+          <ReasonFields
+            kind={kind}
+            given={given}
+            onChange={setGiven}
+            error={problem("reasonId")}
+          />
         </>
       )}
     </ActionDialog>

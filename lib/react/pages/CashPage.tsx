@@ -1,11 +1,26 @@
 import { ListPage, useNavigation } from "@handijitcom/app-kit/react";
-import { REASON_KINDS, STOCK_EFFECTS } from "@handijitcom/engine-restaurant";
-import type { ReasonKind, StockEffect } from "@handijitcom/engine-restaurant";
+import { useEngine } from "@handijitcom/app-kit/program-react";
+import {
+  REASON_KINDS,
+  STOCK_EFFECTS,
+  TENDER_KINDS,
+} from "@handijitcom/engine-restaurant";
+import type {
+  ReasonKind,
+  StockEffect,
+  TenderKind,
+} from "@handijitcom/engine-restaurant";
+import { formatNumber } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 
+import { InvoicesTab } from "../cash/invoices-tab";
+import { MovementsTab } from "../cash/movements-tab";
+import { OrdersTab } from "../cash/orders-tab";
+import { TipsTab } from "../cash/tips-tab";
 import { labelIn } from "../kit";
 import { SmallList } from "../parts/small-list";
 import type { CashTab, Route } from "../routes";
+import type { Frame } from "../use-listed";
 
 type Reason = {
   readonly id: string;
@@ -45,22 +60,88 @@ const Reasons = (): ReactElement => (
   />
 );
 
-/** Kasa: the money of the day, and the reasons its exceptions are given with. */
-const CashPage: FC<{ readonly tab?: CashTab }> = ({ tab = "reasons" }) => {
+type Tender = {
+  readonly id: string;
+  readonly version: number;
+  readonly name: string;
+  readonly kind: TenderKind;
+  readonly commission: number;
+  readonly opens_drawer: boolean;
+};
+
+const Tenders = (): ReactElement => (
+  <SmallList<Tender>
+    record="tender"
+    channel="treasury.tender"
+    nameOf={({ name }) => name}
+    label="Ödeme türleri"
+    addLabel="Yeni ödeme türü"
+    emptyMessage="Henüz ödeme türü yok."
+    fields={["name", "kind", "commission", "opens_drawer"]}
+    columns={[
+      {
+        key: "name",
+        label: "Ad",
+        isAlwaysVisible: true,
+        render: ({ name }) => name,
+      },
+      {
+        key: "kind",
+        label: "Tür",
+        render: ({ kind }) => labelIn(TENDER_KINDS, kind),
+      },
+      {
+        key: "commission",
+        label: "Komisyon",
+        isNumeric: true,
+        render: ({ commission }) =>
+          commission === 0 ? "–" : `%${formatNumber(commission / 100, 2)}`,
+      },
+      {
+        key: "drawer",
+        label: "Çekmece",
+        render: ({ opens_drawer }) => (opens_drawer ? "Açılır" : "–"),
+      },
+    ]}
+  />
+);
+
+const TABS: readonly { readonly id: CashTab; readonly label: string }[] = [
+  { id: "movements", label: "Kasa hareketleri" },
+  { id: "invoices", label: "Faturalar" },
+  { id: "tips", label: "Bahşiş dağıtımı" },
+  { id: "tenders", label: "Ödeme türleri" },
+  { id: "reasons", label: "Nedenler" },
+];
+
+/** Kasa: the money of the day, how it is paid and why its exceptions are made. */
+const CashPage: FC<{ readonly tab?: CashTab }> = ({ tab = "orders" }) => {
+  const { term } = useEngine();
   const navigation = useNavigation<Route>();
-  return (
-    <ListPage
-      title="Kasa"
-      testId="cash"
-      tabs={{
-        activeId: tab,
-        onChange: (id) =>
-          navigation.replace({ view: "cash", tab: id as CashTab }),
-        items: [{ id: "reasons", label: "Nedenler" }],
-      }}
-      panel={<Reasons />}
-    />
-  );
+  const frame: Frame = {
+    title: "Kasa",
+    testId: "cash",
+    tabs: {
+      activeId: tab,
+      onChange: (id) =>
+        navigation.replace({ view: "cash", tab: id as CashTab }),
+      items: [{ id: "orders", label: term("order.plural") }, ...TABS],
+    },
+  };
+  switch (tab) {
+    case "orders":
+      return <OrdersTab frame={frame} />;
+    case "movements":
+      return <MovementsTab frame={frame} />;
+    case "invoices":
+      return <InvoicesTab frame={frame} />;
+    case "tips":
+      return <TipsTab frame={frame} />;
+    case "tenders":
+      return <ListPage {...frame} panel={<Tenders />} />;
+    case "reasons":
+      return <ListPage {...frame} panel={<Reasons />} />;
+  }
 };
 
 export { CashPage };

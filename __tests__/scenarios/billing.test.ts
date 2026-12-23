@@ -32,6 +32,11 @@ type Money = Venue & {
   readonly expected: () => number;
 };
 
+const need = <T>(value: T | null | undefined): T => {
+  if (value === null || value === undefined) throw new Error("missing");
+  return value;
+};
+
 const venue = (options: Parameters<typeof openVenue>[0] = {}): Money => {
   const place = openVenue(options);
   const products = new Map<string, string>();
@@ -80,9 +85,9 @@ const venue = (options: Parameters<typeof openVenue>[0] = {}): Money => {
     },
     expected: () => {
       const { treasury } = place.engine().services;
-      const [till] = treasury.listAccounts({ kind: "cash" });
-      const session = treasury.currentSession((till as { id: never }).id);
-      return treasury.sessionSummary((session as { id: never }).id).expected;
+      const till = need(treasury.listAccounts({ kind: "cash" })[0]);
+      const session = need(treasury.currentSession(till.id));
+      return treasury.sessionSummary(session.id).expected;
     },
   };
 };
@@ -538,10 +543,8 @@ describe("Giving back (S4)", () => {
   /** Closes the open day as the day's end will. */
   const closeDay = (place: Money): void => {
     const { data, services } = place.engine();
-    const [till] = services.treasury.listAccounts({ kind: "cash" });
-    const session = services.treasury.currentSession(
-      (till as { id: never }).id
-    );
+    const till = need(services.treasury.listAccounts({ kind: "cash" })[0]);
+    const session = services.treasury.currentSession(till.id);
     if (session !== null)
       services.treasury.closeSession({
         sessionId: session.id,
@@ -895,5 +898,30 @@ describe("The orders' list", () => {
     expect(
       place.call<{ total: number }>("party.orders", { contact: firm.id }).total
     ).toBe(1);
+  });
+
+  it("names the customer of a paid order when its invoice is prepared", () => {
+    const place = venue();
+    const [firm, other] = [place.customer("Deniz"), place.customer("Ece")];
+    const order = place.order(["Köfte", 100 * TL]);
+    place.pay(order.id, [{ tender: place.tender("cash"), amount: 100 * TL }]);
+    expect(place.refused("billing.invoice.draft", { order: order.id })).toMatch(
+      /önce müşteriyi seçin/
+    );
+    const draft = place.call<AnyRow>("billing.invoice.draft", {
+      order: order.id,
+      contact: firm?.id,
+    });
+    expect(place.detail(order.id).order.contactName).toBe("Deniz");
+    // A draft thrown away does not change whose the order is.
+    place.call("billing.invoice:remove", {
+      id: draft.id,
+      version: draft.version,
+    });
+    place.call("billing.invoice.draft", {
+      order: order.id,
+      contact: other?.id,
+    });
+    expect(place.detail(order.id).order.contactName).toBe("Deniz");
   });
 });

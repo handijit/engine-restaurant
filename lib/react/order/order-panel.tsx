@@ -32,6 +32,7 @@ type OrderDialogOf =
   | { readonly kind: "exception"; readonly of: Exception }
   | { readonly kind: "move"; readonly of: Move }
   | { readonly kind: "line"; readonly line: OrderLine }
+  | { readonly kind: "pay" }
   | { readonly kind: "order" };
 
 const qtyText = (qty: number): string => formatNumber(qty / ONE, 2);
@@ -234,9 +235,12 @@ const Line = ({
 /** The order beside the products: its lines, what they come to and what is done with it. */
 const OrderPanel = ({
   hasTables,
+  onBill,
   onDialog,
   work,
 }: {
+  /** Prints the bill the guests asked for. */
+  readonly onBill: () => void;
   readonly work: OrderWork;
   readonly hasTables: boolean;
   readonly onDialog: (dialog: OrderDialogOf) => void;
@@ -257,7 +261,11 @@ const OrderPanel = ({
     `No ${String(order.no)}`,
     ...(order.guests === null ? [] : [`${String(order.guests)} kişi`]),
     ...(order.waiterName === null ? [] : [order.waiterName]),
+    ...(order.contactName === null ? [] : [order.contactName]),
   ];
+  // At a table the kitchen comes first; at the counter it is paid at once.
+  const sendsFirst = order.hasDrafts && order.tables.length > 0;
+  const isEmpty = order.lines.every(({ qty }) => qty === 0);
   const canServe = order.lines.filter((line) => line.status === "ready");
   return (
     <aside className="restaurant-order" aria-label={term("order")}>
@@ -282,7 +290,7 @@ const OrderPanel = ({
           items={[
             {
               id: "order",
-              label: `Kişi, ${term("waiter").toLocaleLowerCase("tr")} ve not`,
+              label: `Kişi, ${term("waiter").toLocaleLowerCase("tr")}, müşteri ve not`,
               onSelect: () => onDialog({ kind: "order" }),
             },
             {
@@ -361,8 +369,18 @@ const OrderPanel = ({
             {
               term: "Toplam",
               description: moneyText(order.total),
-              isTotal: true,
+              isTotal: order.paid === 0,
             },
+            ...(order.paid === 0
+              ? []
+              : [
+                  { term: "Alınan", description: moneyText(order.paid) },
+                  {
+                    term: "Kalan",
+                    description: moneyText(order.due),
+                    isTotal: true,
+                  },
+                ]),
           ]}
         />
         <div className="restaurant-actions">
@@ -395,18 +413,36 @@ const OrderPanel = ({
           )}
           <WriteButton
             type="button"
-            variant={UIVariant.PRIMARY}
-            disabled={!order.hasDrafts}
-            disabledReason="Gönderilecek yeni ürün yok."
-            onClick={() =>
-              void work.attempt(
-                "orders.send",
-                { order: order.id },
-                { text: "Mutfağa gönderildi." }
-              )
-            }
+            variant={UIVariant.SECONDARY}
+            disabled={isEmpty}
+            disabledReason="Önce ürün ekleyin."
+            onClick={onBill}
           >
-            Mutfağa gönder
+            Hesap yazdır
+          </WriteButton>
+          {order.hasDrafts && (
+            <WriteButton
+              type="button"
+              variant={sendsFirst ? UIVariant.PRIMARY : UIVariant.SECONDARY}
+              onClick={() =>
+                void work.attempt(
+                  "orders.send",
+                  { order: order.id },
+                  { text: "Mutfağa gönderildi." }
+                )
+              }
+            >
+              Mutfağa gönder
+            </WriteButton>
+          )}
+          <WriteButton
+            type="button"
+            variant={sendsFirst ? UIVariant.SECONDARY : UIVariant.PRIMARY}
+            disabled={isEmpty}
+            disabledReason="Önce ürün ekleyin."
+            onClick={() => onDialog({ kind: "pay" })}
+          >
+            Ödeme al
           </WriteButton>
         </div>
       </footer>

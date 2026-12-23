@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { openVenue } from "../support/restaurant";
-import { click, openProgram } from "../support/screen";
+import { click, fill, openProgram } from "../support/screen";
 
 const pick = async (label: RegExp, option: string): Promise<void> => {
   const [box] = await screen.findAllByRole("combobox", { name: label });
@@ -53,17 +53,23 @@ it("chooses the till's printer and each place's with its backup", async () => {
   fireEvent.click(boxes.at(-1) as HTMLElement);
   fireEvent.click(await screen.findByRole("option", { name: "Xprinter 80" }));
   await pick(/^Yedek yazıcı/, "Epson TM-T20");
+  await fill("Yazıcının ağ adresi", "192.168.1.50");
   const saves = screen.getAllByRole("button", { name: "Kaydet" });
   fireEvent.click(
     saves.find((button) => !button.hasAttribute("disabled")) as HTMLElement
   );
-  await screen.findByText("Yazıcılar kaydedildi.");
+  await screen.findByText("Cihazlar kaydedildi.");
   const [row] = venue.read<{ value_json: string }>(
     "SELECT value_json FROM restaurant_setting WHERE key = 'devices.printers'"
   );
   expect(JSON.parse(row?.value_json ?? "{}")).toMatchObject({
     receipt: { printer: "epson" },
   });
+  expect(
+    venue.read(
+      "SELECT value_json FROM restaurant_setting WHERE key = 'devices.drawer'"
+    )
+  ).toEqual([{ value_json: '{"host":"192.168.1.50","port":9100}' }]);
 
   fireEvent.click(screen.getByRole("link", { name: "Masalar" }));
   fireEvent.click(await screen.findByRole("tab", { name: "Kurallar" }));

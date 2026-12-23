@@ -13,6 +13,7 @@ const MENU_ITEMS = Object.freeze([
   "tables",
   "sale",
   "menu",
+  "people",
   "cash",
   "staff",
   "reports",

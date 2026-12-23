@@ -65,6 +65,7 @@ const openProgram = async (
     sheet = [],
     printer = () => ({ printed: true, error: null }),
     slips = () => ({ onBackup: [], failed: [] }),
+    till = () => ({ hasPrinter: true, error: null }),
   }: {
     readonly venue?: Venue;
     readonly sheet?: readonly (readonly string[])[];
@@ -72,6 +73,8 @@ const openProgram = async (
     readonly printer?: () => { printed: boolean; error: string | null };
     /** What main says of the kitchen's slips it was given. */
     readonly slips?: (tickets: readonly string[]) => unknown;
+    /** What main says of a paper of the till ("drawer": of the drawer). */
+    readonly till?: (output: string, record?: string) => unknown;
   } = {}
 ): Promise<Venue> => {
   venue.call("shell.firstRun.done");
@@ -121,6 +124,11 @@ const openProgram = async (
         return new Promise((resolve) => {
           resolve(slips((input as { tickets: string[] }).tickets));
         });
+      if (channel === "hardware:receipt") {
+        const { output, record } = input as { output: string; record: string };
+        return Promise.resolve(till(output, record));
+      }
+      if (channel === "hardware:drawer") return Promise.resolve(till("drawer"));
       if (channel === "document:print") return Promise.resolve(printer());
       if (channel === "document:save-pdf")
         return Promise.resolve({ fileName: "Belge.pdf", error: null });

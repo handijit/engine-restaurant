@@ -5,16 +5,11 @@ import type {
   OptionGroup,
   SaleCard,
 } from "@handijitcom/engine-restaurant";
-import {
-  ChipGroup,
-  Field,
-  FormGridItem,
-  Input,
-  QuantityStepper,
-} from "@handijitcom/ui";
+import { ChipGroup, Field, FormGridItem, Input } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { Stepper } from "../parts/stepper";
 import { ActionDialog } from "../action-dialog";
 import { moneyText } from "../kit";
 
@@ -232,7 +227,7 @@ const ChoiceDialog = ({
           <FormGridItem span={6}>
             <Field label="Adet">
               {(control) => (
-                <QuantityStepper
+                <Stepper
                   {...control}
                   label="Adet"
                   min={1}

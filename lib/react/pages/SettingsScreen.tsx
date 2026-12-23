@@ -19,6 +19,7 @@ import {
 import type { FC } from "react";
 
 import type { Route } from "../routes";
+import { SeriesList } from "../parts/series-list";
 import { useDeviceSettings } from "./device-settings";
 
 type SettingsScreenProps = {
@@ -53,6 +54,7 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
                 ...messages,
               },
             ]),
+        { id: "series", content: <SeriesList /> },
         { id: "devices", ...devices },
         {
           id: "transfer",

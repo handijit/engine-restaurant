@@ -1,0 +1,500 @@
+import {
+  ProgramRecordDialog,
+  useEngine,
+  useLoad,
+} from "@handijitcom/app-kit/program-react";
+import {
+  AccountState,
+  ContentCard,
+  ListPage,
+  RecordPage,
+  TableCard,
+  useNavigation,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
+import { today } from "@handijitcom/date";
+import { CONTACT_KINDS } from "@handijitcom/engine-restaurant";
+import type {
+  ContactKindId,
+  OrderRowView,
+} from "@handijitcom/engine-restaurant";
+import {
+  ConfirmDialog,
+  DataTable,
+  FormGrid,
+  formatDate,
+  formatPhone,
+  UISize,
+  UIVariant,
+} from "@handijitcom/ui";
+import type { FC, ReactElement } from "react";
+import { useState } from "react";
+
+import { AccountTab } from "../account-tab";
+import type { Account } from "../account-tab";
+import { OrderTable } from "../cash/order-table";
+import { Fact, labelIn, moneyText, useRun } from "../kit";
+import type { Page } from "../kit";
+import { MergeDialog } from "../merge-dialog";
+import { CollectFor } from "../parts/collect";
+import type { PeopleTab, PersonTab, Route } from "../routes";
+import { useListed } from "../use-listed";
+import type { Frame } from "../use-listed";
+
+type Person = {
+  readonly id: string;
+  readonly version: number;
+  readonly name: string;
+  readonly kind: ContactKindId;
+  readonly phone: string | null;
+  readonly email: string | null;
+  readonly district: string | null;
+  readonly city: string | null;
+  readonly address: string | null;
+  readonly tax_number: string | null;
+  readonly tax_office: string | null;
+  readonly e_invoice: boolean;
+  readonly credit_limit: number | null;
+  readonly due_days: number | null;
+  readonly notes: string | null;
+  readonly balance: number;
+};
+type Debtor = {
+  readonly id: string;
+  readonly name: string;
+  readonly phone: string | null;
+  readonly balance: number;
+  readonly dueDate: string | null;
+  readonly overdueDays: number;
+};
+
+/** What a new card asks; the rest is written on its page. */
+const NEW_FIELDS = [
+  "name",
+  "phone",
+  "tax_number",
+  "tax_office",
+  "address",
+  "credit_limit",
+] as const;
+const FIELDS = [
+  "name",
+  "phone",
+  "email",
+  "tax_number",
+  "tax_office",
+  "e_invoice",
+  "address",
+  "district",
+  "city",
+  "credit_limit",
+  "due_days",
+  "notes",
+] as const;
+/** What stood on the account before the program, by the side it stands on. */
+const OPENING: Readonly<Record<ContactKindId, string>> = {
+  customer: "opening_balance",
+  supplier: "opening_payable",
+};
+
+/** What is owed as a list says it: a debt of the place's own says so. */
+const owedText = (balance: number): string =>
+  balance === 0
+    ? "–"
+    : balance > 0
+      ? moneyText(balance)
+      : `${moneyText(0 - balance)} alacaklı`;
+const phoneText = (phone: string | null): string =>
+  phone === null ? "–" : formatPhone(phone);
+
+const CardList = ({
+  frame,
+  kind,
+}: {
+  readonly frame: Frame;
+  readonly kind: ContactKindId;
+}): ReactElement => {
+  const navigation = useNavigation<Route>();
+  const [isAdding, setAdding] = useState(false);
+  const word = labelIn(CONTACT_KINDS, kind).toLocaleLowerCase("tr");
+  const list = useListed<Person>("party.contact:list", {
+    input: { filters: { kind: [kind] } },
+    noun: word,
+    placeholder: "Ad, telefon ya da vergi no ara",
+  });
+  const add = {
+    label: `Yeni ${word}`,
+    isWrite: true,
+    onClick: () => setAdding(true),
+  };
+  return (
+    <>
+      <ListPage
+        {...frame}
+        {...list.page}
+        primaryAction={add}
+        empty={{
+          title: `Henüz ${word} yok.`,
+          description:
+            kind === "customer"
+              ? "Veresiye verdiğiniz ya da fatura kestiğiniz kişi ve firmaları ekleyin."
+              : "Mal aldığınız firmaları ekleyin; ödemeleri Kasa’dan yazılır.",
+          action: add,
+        }}
+      >
+        <DataTable<Person>
+          label={labelIn(CONTACT_KINDS, kind)}
+          rows={[...list.rows]}
+          getRowKey={({ id }) => id}
+          onRowActivate={({ id }) =>
+            navigation.navigate({ view: "person", id })
+          }
+          columns={[
+            {
+              key: "name",
+              label: "Ad",
+              isAlwaysVisible: true,
+              render: ({ name }) => name,
+            },
+            {
+              key: "phone",
+              label: "Telefon",
+              render: ({ phone }) => phoneText(phone),
+            },
+            {
+              key: "place",
+              label: "İlçe",
+              render: ({ district }) => district ?? "–",
+            },
+            {
+              key: "balance",
+              label: kind === "customer" ? "Borcu" : "Hesap",
+              isMoney: true,
+              isAlwaysVisible: true,
+              render: ({ balance }) => owedText(balance),
+            },
+          ]}
+        />
+      </ListPage>
+      {isAdding && (
+        <ProgramRecordDialog
+          record="contact"
+          title={add.label}
+          size="standard"
+          fields={[...NEW_FIELDS, OPENING[kind]]}
+          initial={{ kind }}
+          onClose={() => setAdding(false)}
+          onSaved={({ id }) => navigation.navigate({ view: "person", id })}
+        />
+      )}
+    </>
+  );
+};
+
+const DebtorList = ({ frame }: { readonly frame: Frame }): ReactElement => {
+  const navigation = useNavigation<Route>();
+  const list = useListed<Debtor>("party.debtors", {
+    noun: "borçlu",
+    placeholder: "Ad ya da telefon ara",
+  });
+  return (
+    <ListPage
+      {...frame}
+      {...list.page}
+      empty={{ title: "Borcu olan kimse yok." }}
+    >
+      <DataTable<Debtor>
+        label="Borçlular"
+        rows={[...list.rows]}
+        getRowKey={({ id }) => id}
+        onRowActivate={({ id }) =>
+          navigation.navigate({ view: "person", id, tab: "account" })
+        }
+        columns={[
+          {
+            key: "name",
+            label: "Ad",
+            isAlwaysVisible: true,
+            render: ({ name }) => name,
+          },
+          {
+            key: "phone",
+            label: "Telefon",
+            render: ({ phone }) => phoneText(phone),
+          },
+          {
+            key: "due",
+            label: "Ödeme tarihi",
+            render: ({ dueDate, overdueDays }) =>
+              dueDate === null
+                ? "–"
+                : `${formatDate(dueDate)}${overdueDays > 0 ? ` (${String(overdueDays)} gün geçti)` : ""}`,
+          },
+          {
+            key: "balance",
+            label: "Borcu",
+            isMoney: true,
+            isAlwaysVisible: true,
+            render: ({ balance }) => moneyText(balance),
+          },
+        ]}
+      />
+    </ListPage>
+  );
+};
+
+/** Müşteriler: who owes the place and who orders, those with a debt, and whom it buys from. */
+const PeoplePage: FC<{ readonly tab?: PeopleTab }> = ({
+  tab = "customers",
+}) => {
+  const { term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const frame: Frame = {
+    title: term("contact.plural"),
+    testId: "people",
+    tabs: {
+      activeId: tab,
+      onChange: (id) =>
+        navigation.replace({ view: "people", tab: id as PeopleTab }),
+      items: [
+        { id: "customers", label: term("contact.plural") },
+        { id: "debtors", label: "Borçlular" },
+        { id: "suppliers", label: "Tedarikçiler" },
+      ],
+    },
+  };
+  switch (tab) {
+    case "customers":
+      return <CardList key={tab} frame={frame} kind="customer" />;
+    case "debtors":
+      return <DebtorList frame={frame} />;
+    case "suppliers":
+      return <CardList key={tab} frame={frame} kind="supplier" />;
+  }
+};
+
+const PersonOrders = ({
+  contact,
+}: {
+  readonly contact: string;
+}): ReactElement => {
+  const { call, term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const load = useLoad(
+    () => call<Page<OrderRowView>>("party.orders", { contact }),
+    [contact]
+  );
+  return (
+    <TableCard title={term("order.plural")}>
+      <OrderTable
+        rows={load.data?.rows ?? []}
+        hasDate
+        onOpen={(id) => navigation.navigate({ view: "order", id })}
+      />
+    </TableCard>
+  );
+};
+
+/** Bir müşteri ya da tedarikçi: who they are, what is owed, what they ordered. */
+const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
+  id,
+  tab = "summary",
+}) => {
+  const { call, term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const run = useRun();
+  const [current, setCurrent] = useState<string>(tab);
+  const [dialog, setDialog] = useState<
+    "collect" | "edit" | "merge" | "remove" | null
+  >(null);
+  const load = useLoad(async () => {
+    const [person, account] = await Promise.all([
+      call<Person>("party.contact:get", id),
+      call<Account>("party.account.state", { contact: id }),
+    ]);
+    return { person, account };
+  }, [id]);
+  const isSupplier = load.data?.person.kind === "supplier";
+  const back = {
+    label: term("contact.plural"),
+    onClick: () =>
+      navigation.navigate({
+        view: "people",
+        ...(isSupplier ? { tab: "suppliers" as const } : {}),
+      }),
+  };
+  if (load.data === null)
+    return (
+      <RecordPage
+        testId="person"
+        title={term("contact")}
+        back={back}
+        isLoading={load.isLoading}
+        error={load.error}
+        onRetry={load.reload}
+        tabs={[]}
+      />
+    );
+  const { account, person } = load.data;
+  const close = (): void => setDialog(null);
+  const changed = (): void => {
+    close();
+    load.reload();
+  };
+  return (
+    <>
+      <RecordPage
+        testId="person"
+        title={person.name}
+        meta={[
+          labelIn(CONTACT_KINDS, person.kind),
+          person.phone === null ? null : formatPhone(person.phone),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        back={back}
+        {...(isSupplier
+          ? {}
+          : {
+              nextStep: {
+                label: "Tahsil et",
+                isWrite: true,
+                onClick: () => setDialog("collect"),
+              },
+            })}
+        actions={[
+          {
+            id: "merge",
+            label: "Birleştir",
+            isWrite: true,
+            onSelect: () => setDialog("merge"),
+          },
+          {
+            id: "remove",
+            label: "Sil",
+            isWrite: true,
+            isDanger: true,
+            onSelect: () => setDialog("remove"),
+          },
+        ]}
+        activeTabId={current}
+        onTabChange={setCurrent}
+        tabs={[
+          {
+            id: "summary",
+            label: "Özet",
+            frame: "cards",
+            content: (
+              <>
+                <ContentCard title="Hesap durumu">
+                  <AccountState
+                    balance={{
+                      balance: account.balance,
+                      dueDate: account.dueDate,
+                      today: today(),
+                    }}
+                  />
+                </ContentCard>
+                <ContentCard
+                  title="Bilgiler"
+                  actions={
+                    <WriteButton
+                      type="button"
+                      size={UISize.SMALL}
+                      variant={UIVariant.GHOST}
+                      onClick={() => setDialog("edit")}
+                    >
+                      Düzenle
+                    </WriteButton>
+                  }
+                >
+                  <FormGrid>
+                    <Fact label="Telefon" value={phoneText(person.phone)} />
+                    <Fact label="E-posta" value={person.email} />
+                    <Fact label="İlçe" value={person.district} />
+                    <Fact label="İl" value={person.city} />
+                    <Fact label="Vergi no" value={person.tax_number} />
+                    <Fact label="Vergi dairesi" value={person.tax_office} />
+                    <Fact
+                      label="e-Fatura mükellefi"
+                      value={person.e_invoice ? "Evet" : "Hayır"}
+                    />
+                    <Fact
+                      label="Veresiye sınırı"
+                      value={
+                        person.credit_limit === null
+                          ? "Sınırsız"
+                          : moneyText(person.credit_limit)
+                      }
+                    />
+                    <Fact label="Adres" value={person.address} span={12} />
+                    <Fact label="Not" value={person.notes} span={12} />
+                  </FormGrid>
+                </ContentCard>
+              </>
+            ),
+          },
+          {
+            id: "account",
+            label: "Hesap dökümü",
+            frame: "cards",
+            content: (
+              <AccountTab contact={id} account={account} onChanged={changed} />
+            ),
+          },
+          ...(isSupplier
+            ? []
+            : [
+                {
+                  id: "orders",
+                  label: "Siparişler",
+                  frame: "cards" as const,
+                  content: <PersonOrders contact={id} />,
+                },
+              ]),
+        ]}
+      />
+      {dialog === "collect" && (
+        <CollectFor
+          contact={person}
+          suggested={Math.max(0, account.balance)}
+          onClose={close}
+          onCollected={changed}
+        />
+      )}
+      {dialog === "edit" && (
+        <ProgramRecordDialog
+          record="contact"
+          title="Bilgileri düzenle"
+          size="standard"
+          fields={[...FIELDS, OPENING[person.kind]]}
+          row={person}
+          onClose={close}
+          onSaved={changed}
+        />
+      )}
+      {dialog === "merge" && (
+        <MergeDialog person={person} onClose={close} onMerged={load.reload} />
+      )}
+      <ConfirmDialog
+        isOpen={dialog === "remove"}
+        variant="destructive"
+        title={`${person.name} silinsin mi?`}
+        description="Hesabında hareket, faturası ya da siparişi olan kayıt silinmez."
+        confirmLabel="Kaydı sil"
+        onClose={close}
+        onConfirm={async () => {
+          const gone = await run(
+            "party.contact:remove",
+            { id, version: person.version },
+            { done: "Kayıt silindi.", onUndone: () => undefined }
+          );
+          close();
+          if (gone !== undefined) back.onClick();
+        }}
+      />
+    </>
+  );
+};
+
+export { PeoplePage, PersonPage };

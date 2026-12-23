@@ -43,6 +43,23 @@ const TOURS: readonly GuidedTour<Route>[] = [
         route: { view: "menu" },
       },
       {
+        id: "people",
+        target: menu("Müşteriler"),
+        title: "Müşteriler",
+        content: "Veresiye verdikleriniz, borçları ve tahsilat.",
+        placement: "right",
+        route: { view: "people" },
+      },
+      {
+        id: "cash",
+        target: menu("Kasa"),
+        title: "Kasa",
+        content:
+          "Alınan ödemeler, kasa hareketleri, bahşiş ve faturalar. İade de siparişin buradaki sayfasından yapılır.",
+        placement: "right",
+        route: { view: "cash" },
+      },
+      {
         id: "staff",
         target: menu("Personel"),
         title: "Personel",

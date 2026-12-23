@@ -4,9 +4,11 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import { Page, PatternState, useNavigation } from "@handijitcom/app-kit/react";
+import { OUTPUT } from "@handijitcom/engine-restaurant";
 import type {
   FloorPlan,
   GridProduct,
+  OrderAnswer,
   OrderView,
   SaleCard,
   SalesGrid,
@@ -22,6 +24,7 @@ import {
 import type { FC, ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
+import { useDrawer, usePrintPaper } from "../devices";
 import { moneyText } from "../kit";
 import { ChoiceDialog } from "../order/choice-dialog";
 import { ExceptionDialog, LineDialog } from "../order/line-dialogs";
@@ -29,6 +32,8 @@ import { MoveDialog } from "../order/move-dialog";
 import { OrderDialog } from "../order/order-dialog";
 import { OrderPanel } from "../order/order-panel";
 import type { OrderDialogOf } from "../order/order-panel";
+import { PayDialog } from "../order/pay-dialog";
+import type { Paid } from "../order/pay-dialog";
 import { ProductGrid } from "../order/product-grid";
 import { useOrder } from "../order/use-order";
 import type { Opening, OrderWork } from "../order/use-order";
@@ -41,8 +46,11 @@ const EVERY_SECONDS = 20;
 const Register = ({
   children,
   grid,
+  onClosed,
   work,
 }: {
+  /** After the last of it is paid. */
+  readonly onClosed: () => void;
   readonly grid: SalesGrid;
   readonly work: OrderWork;
   /** What stands over the products. */
@@ -54,6 +62,48 @@ const Register = ({
   const [dialog, setDialog] = useState<OrderDialogOf | null>(null);
   const hasTables = has("floor");
   const { order } = work;
+  const printPaper = usePrintPaper();
+  const openDrawer = useDrawer();
+  const printBill = async (): Promise<void> => {
+    try {
+      const { bill, seq } = (await work.change("billing.bill", {
+        order: (order as OrderView).id,
+      })) as OrderAnswer & { readonly bill: string; readonly seq: number };
+      await printPaper({ output: OUTPUT.bill, record: bill });
+      if (seq > 1) toast.success(`${String(seq)}. döküm yazdırıldı.`);
+    } catch (error) {
+      toast.error(sayError(error));
+    }
+  };
+  const paid = ({
+    answer: { order: now },
+    change,
+    opensDrawer,
+  }: Paid): void => {
+    const slip = { output: OUTPUT.paymentSlip, record: now.id };
+    const isClosed = now.status === "paid";
+    toast.success(
+      [
+        isClosed
+          ? "Ödeme alındı, hesap kapandı."
+          : `Ödeme alındı. Kalan ${moneyText(now.due)}.`,
+        ...(change > 0 ? [`Para üstü ${moneyText(change)}.`] : []),
+      ].join(" "),
+      isClosed
+        ? {
+            action: {
+              label: "Fişi yazdır",
+              onClick: () => void printPaper(slip),
+            },
+          }
+        : {}
+    );
+    if (opensDrawer) void openDrawer();
+    if (!isClosed) return;
+    // At the counter the guest waits for the slip with the order's number.
+    if (now.tables.length === 0) void printPaper(slip, true);
+    onClosed();
+  };
   // The kitchen marks dishes ready meanwhile.
   useRepeat(EVERY_SECONDS, () => void work.reload().catch(() => undefined));
   const choose = async ({ asks, id }: GridProduct): Promise<void> => {
@@ -98,7 +148,12 @@ const Register = ({
           onProduct={(product) => void choose(product)}
         />
       </div>
-      <OrderPanel work={work} hasTables={hasTables} onDialog={setDialog} />
+      <OrderPanel
+        work={work}
+        hasTables={hasTables}
+        onDialog={setDialog}
+        onBill={() => void printBill()}
+      />
       {asked !== null && (
         <ChoiceDialog
           card={asked}
@@ -135,6 +190,14 @@ const Register = ({
           onClose={close}
         />
       )}
+      {order !== null && dialog?.kind === "pay" && (
+        <PayDialog
+          order={order}
+          onPay={(input) => work.change("billing.pay", input)}
+          onPaid={paid}
+          onClose={close}
+        />
+      )}
       {order !== null && dialog?.kind === "order" && (
         <OrderDialog order={order} work={work} onClose={close} />
       )}
@@ -163,12 +226,16 @@ const TableRegister = ({
   readonly table: string;
   readonly first: OrderView | null;
   readonly grid: SalesGrid;
-}): ReactElement => (
-  <Register
-    grid={grid}
-    work={useOrder(first, { kind: "table", tableId: table })}
-  />
-);
+}): ReactElement => {
+  const navigation = useNavigation<Route>();
+  return (
+    <Register
+      grid={grid}
+      work={useOrder(first, { kind: "table", tableId: table })}
+      onClosed={() => navigation.navigate({ view: "tables" })}
+    />
+  );
+};
 
 /** A table's order; the first dish opens it. */
 const TablePage: FC<{ readonly id: string }> = ({ id }) => {
@@ -231,7 +298,7 @@ const CounterRegister = ({
   const { order } = work;
   const others = waiting.filter(({ id }) => id !== order?.id);
   return (
-    <Register grid={grid} work={work}>
+    <Register grid={grid} work={work} onClosed={() => onOrder(null)}>
       <div className="restaurant-actions">
         {order === null ? (
           <SegmentedControl

@@ -12,6 +12,7 @@ import { useState } from "react";
 
 import { ActionDialog } from "../action-dialog";
 import type { Page } from "../kit";
+import { PersonField } from "../parts/picker";
 import type { OrderWork } from "./use-order";
 
 type Person = {
@@ -23,7 +24,7 @@ type Person = {
 /** Nobody chosen; "" marks an empty box. */
 const NOBODY = "none";
 
-/** Who sits there, who serves, and what is said of the whole order. */
+/** Who sits there, who serves, whose order it is, and what is said of the whole order. */
 const OrderDialog = ({
   onClose,
   order,
@@ -45,6 +46,7 @@ const OrderDialog = ({
   const first = {
     guests: order.guests,
     waiterId: order.waiterId,
+    contactId: order.contactId,
     note: order.note,
   };
   const [form, setForm] = useState(first);
@@ -61,6 +63,7 @@ const OrderDialog = ({
       isDirty={
         form.guests !== first.guests ||
         form.waiterId !== first.waiterId ||
+        form.contactId !== first.contactId ||
         form.note !== first.note
       }
       onClose={onClose}
@@ -104,6 +107,14 @@ const OrderDialog = ({
                 />
               )}
             </Field>
+          </FormGridItem>
+          <FormGridItem span={12}>
+            <PersonField
+              label={term("contact")}
+              value={form.contactId}
+              onChange={(contactId) => change({ contactId })}
+              hint="Veresiye ve fatura müşterinin kartına yazılır."
+            />
           </FormGridItem>
           <FormGridItem span={12}>
             <Field label="Not" hint="Mutfak fişlerinin başında yazar.">

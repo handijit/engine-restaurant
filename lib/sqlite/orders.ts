@@ -125,6 +125,8 @@ type Orders = {
       Pick<OrderRow, "contact_id" | "guests" | "note" | "status" | "waiter_id">
     >
   ) => void;
+  /** Says whose a paid order is, when nobody was written on it. */
+  readonly nameCustomer: (order: string, contact: string) => void;
 };
 
 const NOT_FOUND = "Adisyon bulunamadı.";
@@ -1020,6 +1022,10 @@ const createOrders = (
     update: (id, to) => {
       const { version } = editable(id);
       orders.update(id, version, to);
+    },
+    nameCustomer: (id, contact) => {
+      const { contact_id: known, version } = orderOf(id);
+      if (known === null) orders.update(id, version, { contact_id: contact });
     },
   };
 };

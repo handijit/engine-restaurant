@@ -16,10 +16,12 @@ const ActionDialog = ({
   missing,
   onClose,
   onSubmit,
+  size = "compact",
   submitLabel,
   title,
 }: {
   readonly title: string;
+  readonly size?: "compact" | "standard";
   readonly description?: string;
   readonly submitLabel: string;
   readonly isDirty: boolean;
@@ -60,6 +62,7 @@ const ActionDialog = ({
   return (
     <WriteFormDialog
       isOpen
+      size={size}
       title={title}
       submitLabel={submitLabel}
       isDirty={isDirty}

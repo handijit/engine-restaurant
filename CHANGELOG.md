@@ -21,6 +21,13 @@ All notable changes to this package are documented here. The format follows
   course, voided, given free, discounted and repriced with a reason, moved, split off and merged.
 - The kitchen's slip on each place's printer with a backup printer, the slips no printer took, and
   Mutfak ekranı with what waits at each place.
+- Payment: the whole order or a part of it, divided by person, dish or amount, in cash, by card, meal
+  card, transfer or on account, with the change and the tips; the bill printed again as a second one
+  when something was added. No paper of the program is a fiscal document, and each says so.
+- Kasa: the orders, the till's movements, the tips shared out, the ways to pay, the drawer; a payment
+  put right while its day is open, a refund written on the open day with the old day left as it is.
+- Müşteriler: accounts, debts with their day, statement, collection, two cards made one; invoices and
+  return invoices with the e-document file, numbered under their own series.
 - "Geri al" beside a message takes back that change and no other.
 - The cards and accounts of domain-party; a merge of two cards moves every row that names the one
   that goes, and a test proves it over the file's own tables (`auditPartyMerge`).
