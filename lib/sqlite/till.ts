@@ -100,7 +100,7 @@ const createTill = (
           ownerType: TENDER_OWNER,
           ownerId: id,
         });
-      return own.name === name && (own.commissionPpm ?? 0) === commissionPpm
+      return own.name === name && own.commissionPpm === commissionPpm
         ? own
         : treasury.updateAccount(own.id, own.version, { name, commissionPpm });
     },

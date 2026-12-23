@@ -14,6 +14,7 @@ import type {
   OrderKind,
   OrderStatus,
   OrderView,
+  Portion,
   PrepStatus,
   SaleCard,
 } from "@handijitcom/engine-restaurant";
@@ -104,10 +105,7 @@ type Orders = {
     parts: readonly LinePart[],
     to: { readonly order: string } | { readonly table: string }
   ) => string;
-  readonly cancel: (
-    order: string,
-    given: GivenReason | null
-  ) => readonly string[];
+  readonly cancel: (order: string, given: GivenReason) => readonly string[];
   /** Closes an order that is paid; its tables are free. */
   readonly settle: (order: string) => void;
   /** How much of each line of a paid order may still be given back. */
@@ -427,14 +425,16 @@ const createOrders = (
       course,
       held,
     });
-    for (const [index, { dish, options: picked, part }] of choices.entries())
+    for (const [index, { dish, options: picked, part }] of choices.entries()) {
+      // A menu has a dish in its first portion.
+      const portion = dish.portions[0] as Portion;
       lines.insert({
         order_id: id,
         sort: sort + index + 1,
         product_id: dish.id,
-        portion_id: dish.portions[0]?.id ?? null,
+        portion_id: portion.id,
         name: dish.name,
-        portion: dish.portions[0]?.name ?? "",
+        portion: portion.name,
         kitchen_name: dish.kitchenName,
         station_id: dish.stationId,
         tax_rate: card.vatRate,
@@ -450,6 +450,7 @@ const createOrders = (
         course,
         held,
       });
+    }
     return line;
   };
 
@@ -659,7 +660,8 @@ const createOrders = (
         .filter(
           (line) => line.void_of_id === null && line.prep_status === "sent"
         )
-        .flatMap(({ station_id }) => (station_id === null ? [] : [station_id]))
+        // What is made nowhere is given at once and never waits.
+        .map(({ station_id }) => station_id as string)
     ),
   ];
 
@@ -913,7 +915,7 @@ const createOrders = (
       const sent = rows.filter(
         (line) => line.prep_status !== "draft" && leftOf(line).qty > 0
       );
-      const reason = audit.reasonOf("cancel", given ?? { reasonId: "" });
+      const reason = audit.reasonOf("cancel", given);
       const head = headOf(id);
       const { paid, total } = view(id);
       if (paid !== 0)

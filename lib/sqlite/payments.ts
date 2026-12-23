@@ -297,14 +297,14 @@ const createPayments = (
     return order;
   };
   /** The tips given out already are not taken back from the staff by a correction. */
-  const tipsLeft = (): void => {
+  const tipsLeft = (tip: number): void => {
     const { left } = db
       .prepare(
         `SELECT (SELECT COALESCE(SUM(tip), 0) FROM restaurant_payment)
           - (SELECT COALESCE(SUM(amount), 0) FROM restaurant_tip_share) AS left`
       )
       .get() as { left: number };
-    if (left < 0)
+    if (left < tip)
       throw restaurantError(
         "CONFLICT",
         "Bu ödemenin bahşişi dağıtılmış. Önce Bahşiş dağıtımı’ndan dağıtımı geri alın."
@@ -356,8 +356,10 @@ const createPayments = (
         payments.every(({ amount, tip = 0 }) => amount + tip === 0)
       )
         throw restaurantError("INVALID", "Alınan tutarı yazın.", "payments");
-      if (terms.contactId !== undefined && terms.contactId !== null)
+      if (terms.contactId !== undefined && terms.contactId !== null) {
+        accountOf(terms.contactId);
         orders.update(id, { contact_id: terms.contactId });
+      }
       for (const payment of payments) take(order, payment, terms);
       if (paid < order.due) return [];
       // Nobody pays for what the kitchen never hears of.
@@ -376,8 +378,8 @@ const createPayments = (
           "WRONG_STATUS",
           "Hesap kapanmış. Ödeme türünü düzeltin ya da iade yapın."
         );
+      tipsLeft(row.tip);
       giveBack(row, reason);
-      tipsLeft();
       return row.order_id;
     },
     correct: (id, tenderId, { reason, ...terms }) => {

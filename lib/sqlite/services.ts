@@ -112,6 +112,13 @@ const createServices = (
     onEvent,
     requireReversalReason: true,
     extraMovementKinds: TILL_KINDS,
+    texts: {
+      errors: {
+        // No account of a restaurant is let below zero by a setting; what is missing is written.
+        INSUFFICIENT_BALANCE:
+          "“{name}” hesabında yazılı para {balance}. Kasada daha çok varsa önce Kasa hareketleri’nden “Kasaya para koyma” olarak yazın.",
+      },
+    },
   });
   const party = createPartyStore(data, {
     cash: treasury.cashBridge,
@@ -139,11 +146,7 @@ const createServices = (
       onEvent(event);
     },
   });
-  const stock = createStockService(data, {
-    onEvent,
-    // A sale never waits for the stock to be entered.
-    negativeStock: () => "allow",
-  });
+  const stock = createStockService(data, { onEvent });
   const promotions = createPromotionService(data, {});
   const scheduling = createSchedulingService(data, { onEvent });
   const followups = createFollowupService({ context: data, triggers: [] });

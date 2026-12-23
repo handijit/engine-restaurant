@@ -100,7 +100,7 @@ const reasonRecord = (data: DataContext): RecordService =>
         label_key,
         // Only what was sent to the kitchen has materials to give back.
         stock_effect: STOCK_REASONS.includes(kind)
-          ? (value("stock_effect") ?? "none")
+          ? value("stock_effect")
           : "none",
       };
     },

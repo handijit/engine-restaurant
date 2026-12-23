@@ -37,7 +37,7 @@ const hallRecord = ({ data }: RestaurantWorld): RecordService =>
       return {
         name,
         name_key: freeKey(data, "restaurant_hall", name, previous?.id),
-        sort: value("sort") ?? 0,
+        sort: value("sort"),
       };
     },
     canRemove: ({ table_count }) => {

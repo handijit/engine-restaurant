@@ -137,7 +137,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
       types: [...SALES_INVOICE_TYPES],
       row: (document) => ({
         contact: party.accounts.get(document.accountId as never)?.contactId,
-        order: document.origin?.id ?? null,
+        order: document.origin?.id,
         open_amount:
           document.type === SALES_INVOICE && document.finalizedAt !== null
             ? Math.min(

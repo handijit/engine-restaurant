@@ -112,8 +112,8 @@ const groupRecord = ({
           {
             name,
             station_id: value("station") ?? null,
-            sort: value("sort") ?? 0,
-            visible: value("visible") ?? true,
+            sort: value("sort"),
+            visible: value("visible"),
           },
         ]
       );
@@ -166,7 +166,7 @@ const optionGroupRecord = ({ data }: RestaurantWorld): RecordService =>
         name_key: freeKey(data, "restaurant_option_group", name, previous?.id),
         min_select: min,
         max_select: value("max_select"),
-        sort: value("sort") ?? 0,
+        sort: value("sort"),
       };
     },
     saved: (id, { value }) => {
@@ -218,7 +218,7 @@ const noteRecord = ({ data }: RestaurantWorld): RecordService =>
           },
         }),
         product_group_id: group,
-        sort: value("sort") ?? 0,
+        sort: value("sort"),
       };
     },
   });
@@ -443,7 +443,7 @@ const cardRecord = (
               short_name: textOf(value("short_name")),
               kitchen_name: textOf(value("kitchen_name")),
               station_id: value("station") ?? null,
-              sort: value("sort") ?? 0,
+              sort: value("sort"),
               pinned: value("pinned") === true,
               allergens_json: [
                 ...new Set(
@@ -477,10 +477,8 @@ const cardRecord = (
   return {
     list,
     get,
-    find: (field, value) => {
-      if (field !== "name") return undefined;
-      return byName(value);
-    },
+    // An import knows a dish again by its name.
+    find: (_field, value) => byName(value),
     save: (save, previous) => card.save(save, previous),
     remove: (item) => {
       const [menu] = menusOf(item.id);

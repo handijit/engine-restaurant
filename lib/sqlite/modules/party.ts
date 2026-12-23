@@ -1,4 +1,4 @@
-import type { ContactId, MovementId } from "@handijitcom/domain-party";
+import type { Contact, ContactId, MovementId } from "@handijitcom/domain-party";
 import { contactRecordService } from "@handijitcom/domain-party/sqlite";
 import type { ContactRecordService } from "@handijitcom/domain-party/sqlite";
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
@@ -135,7 +135,7 @@ const partyModule = (
             rows: found.rows.map((row) => ({
               ...row,
               id: row.contactId,
-              phone: cards.get(row.contactId)?.phoneE164 ?? null,
+              phone: (cards.get(row.contactId) as Contact).phoneE164 || null,
             })),
           };
         },

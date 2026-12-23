@@ -70,7 +70,12 @@ const sent = (backup: string) => {
 };
 
 beforeEach(() => {
-  vi.mocked(printHtmlSilently).mockReset().mockResolvedValue();
+  vi.mocked(printHtmlSilently)
+    .mockReset()
+    .mockImplementation((open) => {
+      open();
+      return Promise.resolve();
+    });
   vi.mocked(sendRaw).mockReset().mockResolvedValue();
 });
 

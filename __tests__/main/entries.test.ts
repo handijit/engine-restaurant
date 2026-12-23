@@ -20,6 +20,9 @@ it("gives startProgram the page's channels, the guarded writes and the outputs' 
   expect(options.writeChannels).toEqual(
     expect.arrayContaining([...RESTAURANT_CHANNELS.writes])
   );
+  expect(
+    options.extension.handlers({ data: undefined, window: undefined } as never)
+  ).toHaveProperty("hardware:receipt");
   const { titleOf } = options.outputs(undefined as never);
   for (const [output, name] of Object.entries(OUTPUT_NAMES))
     expect(titleOf?.(output)).toBe(name);

@@ -75,7 +75,7 @@ const tenderRecord = ({ data }: RestaurantWorld): RecordService =>
         name,
         name_key: freeKey(data, "restaurant_tender", name, previous?.id),
         kind,
-        commission: value("commission") ?? 0,
+        commission: value("commission"),
         opens_drawer: value("opens_drawer"),
         ...(previous === null
           ? {
