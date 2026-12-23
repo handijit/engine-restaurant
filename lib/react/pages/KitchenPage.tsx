@@ -209,7 +209,7 @@ const KitchenPage: FC<{ readonly station?: string }> = ({ station = ALL }) => {
             {data.cards.length === 0 ? (
               <EmptyState
                 title="Hazırlanacak ürün yok."
-                description="Mutfağa gönderilen ürünler burada çıkar."
+                description="Gönderilen ürünler burada çıkar."
               />
             ) : (
               <div className="restaurant-tickets" data-far={isWindow}>

@@ -77,6 +77,7 @@ const toursOf = ({
         route: { view: "sale" },
         animation: CLICK,
       };
+  const sendTo = term("sendTo");
   const general: Tour = {
     id: "general",
     title: "Programı tanıyın",
@@ -105,7 +106,7 @@ const toursOf = ({
     {
       id: "order",
       title: "Sipariş alın",
-      summary: "Ürünleri ekleyin, mutfağa gönderin.",
+      summary: `Ürünleri ekleyin, ${sendTo.toLocaleLowerCase("tr")} gönderin.`,
       steps: [
         taking,
         {
@@ -120,9 +121,8 @@ const toursOf = ({
         {
           id: "send",
           target: orderPanel,
-          title: "Mutfağa gönderin",
-          content:
-            "Sipariş burada birikir. Altındaki Mutfağa gönder düğmesi ya da F5, fişleri mutfak ve bar yazıcılarından çıkarır.",
+          title: `${sendTo} gönderin`,
+          content: `Sipariş burada birikir. Altındaki ${sendTo} gönder düğmesi ya da F5, fişleri hazırlık noktalarının yazıcılarından çıkarır.`,
           route: { view: "sale" },
           animation: PRINT,
         },
@@ -231,7 +231,7 @@ const toursOf = ({
           target: action("Yeni paket sipariş"),
           title: "Yeni paket sipariş",
           content:
-            "Arayanı telefonuyla bulun, adresini seçin ve ürünleri ekleyip mutfağa gönderin. Müşteri kendisi alacaksa Gel al’ı seçin.",
+            "Arayanı telefonuyla bulun, adresini seçin ve ürünleri ekleyip gönderin. Müşteri kendisi alacaksa Gel al’ı seçin.",
           route: { view: "delivery" },
           animation: TYPE,
         },

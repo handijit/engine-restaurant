@@ -291,7 +291,14 @@ it("finds a card by its phone, joins two and removes one without movements", asy
   fireEvent.click(await screen.findByText("Ece Ak"));
   await menu("Birleştir");
   await choose("Birleştirilecek kayıt", "Ece Akın");
+  await screen.findByText("Bu işlem geri alınamaz");
+  await screen.findByText("Kalan kart: Ece Ak. Kapanan kart: Ece Akın.");
+  const joins = () => screen.getByRole("button", { name: "Birleştir" });
+  expect(joins().getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(screen.getByRole("checkbox", { name: /Kontrol ettim/ }));
   await submit("Birleştir");
+  await screen.findByText("İki kayıt birleştirildi.");
+  expect(screen.queryByRole("button", { name: "Geri al" })).toBeNull();
   await waitFor(() => expect(venue.rows("party.contact")).toHaveLength(1));
   await menu("Sil");
   await press("Kaydı sil");

@@ -296,7 +296,7 @@ const OrderPanel = ({
     void work.attempt(
       "orders.send",
       { order: id },
-      { text: "Mutfağa gönderildi." }
+      { text: `${term("sendTo")} gönderildi.` }
     );
   // F4, F5 and F8 do what the buttons under the order do.
   useKeys(
@@ -501,7 +501,7 @@ const OrderPanel = ({
                 void work.attempt(
                   "orders.send",
                   { order: order.id, course },
-                  { text: "Mutfağa gönderildi." }
+                  { text: `${term("sendTo")} gönderildi.` }
                 )
               }
             >
@@ -534,7 +534,7 @@ const OrderPanel = ({
               variant={sendsFirst ? UIVariant.PRIMARY : UIVariant.SECONDARY}
               onClick={() => send(order.id)}
             >
-              Mutfağa gönder
+              {`${term("sendTo")} gönder`}
             </WriteButton>
           )}
           <WriteButton

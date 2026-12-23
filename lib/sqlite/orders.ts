@@ -781,7 +781,7 @@ const createOrders = (
     if (line.prep_status === "draft")
       throw restaurantError(
         "WRONG_STATUS",
-        "Mutfağa gitmemiş satır doğrudan silinir."
+        "Gönderilmemiş satır doğrudan silinir."
       );
     const reason = audit.reasonOf("void", given);
     const left = leftOf(line).qty;
@@ -1018,7 +1018,7 @@ const createOrders = (
       if (line.prep_status !== "draft")
         throw restaurantError(
           "WRONG_STATUS",
-          "Mutfağa giden satır değiştirilmez; iptal edip yenisini ekleyin."
+          "Gönderilen satır değiştirilmez; iptal edip yenisini ekleyin."
         );
       const qty = line.qty + (delta ?? 0);
       if (qty < 1)
@@ -1049,7 +1049,7 @@ const createOrders = (
       if (line.prep_status !== "draft")
         throw restaurantError(
           "WRONG_STATUS",
-          "Mutfağa giden satır silinmez; “İptal et”i kullanın."
+          "Gönderilen satır silinmez; “İptal et”i kullanın."
         );
       for (const row of [...partsOf(id), line]) dropRow(row);
       reprice(order.id);

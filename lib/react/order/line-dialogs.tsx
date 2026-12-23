@@ -261,7 +261,7 @@ const LineDialog = ({
   readonly work: OrderWork;
   readonly onClose: () => void;
 }): ReactElement => {
-  const { call } = useEngine();
+  const { call, term } = useEngine();
   const ready = useLoad(
     () => call<Page<Note>>("catalog.note:list", { limit: 50 }),
     []
@@ -295,7 +295,7 @@ const LineDialog = ({
       {() => (
         <>
           <FormGridItem span={12}>
-            <Field label="Mutfağa not">
+            <Field label={`${term("sendTo")} not`}>
               {(control) => (
                 <Input
                   {...control}
@@ -356,7 +356,7 @@ const LineDialog = ({
           <FormGridItem span={12}>
             <Checkbox
               label="Beklet"
-              hint="Mutfağa siz “sırası geldi” deyince gider."
+              hint="Siz “sırası geldi” deyince gönderilir."
               checked={form.held}
               onChange={(event) =>
                 setForm({ ...form, held: event.target.checked })

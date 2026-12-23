@@ -22,7 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FC, ReactElement, ReactNode } from "react";
 
 import { DevicesProvider } from "./devices";
-import { HELP } from "./help";
+import { helpOf } from "./help";
 import { createKeyboard, KeyboardContext, MenuKeys, shortcutsOf } from "./keys";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
@@ -159,9 +159,10 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
     [face]
   );
   const tours = useMemo(() => toursOf(face), [face]);
+  const help = useMemo(() => helpOf(face.term), [face]);
   const [keyboard] = useState(createKeyboard);
   const shortcuts = useMemo(
-    () => shortcutsOf(face.menu, keyboard),
+    () => shortcutsOf(face.menu, keyboard, face.term),
     [face, keyboard]
   );
   const helpScreenOf = useMemo(
@@ -341,7 +342,7 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
           )}
         />
       }
-      help={HELP}
+      help={help}
       tours={tours}
       helpScreenOf={helpScreenOf}
       firstRun={(done) => (

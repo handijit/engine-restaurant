@@ -65,6 +65,7 @@ const RESTAURANT_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "party.debtors": "read",
     "party.orders": "read",
     "party.duplicates.find": "read",
+    "party.duplicates.preview": "read",
     "party.duplicates.merge": "write",
     "treasury.tenders": "read",
     "treasury.state": "read",

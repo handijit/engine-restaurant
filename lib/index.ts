@@ -195,6 +195,7 @@ export type {
   OrderTotals,
   OrderView,
   PaymentView,
+  MergePreview,
   PlanTable,
   RetiredPlace,
   Portion,

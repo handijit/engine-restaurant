@@ -22,7 +22,7 @@ const KEYS: readonly Key[] = [
   { id: "sale", shortcut: "F2", label: "Satış", item: "sale" },
   { id: "delivery", shortcut: "F3", label: "Paket servis", item: "delivery" },
   { id: "pay", shortcut: "F4", label: "Ödeme al" },
-  { id: "send", shortcut: "F5", label: "Mutfağa gönder" },
+  { id: "send", shortcut: "F5", label: "gönder" },
   { id: "tables", shortcut: "F6", label: "Masalar", item: "tables" },
   { id: "bill", shortcut: "F8", label: "Hesap yazdır" },
   { id: "cash", shortcut: "F9", label: "Kasa", item: "cash" },
@@ -77,13 +77,14 @@ const MenuKeys = (): null => {
 /** The frame's shortcuts of a program with that menu. */
 const shortcutsOf = (
   menu: readonly MenuItemId[],
-  { press }: Keyboard
+  { press }: Keyboard,
+  term: (key: string) => string
 ): readonly ProgramShortcut[] =>
   KEYS.filter(({ item }) => item === undefined || menu.includes(item)).map(
     ({ id, label, shortcut }) => ({
       id: `restaurant.${id}`,
       shortcut,
-      label,
+      label: id === "send" ? `${term("sendTo")} ${label}` : label,
       group: "Satış",
       run: () => press(id),
     })

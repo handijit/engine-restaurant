@@ -309,7 +309,7 @@ describe("Bringing it", () => {
     });
     expect(
       refuses("delivery.out", { orders: [first.id], courier: place.courier })
-    ).toMatch(/mutfağa gönderilmemiş/);
+    ).toMatch(/gönderilmemiş ürün/);
     place.call("orders.send", { order: first.id });
     expect(place.delivery(first.id).status).toBe("preparing");
     const { id: line } = place.add(first.id, 50 * TL).lines[1] as {

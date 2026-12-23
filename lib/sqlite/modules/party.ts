@@ -27,6 +27,7 @@ import {
   omit,
   restaurantError,
 } from "@handijitcom/engine-restaurant";
+import type { MergePreview } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import type { Accounts } from "../account";
@@ -60,6 +61,42 @@ const PAPERS = [
   },
 ] as const;
 
+type Owing = {
+  readonly balance: number;
+  readonly name: string;
+  readonly version: number;
+};
+
+/** What a merge moves, as the user knows it. */
+const MOVED = [
+  {
+    label: "Sipariş",
+    sql: "SELECT COUNT(*) AS count FROM restaurant_order WHERE contact_id = ? AND deleted_at IS NULL",
+  },
+  {
+    label: "Rezervasyon",
+    sql: "SELECT COUNT(*) AS count FROM restaurant_reservation WHERE contact_id = ? AND deleted_at IS NULL",
+  },
+  {
+    label: "Hesap hareketi",
+    sql: `SELECT COUNT(*) AS count FROM party_movement m JOIN party_account a ON a.id = m.account_id
+      WHERE a.contact_id = ?`,
+  },
+  {
+    label: "Fatura ve tedarikçi siparişi",
+    sql: `SELECT COUNT(*) AS count FROM commercialdocument_document d JOIN party_account a ON a.id = d.account_id
+      WHERE a.contact_id = ? AND d.deleted_at IS NULL`,
+  },
+  {
+    label: "Adres",
+    sql: "SELECT COUNT(*) AS count FROM party_contact_address WHERE contact_id = ? AND deleted_at IS NULL",
+  },
+  {
+    label: "Damga kaydı",
+    sql: "SELECT COUNT(*) AS count FROM restaurant_stamp WHERE contact_id = ? AND deleted_at IS NULL",
+  },
+] as const;
+
 const contactService = ({
   clock,
   data,
@@ -73,6 +110,11 @@ const contactService = ({
     kinds: { customer: { kind: "customer" }, supplier: { kind: "supplier" } },
     // Who works here has a card too, and is nobody's customer.
     extension: {
+      select: `(SELECT d.business_date FROM restaurant_order o
+        JOIN restaurant_business_day d ON d.id = o.business_day_id
+        WHERE o.contact_id = c.id AND o.status IN ('open', 'bill_requested', 'paid')
+          AND o.refund_of_id IS NULL AND o.deleted_at IS NULL
+        ORDER BY o.opened_at DESC LIMIT 1) AS last_order`,
       from: "JOIN party_contact w ON w.id = c.id AND w.kind <> 'employee'",
     },
   });
@@ -176,7 +218,7 @@ const partyModule = (
   world: RestaurantWorld,
   accounts: Accounts
 ): OperationTable => {
-  const { bridge, clock, operations, payments, services } = world;
+  const { bridge, clock, data, operations, payments, services } = world;
   const { contacts: cards, ledger } = services.party;
   const contacts = contactService(world);
   const need = (contact: string) => {
@@ -280,6 +322,26 @@ const partyModule = (
               const row = contacts.get(contact.id);
               return row === null ? [] : [{ ...row, reasons }];
             }),
+      }),
+      // It cannot be taken back: what goes where is said before it is done.
+      "party.duplicates.preview": operation({
+        input: z.object({ keep: id, merge: id }),
+        run: ({ keep, merge }): MergePreview => {
+          const { balance: kept } = need(keep) as unknown as Owing;
+          const { balance, name, version } = need(merge) as unknown as Owing;
+          return {
+            name,
+            version,
+            moves: MOVED.flatMap(({ label, sql }) => {
+              const { count } = data.db.prepare(sql).get(merge) as {
+                count: number;
+              };
+              return count === 0 ? [] : [{ label, count }];
+            }),
+            balance,
+            after: kept + balance,
+          };
+        },
       }),
       "party.duplicates.merge": operation({
         input: z.object({

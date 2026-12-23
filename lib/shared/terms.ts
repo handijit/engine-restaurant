@@ -71,6 +71,8 @@ const ENGINE_TERMS = createTerms({
   recipe: "Reçete",
   "recipe.plural": "Reçeteler",
   "recipe.acc": "reçeteyi",
+  /** Where a sent order goes, as the button says it. */
+  sendTo: "Mutfağa",
   waiter: "Garson",
   "waiter.plural": "Garsonlar",
   "waiter.acc": "garsonu",

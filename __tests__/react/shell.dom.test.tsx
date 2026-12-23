@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { defineRestaurantProgram } from "@handijitcom/engine-restaurant";
 import { expect, it } from "vitest";
 
+import { helpOf } from "../../lib/react/help";
 import { toursOf } from "../../lib/react/tours";
 import { openVenue } from "../support/restaurant";
 import { click, openProgram } from "../support/screen";
@@ -21,6 +22,28 @@ it("takes an order with the keys: the sale, the kitchen, the payment", async () 
   await screen.findByText("Mutfağa gönderildi.");
   press("F4");
   expect(await screen.findByRole("dialog")).toBeTruthy();
+});
+
+it("says in a café where the order is sent in its own word, in the help too", async () => {
+  const venue = openVenue({ kind: "cafe" });
+  venue.product("Latte", 12_000);
+  await openProgram("Personel", { venue });
+  press("F2");
+  await click(/^Latte/);
+  await click("Hazırlığa gönder");
+  await screen.findByText("Hazırlığa gönderildi.");
+  const said = (kind: string) =>
+    JSON.stringify(
+      helpOf(
+        defineRestaurantProgram({
+          id: "deneme",
+          name: "Deneme",
+          glyph: "program-frame",
+        }).forKind(kind).term
+      ).find(({ id }) => id === "order")
+    );
+  expect(said("cafe")).toContain("Hazırlığa");
+  expect(said("restaurant")).toContain("Mutfağa");
 });
 
 it("opens the page of what the search finds", async () => {

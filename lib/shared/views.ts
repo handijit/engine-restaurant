@@ -377,7 +377,21 @@ type FloorPlan = {
   };
 };
 
+/** What a merge would move to the card that stays, said before it is done. */
+type MergePreview = {
+  readonly name: string;
+  /** Of the card that goes; the merge is refused when it changed meanwhile. */
+  readonly version: number;
+  /** What is moved, by its kind; a kind with none is left out. */
+  readonly moves: readonly { readonly label: string; readonly count: number }[];
+  /** What the card that goes owes, in kuruş; below zero the place owes it. */
+  readonly balance: number;
+  /** The same of the card that stays, once they are one. */
+  readonly after: number;
+};
+
 export type {
+  MergePreview,
   BoardCard,
   CashMovement,
   CashState,

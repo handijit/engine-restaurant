@@ -33,7 +33,7 @@ import { useState } from "react";
 import { AccountTab } from "../account-tab";
 import type { Account } from "../account-tab";
 import { OrderTable } from "../cash/order-table";
-import { Fact, labelIn, moneyText, useRun } from "../kit";
+import { Fact, labelIn, moneyText, owedText, useRun } from "../kit";
 import type { Page } from "../kit";
 import { MergeDialog } from "../merge-dialog";
 import { CollectFor } from "../parts/collect";
@@ -49,6 +49,8 @@ type Person = {
   readonly version: number;
   readonly name: string;
   readonly kind: ContactKindId;
+  /** The business day of the last order; null without one. */
+  readonly last_order: string | null;
   readonly phone: string | null;
   readonly email: string | null;
   readonly district: string | null;
@@ -112,13 +114,6 @@ const OPENING: Readonly<Record<ContactKindId, string>> = {
   supplier: "opening_payable",
 };
 
-/** What is owed as a list says it: a debt of the place's own says so. */
-const owedText = (balance: number): string =>
-  balance === 0
-    ? "–"
-    : balance > 0
-      ? moneyText(balance)
-      : `${moneyText(0 - balance)} alacaklı`;
 const phoneText = (phone: string | null): string =>
   phone === null ? "–" : formatPhone(phone);
 
@@ -182,6 +177,16 @@ const CardList = ({
               label: "İlçe",
               render: ({ district }) => district ?? "–",
             },
+            ...(kind === "customer"
+              ? [
+                  {
+                    key: "last",
+                    label: "Son sipariş",
+                    render: ({ last_order }: Person) =>
+                      last_order === null ? "–" : formatDate(last_order),
+                  },
+                ]
+              : []),
             {
               key: "balance",
               label: kind === "customer" ? "Borcu" : "Hesap",

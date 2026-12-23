@@ -66,6 +66,7 @@ const BUSINESS_KINDS: readonly SetupKind[] = Object.freeze([
     without: ["reservations"],
     terms: {
       ...COUNTER_WORDS,
+      sendTo: "Hazırlığa",
       waiter: "Barista",
       "waiter.plural": "Baristalar",
       "waiter.acc": "baristayı",

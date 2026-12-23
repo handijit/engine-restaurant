@@ -1,11 +1,22 @@
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import { DuplicateNotice, useNavigation } from "@handijitcom/app-kit/react";
-import type { ContactKindId } from "@handijitcom/engine-restaurant";
-import { FormGridItem, formatPhone, toast } from "@handijitcom/ui";
+import type {
+  ContactKindId,
+  MergePreview,
+} from "@handijitcom/engine-restaurant";
+import {
+  Alert,
+  Checkbox,
+  FormGridItem,
+  formatPhone,
+  toast,
+  TotalsList,
+} from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ActionDialog } from "./action-dialog";
+import { owedText } from "./kit";
 import { PersonField } from "./parts/picker";
 import type { Route } from "./routes";
 
@@ -31,6 +42,23 @@ const MergeDialog = ({
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
   const [other, setOther] = useState<string | null>(null);
+  const [isSure, setSure] = useState(false);
+  const preview = useLoad(
+    () =>
+      other === null
+        ? Promise.resolve(null)
+        : call<MergePreview>("party.duplicates.preview", {
+            keep: person.id,
+            merge: other,
+          }),
+    [person.id, other]
+  );
+  // The one chosen before it is not what is about to be done.
+  const plan = preview.isLoading ? null : preview.data;
+  const choose = (id: string | null): void => {
+    setOther(id);
+    setSure(false);
+  };
   const found = useLoad(
     () =>
       call<readonly Card[]>("party.duplicates.find", {
@@ -44,21 +72,23 @@ const MergeDialog = ({
   return (
     <ActionDialog
       title={`Birleştir · ${person.name}`}
-      description="Seçilen kaydın hesabı ve belgeleri bu kayda geçer; o kayıt kapanır."
+      description={`Kalan kart: ${person.name}. Seçilen kaydın her şeyi bu karta geçer, o kayıt kapanır.`}
       submitLabel="Birleştir"
       isDirty={other !== null}
       fields={["merge"]}
       onClose={onClose}
-      missing={other === null ? "Birleştirilecek kaydı seçin." : undefined}
+      missing={
+        other === null
+          ? "Birleştirilecek kaydı seçin."
+          : plan === null || !isSure
+            ? "Taşınacakları kontrol edip onaylayın."
+            : undefined
+      }
       onSubmit={async () => {
-        const { version } = await call<Card>(
-          "party.contact:get",
-          other as string
-        );
         await call("party.duplicates.merge", {
           keep: person.id,
           merge: other,
-          version,
+          version: (plan as MergePreview).version,
         });
         toast.success("İki kayıt birleştirildi.");
         onMerged();
@@ -75,7 +105,7 @@ const MergeDialog = ({
                 detail: phone === null ? "Telefonu yok" : formatPhone(phone),
               }))}
               onOpen={(id) => navigation.navigate({ view: "person", id })}
-              onUse={setOther}
+              onUse={choose}
             />
           </FormGridItem>
           <FormGridItem span={12}>
@@ -84,11 +114,51 @@ const MergeDialog = ({
               label="Birleştirilecek kayıt"
               canAdd={false}
               value={other}
-              onChange={setOther}
+              onChange={choose}
               isRequired
               error={problem("merge")}
             />
           </FormGridItem>
+          {preview.error !== null && (
+            <FormGridItem span={12}>
+              <Alert tone="danger">{preview.error}</Alert>
+            </FormGridItem>
+          )}
+          {plan !== null && (
+            <FormGridItem span={12}>
+              <Alert tone="warning" title="Bu işlem geri alınamaz">
+                <p>{`Kalan kart: ${person.name}. Kapanan kart: ${plan.name}.`}</p>
+                <TotalsList
+                  items={[
+                    ...plan.moves.map(({ count, label }) => ({
+                      term: label,
+                      description: String(count),
+                    })),
+                    {
+                      term: "Taşınan kayıt",
+                      description: String(
+                        plan.moves.reduce((sum, { count }) => sum + count, 0)
+                      ),
+                    },
+                    {
+                      term: "Taşınan bakiye",
+                      description: owedText(plan.balance),
+                    },
+                    {
+                      term: "Birleşince bakiye",
+                      description: owedText(plan.after),
+                      isTotal: true,
+                    },
+                  ]}
+                />
+                <Checkbox
+                  label="Kontrol ettim, bu iki kart birleştirilsin"
+                  checked={isSure}
+                  onChange={(event) => setSure(event.target.checked)}
+                />
+              </Alert>
+            </FormGridItem>
+          )}
         </>
       )}
     </ActionDialog>

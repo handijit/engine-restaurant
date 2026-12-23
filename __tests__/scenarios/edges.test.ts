@@ -476,6 +476,30 @@ describe("the money's edges", () => {
     expect(
       alike({ phone: "0532 111 22 33", taxNumber: "1234567890" })
     ).toContain(contact.id);
+    const dish = venue.product("Lahmacun", 100 * TL).id;
+    const eaten = add(venue, null, dish);
+    venue.call("orders.update", { order: eaten.id, contactId: twin.id });
+    pay(venue, eaten, {
+      tender: tenderOf(venue, "credit"),
+      amount: 100 * TL,
+    });
+    const person = () =>
+      venue.rows("party.contact").find(({ id }) => id === twin.id);
+    expect(person()).toMatchObject({ last_order: "2026-12-22" });
+    const preview = () =>
+      venue.call("party.duplicates.preview", {
+        keep: contact.id,
+        merge: twin.id,
+      });
+    expect(preview()).toMatchObject({
+      name: "Yıldız İnşaat",
+      moves: [
+        { label: "Sipariş", count: 1 },
+        { label: "Hesap hareketi", count: 1 },
+      ],
+      balance: 100 * TL,
+      after: 400 * TL,
+    });
     const merge = (keep: string, merged: string) => ({
       keep,
       merge: merged,
@@ -487,6 +511,18 @@ describe("the money's edges", () => {
     expect(said(venue, "party.duplicates.merge", merge(twin.id, "yok"))).toBe(
       "Müşteri bulunamadı."
     );
+    const { version } = preview() as { version: number };
+    venue.call("party.duplicates.merge", {
+      ...merge(contact.id, twin.id),
+      version,
+    });
+    expect(person()).toBeUndefined();
+    expect(venue.call("party.contact:get", contact.id)).toMatchObject({
+      balance: 400 * TL,
+      last_order: "2026-12-22",
+    });
+    // Nothing offers to take it back.
+    expect(venue.call("core.undo.peek")).toBeNull();
   });
 });
 

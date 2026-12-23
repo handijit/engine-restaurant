@@ -308,7 +308,7 @@ const createDeliveries = (
         if (view.hasDrafts || view.heldCourses.length > 0)
           throw restaurantError(
             "WRONG_STATUS",
-            `${view.name}: mutfağa gönderilmemiş ürün var; önce gönderin.`
+            `${view.name}: gönderilmemiş ürün var; önce gönderin.`
           );
         write(row, {
           status: "on_the_way",

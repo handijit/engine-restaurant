@@ -180,7 +180,7 @@ const StampRules = (): ReactElement => (
     nameOf={({ name }) => name}
     label="Damga kartları"
     addLabel="Yeni damga kartı"
-    emptyMessage="Henüz damga kartı yok. “9 kahve alana 1 kahve” gibi bir kart ekleyin; damgalar müşterinin kartında birikir."
+    emptyMessage="Henüz damga kartı yok. Önce Menü bölümünde ürünlerinizi ekleyin. Sonra “Yeni damga kartı” deyip damga kazandıran grupları, kaç damgada ödül verileceğini ve ödül ürünü seçin."
     fields={["name", "groups", "stamps", "reward", "active"]}
     columns={[
       {

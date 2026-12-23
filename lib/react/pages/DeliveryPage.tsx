@@ -38,7 +38,7 @@ import { useRepeat } from "../use-repeat";
 const EVERY_SECONDS = 20;
 
 const LISTS = [
-  { id: "new", label: "Yeni", empty: "Mutfağa gönderilmeyi bekleyen yok." },
+  { id: "new", label: "Yeni", empty: "Gönderilmeyi bekleyen paket yok." },
   { id: "preparing", label: "Hazırlanıyor", empty: "Hazırlanan paket yok." },
   { id: "on_the_way", label: "Yolda", empty: "Yolda paket yok." },
   {
@@ -67,7 +67,7 @@ const Zones = (): ReactElement => (
     nameOf={({ name }) => name}
     label="Teslimat bölgeleri"
     addLabel="Yeni bölge"
-    emptyMessage="Henüz bölge yok; her adrese ücretsiz gidilir. En az tutar, ücret ya da süre bölgeye göre değişiyorsa ekleyin."
+    emptyMessage="Henüz bölge yok; her adrese ücretsiz gidilir. “Yeni bölge” deyip bölgenin adını ve gittiğiniz mahalleleri yazın; en az tutar, ücret ve süre o mahallelere uygulanır."
     fields={["name", "min_order", "fee", "eta_min", "neighborhoods"]}
     columns={[
       {

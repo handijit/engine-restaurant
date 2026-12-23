@@ -3,7 +3,9 @@ import type { HelpArticle } from "@handijitcom/app-kit/react";
 import type { Route } from "./routes";
 
 /** The help panel's articles (TASARIM section 11): one per main task, the open screen's first. */
-const HELP: readonly HelpArticle<Route>[] = [
+const helpOf = (
+  term: (key: string) => string
+): readonly HelpArticle<Route>[] => [
   {
     id: "menu",
     title: "Menüyü yazmak",
@@ -30,7 +32,7 @@ const HELP: readonly HelpArticle<Route>[] = [
         <p>
           Gruba servis sırası (Başlangıç, Ana yemek, Tatlı) verirseniz masada
           önceki sıra servis edilmeden eklenen ürün bekletilir. Siz siparişte
-          “sırası geldi” deyince mutfağa gider.
+          “sırası geldi” deyince gönderilir.
         </p>
         <p>
           O gün biten ürünü kartındaki “Tükendi” düğmesiyle kapatın; ertesi gün
@@ -45,18 +47,18 @@ const HELP: readonly HelpArticle<Route>[] = [
   {
     id: "order",
     title: "Sipariş almak",
-    summary: "Masaya ya da tezgâha ürün eklemek ve mutfağa göndermek.",
+    summary: "Masaya ya da tezgâha ürün eklemek ve siparişi göndermek.",
     body: (
       <>
         <p>
           Masalar bölümünde masaya tıklayın ya da masasız satış için Satış
           bölümünü açın. Soldan ürüne her tıklamanız bir adet ekler; porsiyonu
           ya da seçeneği olan ürün önce onu sorar; barkodlu ürün okuyucuyla da
-          eklenir. “Mutfağa gönder” deyince fişler hazırlık noktalarının
-          yazıcılarından çıkar.
+          eklenir. “{term("sendTo")} gönder” deyince fişler hazırlık
+          noktalarının yazıcılarından çıkar.
         </p>
         <p>
-          Klavyeden: F2 satış, F3 paket servis, F6 masalar, F5 mutfağa gönder,
+          Klavyeden: F2 satış, F3 paket servis, F6 masalar, F5 siparişi gönder,
           F8 hesap yazdır, F4 ödeme al, F9 kasa. Ctrl+K müşteriyi, ürünü, masayı
           ve sipariş numarasını bulur.
         </p>
@@ -77,6 +79,7 @@ const HELP: readonly HelpArticle<Route>[] = [
       "sipariş",
       "adisyon",
       "mutfağa gönder",
+      "hazırlığa gönder",
       "iptal",
       "ikram",
       "indirim",
@@ -222,7 +225,10 @@ const HELP: readonly HelpArticle<Route>[] = [
         Müşteriler &gt; Borçlular borcu olanları gösterir. Kişiye tıklayınca
         açık borçları, bütün hareketleri ve siparişleri görünür; dökümü
         yazdırabilirsiniz. Aynı kişi iki kez yazıldıysa “Diğer işlemler &gt;
-        Birleştir” ikisini tek karta toplar.
+        Birleştir” seçtiğiniz kaydın siparişlerini, rezervasyonlarını, hesabını
+        ve belgelerini açık olan karta taşır, o kaydı kapatır. Onaylamadan önce
+        hangi kartın kaldığı, kaç kaydın ve ne kadar bakiyenin taşındığı yazar.
+        Birleştirme geri alınamaz.
       </p>
     ),
     keywords: ["veresiye", "borç", "tahsilat", "müşteri", "birleştir"],
@@ -238,8 +244,8 @@ const HELP: readonly HelpArticle<Route>[] = [
         <p>
           Paket servis &gt; Yeni paket sipariş’te müşteriyi adıyla ya da
           telefonuyla bulun; yoksa “Yeni müşteri” deyin. Adresini seçin, sonra
-          soldan ürünleri ekleyip “Mutfağa gönder”e basın. Müşteri kendisi
-          alacaksa “Gel al”ı seçin. Müşterinin son siparişi görünüyorsa
+          soldan ürünleri ekleyip “{term("sendTo")} gönder”e basın. Müşteri
+          kendisi alacaksa “Gel al”ı seçin. Müşterinin son siparişi görünüyorsa
           “Aynısını ekle” bugünkü fiyatlarla ekler.
         </p>
         <p>
@@ -482,9 +488,9 @@ const HELP: readonly HelpArticle<Route>[] = [
       <>
         <p>
           Ürünün sayfasındaki Reçete sekmesinde malzemeleri gram, mililitre ya
-          da adetle yazın. Ürün mutfağa gönderilince ya da ödemesi alınınca
-          stoktan düşer. Büyük porsiyon, porsiyonun malzeme katıyla çarpılır;
-          isterseniz porsiyona ayrı reçete yazarsınız.
+          da adetle yazın. Ürün gönderilince ya da ödemesi alınınca stoktan
+          düşer. Büyük porsiyon, porsiyonun malzeme katıyla çarpılır; isterseniz
+          porsiyona ayrı reçete yazarsınız.
         </p>
         <p>
           Sos, hamur gibi kendiniz hazırladıklarınızı malzeme olarak ekleyip
@@ -606,4 +612,4 @@ const HELP: readonly HelpArticle<Route>[] = [
   },
 ];
 
-export { HELP };
+export { helpOf };

@@ -147,6 +147,7 @@ const ChoiceDialog = ({
   readonly onAdd: (line: Readonly<Record<string, unknown>>) => Promise<void>;
   readonly onClose: () => void;
 }): ReactElement => {
+  const { term } = useEngine();
   const { optionGroups, parts, portions } = card;
   const [portionId, setPortion] = useState(portions[0]?.id ?? "");
   const [options, setOptions] = useState<readonly string[]>([]);
@@ -245,7 +246,7 @@ const ChoiceDialog = ({
             </FormGridItem>
           )}
           <FormGridItem span={6}>
-            <Field label="Mutfağa not">
+            <Field label={`${term("sendTo")} not`}>
               {(control) => (
                 <Input
                   {...control}
