@@ -1,6 +1,12 @@
 import { hasOpenDialog, isTypingTarget } from "@handijitcom/app-kit/react";
 import { SCANNER_DEFAULTS } from "@handijitcom/devices";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 /** A count typed and forgotten must not fall on the next guest's dish. */
 const FORGOTTEN_MS = 5_000;
@@ -30,7 +36,8 @@ const useTypedCount = (): TypedCount => {
     const timer = setTimeout(() => write(""), FORGOTTEN_MS);
     return () => clearTimeout(timer);
   }, [typed, write]);
-  useEffect(() => {
+  // Listening from the moment the products are seen: a key pressed at once is not lost.
+  useLayoutEffect(() => {
     let lastAt = -Infinity;
     let beforeKey = "";
     const onKey = (event: KeyboardEvent): void => {

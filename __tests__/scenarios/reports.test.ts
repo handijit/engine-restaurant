@@ -227,7 +227,7 @@ describe("the reports of a restaurant", () => {
       ],
     });
     expect(report("day-ends")).toMatchObject([
-      { orders: 2, sales: 430 * TL, difference: TL, note: "Bozuk" },
+      { orders: 2, sales: 430 * TL, short: 0, over: TL, note: "Bozuk" },
     ]);
     const [owed] = place.call<{ account: string; rows: { id: string }[] }[]>(
       "treasury.claims"

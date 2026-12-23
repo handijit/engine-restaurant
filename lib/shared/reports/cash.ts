@@ -24,17 +24,18 @@ const dayEnds = defineReport({
   keywords: "kasa farkı eksik fazla sayım z",
   source: `SELECT d.id AS id, d.business_date AS day, d.totals_json ->> '$.orders' AS orders,
       d.totals_json ->> '$.sales' AS sales, s.expected AS expected, s.counted AS counted,
-      s.difference AS difference, COALESCE(s.note, '') AS note
+      MAX(-s.difference, 0) AS short, MAX(s.difference, 0) AS over, COALESCE(s.note, '') AS note
     FROM restaurant_business_day d JOIN treasury_session s ON s.id = d.session_id
     WHERE d.status = 'closed' AND d.deleted_at IS NULL`,
   rowKey: "id",
   columns: [
     reportColumn.day("day", "Gün"),
-    reportColumn.integer("orders", "Hesap", "sum"),
+    reportColumn.integer("orders", "Sipariş", "sum"),
     money("sales", "Satış"),
     money("expected", "Kasada olması gereken", { total: undefined }),
     money("counted", "Sayılan", { total: undefined }),
-    money("difference", "Fark"),
+    money("short", "Eksik"),
+    money("over", "Fazla"),
     reportColumn.text("note", "Farkın nedeni", { width: 30 }),
   ],
   filters: [reportFilter.period("day")],

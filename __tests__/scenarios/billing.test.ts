@@ -620,7 +620,7 @@ describe("Giving back (S4)", () => {
       output: "payment-slip",
       record: id,
     }).html;
-    expect(slip).toContain("İade fişi");
+    expect(slip).toContain("İade dökümü");
     expect(slip).toContain("22.12.2026");
     expect(slip).toContain("300,00");
   });

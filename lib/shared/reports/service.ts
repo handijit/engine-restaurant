@@ -202,7 +202,7 @@ const reservations = defineReport({
     reportColumn.text("status_name", "Durum"),
     reportColumn.count("Rezervasyon"),
     reportColumn.integer("guests", "Kişi", "sum"),
-    money("total", "Hesap"),
+    money("total", "Tutar"),
   ],
   filters: [
     reportFilter.period("day"),
