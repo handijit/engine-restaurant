@@ -84,7 +84,8 @@ const StaffPage: FC<{ readonly tab?: StaffTab }> = ({ tab }) => {
           {
             key: "duty",
             label: "Görev",
-            render: ({ duty }) => labelIn(DUTIES, duty),
+            render: ({ duty }) =>
+              duty === "waiter" ? term("waiter") : labelIn(DUTIES, duty),
           },
           {
             key: "phone",

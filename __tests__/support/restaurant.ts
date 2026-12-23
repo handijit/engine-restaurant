@@ -89,7 +89,7 @@ const openVenue = ({
       save("floor.table", {
         name,
         capacity,
-        hall: named("floor.hall", "Salon"),
+        hall: named("floor.hall", "İç salon"),
       }),
     engine: () => engine as RestaurantWorld,
     rows,

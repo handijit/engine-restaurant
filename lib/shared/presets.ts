@@ -1,4 +1,5 @@
 import type { TenderKind } from "./billing";
+import type { OptionEffect } from "./records/catalog";
 import type { ReasonKind, StockEffect } from "./reasons";
 
 /** A reason the program comes with. */
@@ -7,6 +8,33 @@ type ReasonPreset = {
   readonly label: string;
   /** Only where materials were taken already. Default `none`. */
   readonly stockEffect?: StockEffect;
+};
+
+/** How a dish may be wanted; what it costs more is the place's own to write. */
+type OptionGroupPreset = {
+  readonly name: string;
+  /** How many are chosen at least and at most. Default 0 and 1. */
+  readonly min?: number;
+  readonly max?: number;
+  readonly options: readonly {
+    readonly name: string;
+    readonly effect: OptionEffect;
+    /** What the kitchen's slip says; default the name. */
+    readonly kitchenLabel?: string;
+  }[];
+};
+
+/** A campaign as an example: it comes switched off. */
+type CampaignPreset = {
+  readonly name: string;
+  /** `Pct2`, or how many are taken and how many paid. */
+  readonly percent?: number;
+  readonly buy?: number;
+  readonly pay?: number;
+  /** 1 Monday to 7 Sunday; default every day. */
+  readonly days?: readonly number[];
+  readonly from?: string;
+  readonly to?: string;
 };
 
 /** What the program starts with; the user changes, adds to and removes all of it. */
@@ -19,6 +47,9 @@ type Presets = {
   }[];
   /** What is often said to the kitchen. */
   readonly notes: readonly string[];
+  readonly optionGroups: readonly OptionGroupPreset[];
+  readonly halls: readonly string[];
+  readonly campaigns: readonly CampaignPreset[];
   /** The ways to pay, in the order they are offered. */
   readonly tenders: readonly {
     readonly name: string;
@@ -53,6 +84,9 @@ const ENGINE_PRESETS: Presets = Object.freeze({
     { name: "Bar", targetMin: 5 },
   ],
   notes: ["Acısız", "Az pişmiş", "Çok pişmiş", "Tuzsuz", "Sonra gelsin"],
+  optionGroups: [],
+  halls: [],
+  campaigns: [],
   tenders: [
     { name: "Nakit", kind: "cash", opensDrawer: true },
     { name: "Kart", kind: "card" },
@@ -62,5 +96,5 @@ const ENGINE_PRESETS: Presets = Object.freeze({
   ],
 });
 
-export type { Presets, ReasonPreset };
+export type { CampaignPreset, OptionGroupPreset, Presets, ReasonPreset };
 export { ENGINE_PRESETS };

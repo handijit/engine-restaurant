@@ -11,9 +11,14 @@ const submit = async (name: string): Promise<void> => {
 
 it("sets a hall up: the tables at once, then one moved and the move taken back", async () => {
   const venue = await openProgram("Masalar");
+  screen.getByRole("tab", { name: "Salon düzeni" }).click();
   await click("Yeni salon");
-  await fill(/^Ad/, "Bahçe");
+  await fill(/^Ad/, "Balkon");
   await submit("Kaydet");
+  (await screen.findByRole("tab", { name: /^Balkon/ })).click();
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Yeni salon" })).toBeNull()
+  );
   await click("Toplu masa ekle");
   await submit("Masaları ekle");
   expect(await screen.findByRole("button", { name: /^Masa 10/ })).toBeTruthy();
@@ -54,10 +59,11 @@ it("takes a table and the hall off the plan and puts them back", async () => {
   await screen.findByText(/bir masa seçin/);
   await click(/^Masa 1 ?4/);
   await click("Kullanımdan kaldır: Masa 1");
-  await click("Kullanıma al: Salon / Masa 1");
+  await click("Kullanıma al: İç salon / Masa 1");
   await click(/^Masa 1 ?4/);
-  await click("Kullanımdan kaldır: Salon");
-  // The last hall is gone: the empty page still says what is out of use.
-  await click("Kullanıma al: Salon");
+  await click("Kullanımdan kaldır: İç salon");
+  // The hall goes with its tables, and comes back with them.
+  await click("Kullanıma al: İç salon");
+  (await screen.findByRole("radio", { name: "İç salon" })).click();
   expect(await screen.findByRole("button", { name: /^Masa 1/ })).toBeTruthy();
 });

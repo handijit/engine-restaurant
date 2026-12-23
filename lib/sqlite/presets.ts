@@ -1,7 +1,8 @@
 import { uniqueKey } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
-import { SETTING } from "@handijitcom/engine-restaurant";
+import { ONE, SETTING } from "@handijitcom/engine-restaurant";
 
+import { FLAG } from "./campaigns";
 import { RESTAURANT_TABLE } from "./schema";
 import type { RestaurantWorld } from "./world";
 
@@ -12,10 +13,12 @@ import type { RestaurantWorld } from "./world";
 const installPresets = ({
   data,
   program,
+  services: { promotions },
   settings,
   till,
 }: RestaurantWorld): void => {
-  const { notes, reasons, stations, tenders } = program.face().presets;
+  const { campaigns, halls, notes, optionGroups, reasons, stations, tenders } =
+    program.face().presets;
   const entry = settings.entry(SETTING.installed);
   const installed = new Set(entry.value as string[]);
   const before = installed.size;
@@ -47,6 +50,61 @@ const installPresets = ({
   for (const [sort, text] of notes.entries())
     once(`note:${uniqueKey(text)}`, () => {
       note.insert({ text, text_key: uniqueKey(text), sort });
+    });
+  const optionGroup = createStore(data, RESTAURANT_TABLE.option_group);
+  const option = createStore(data, RESTAURANT_TABLE.option);
+  for (const [
+    sort,
+    { max = 1, min = 0, name, options },
+  ] of optionGroups.entries())
+    once(`option-group:${uniqueKey(name)}`, () => {
+      const { id } = optionGroup.insert({
+        name,
+        name_key: uniqueKey(name),
+        min_select: min,
+        max_select: max,
+        sort,
+      });
+      for (const [place, each] of options.entries())
+        option.insert({
+          group_id: id as string,
+          name: each.name,
+          name_key: uniqueKey(each.name),
+          price_delta: 0,
+          effect: each.effect,
+          kitchen_label: each.kitchenLabel ?? "",
+          sort: place,
+        });
+    });
+  const hall = createStore(data, RESTAURANT_TABLE.hall);
+  for (const [sort, name] of halls.entries())
+    once(`hall:${uniqueKey(name)}`, () => {
+      hall.insert({ name, name_key: uniqueKey(name), sort });
+    });
+  for (const { buy, days, from, name, pay, percent, to } of campaigns)
+    once(`campaign:${uniqueKey(name)}`, () => {
+      promotions.rules.save({
+        name,
+        active: false,
+        effect:
+          percent === undefined
+            ? {
+                kind: "buyXPayY",
+                buy: (buy as number) * ONE,
+                pay: (pay as number) * ONE,
+              }
+            : { kind: "percent", pct2: percent, target: "lines" },
+        condition: {
+          items: [],
+          groups: [],
+          validFrom: null,
+          validTo: null,
+          days: [...(days ?? [])],
+          timeFrom: from ?? null,
+          timeTo: to ?? null,
+          excludeFlags: [FLAG.alcohol],
+        },
+      });
     });
   for (const [sort, tender] of tenders.entries())
     once(`tender:${uniqueKey(tender.name)}`, () => {

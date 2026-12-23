@@ -6,6 +6,8 @@ import type { AnyRow } from "../support/restaurant";
 
 const open = () => {
   const place = shop({ kind: "fast_food" });
+  for (const { id, version } of place.rows("pricing.promotion"))
+    place.call("pricing.promotion:remove", { id, version });
   const order = (
     line: Readonly<Record<string, unknown>>,
     to: string | null = null

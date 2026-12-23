@@ -48,6 +48,7 @@ export type {
   RollPaper,
   StationPrinter,
 } from "./shared/devices";
+export { courseName, COURSES } from "./shared/courses";
 export { restaurantError } from "./shared/errors";
 export { BUSINESS_KINDS } from "./shared/kinds";
 export { MESSAGE_TEXTS } from "./shared/messages";
@@ -55,8 +56,6 @@ export { BASE_MODULES, MODULE_LIST, MODULE_NEEDS } from "./shared/modules";
 export type { RestaurantModule } from "./shared/modules";
 export {
   amountOf,
-  courseName,
-  COURSES,
   FEE_NAME,
   hasDishes,
   ONE,
@@ -77,7 +76,12 @@ export type {
 export { omit } from "./shared/omit";
 export { OUTPUT, OUTPUT_NAMES } from "./shared/outputs";
 export { ENGINE_PRESETS } from "./shared/presets";
-export type { Presets, ReasonPreset } from "./shared/presets";
+export type {
+  CampaignPreset,
+  OptionGroupPreset,
+  Presets,
+  ReasonPreset,
+} from "./shared/presets";
 export { defineRestaurantProgram, MENU_ITEMS } from "./shared/program";
 export type {
   MenuItemId,

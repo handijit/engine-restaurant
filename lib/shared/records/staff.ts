@@ -23,7 +23,11 @@ const EMPLOYEE = defineRecord({
       kind: "choice",
       label: "Görev",
       required: true,
-      options: DUTIES,
+      // Who serves is called by the place's own word: a café has baristas.
+      options: DUTIES.map(({ label, value }) => ({
+        value,
+        label: value === "waiter" ? { term: "waiter" } : label,
+      })),
       default: "waiter",
     },
     phone: STAFF_FIELDS.phone,

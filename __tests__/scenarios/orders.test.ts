@@ -297,6 +297,54 @@ describe("a dish", () => {
 });
 
 describe("the kitchen", () => {
+  it("holds a main course back while the table has not had its starter", () => {
+    const { add, soup, venue } = openKitchen();
+    const course = (name: string, value: string) =>
+      venue.save("catalog.group", { name, course: value }).id;
+    const [starters, mains] = [course("Çorbalar", "1"), course("Izgara", "2")];
+    const dish = (name: string, group: string) =>
+      venue.product(name, 30_000, { group }).id;
+    const [broth, kebap, meatballs] = [
+      dish("Yayla", starters as string),
+      dish("Beyti", mains as string),
+      dish("Pirzola", mains as string),
+    ];
+    const held = ({ lines }: OrderView) =>
+      lines.map(({ course: turn, held: waits, name }) => [name, turn, waits]);
+    // Alone it goes at once; the starter written after it still comes first.
+    const first = add(
+      null,
+      kebap,
+      {},
+      {
+        kind: "table",
+        tableId: venue.table("Masa 5").id,
+      }
+    );
+    expect(held(first)).toEqual([["Beyti", 2, false]]);
+    expect(held(add(first.id, broth))).toEqual([
+      ["Beyti", 2, true],
+      ["Yayla", 1, false],
+    ]);
+    // One said to come together with the starter does, and what has no turn waits for nothing.
+    add(first.id, meatballs, { held: false });
+    expect(held(add(first.id, soup)).slice(2)).toEqual([
+      ["Pirzola", 2, false],
+      ["Çorba", 0, false],
+    ]);
+    // A second starter changes nothing of what was said.
+    expect(held(add(first.id, broth, { note: "Tuzsuz" }))[2]).toEqual([
+      "Pirzola",
+      2,
+      false,
+    ]);
+    // There is no meal at the counter.
+    expect(held(add(add(null, broth).id, kebap))).toEqual([
+      ["Yayla", 0, false],
+      ["Beyti", 0, false],
+    ]);
+  });
+
   it("gets each place its own slip, and a held course when its turn comes (S01)", () => {
     const { add, ayran, bar, kebap, kitchen, send, soup, venue, water } =
       openKitchen();
@@ -398,6 +446,15 @@ describe("the kitchen", () => {
     expect(route({ delivery: "KAPI" }, 2)).toMatchObject([
       { printer: "EPSON" },
     ]);
+    venue.call("core.settings.save", {
+      key: "devices.printers",
+      version: 3,
+      value: {
+        receipt: { printer: "", paper: "receipt-80" },
+        stations: { [kitchen]: { ...printer, printer: "" } },
+      },
+    });
+    expect(jobs()).toEqual([]);
     const printed = (error: string | null, ticket = tickets[0]) =>
       venue.refusal("kitchen.printed", { ticket, printer: "EPSON", error });
     printed("Yazıcı yanıt vermedi.");
@@ -733,7 +790,7 @@ describe("what a customer ordered last", () => {
     });
     const toast = venue.product("Tost", 9_000, { option_groups: [extra.id] });
     const [cheese] = venue.read<{ id: string }>(
-      "SELECT id FROM restaurant_option"
+      "SELECT id FROM restaurant_option WHERE name = 'Kaşar'"
     ) as [{ id: string }];
     const menu = venue.save("catalog.menu", {
       name: "Öğle Menüsü",

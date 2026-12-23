@@ -31,6 +31,33 @@ describe("the kind of business", () => {
     expect(venue.call("core.terms.get")).toMatchObject({ order: "Sipariş" });
   });
 
+  it("brings the ready lists of the kind, its campaigns switched off", () => {
+    const names = (kind: string, record: string): unknown[] =>
+      openVenue({ kind })
+        .rows(record)
+        .map(({ name }) => name);
+    expect(names("restaurant", "floor.hall")).toEqual([
+      "Bahçe",
+      "İç salon",
+      "Teras",
+    ]);
+    expect(names("restaurant", "catalog.option-group")).toContain("Garnitür");
+    expect(names("cafe", "floor.hall")).toEqual(["İç salon"]);
+    expect(names("cafe", "catalog.option-group")).toContain("Süt türü");
+    const cafe = openVenue({ kind: "cafe" });
+    expect(cafe.reason("comp", "Personel içeceği")).toBeDefined();
+    expect(cafe.call("core.terms.get")).toMatchObject({ waiter: "Barista" });
+    expect(
+      openVenue({ kind: "fast_food" })
+        .rows("pricing.promotion")
+        .map(({ name, status, summary }) => [name, status, summary])
+    ).toEqual([
+      ["2 al 1 öde", "off", "2 al 1 öde"],
+      ["Öğle menüsü", "off", "%10"],
+      ["Öğrenci indirimi", "off", "%10"],
+    ]);
+  });
+
   it("brings its ready reasons once: a removed one stays removed", () => {
     const venue = openVenue();
     const reasons = venue.rows("core.reason");

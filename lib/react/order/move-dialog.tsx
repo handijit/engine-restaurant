@@ -48,7 +48,10 @@ const targetsOf = (
   plan: FloorPlan | null,
   others: readonly OrderView[]
 ): { value: string; label: string }[] => {
-  const halls = plan?.halls ?? [];
+  // A hall without a table yet is no place to say.
+  const halls = (plan?.halls ?? []).filter(({ id }) =>
+    plan?.tables.some(({ hallId }) => hallId === id)
+  );
   // A hall after the other, each table by its name first: that is what is typed.
   const seated = halls.flatMap(({ id: hall }) =>
     (plan?.tables ?? []).filter(

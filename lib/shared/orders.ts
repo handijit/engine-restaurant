@@ -32,17 +32,6 @@ const PREP_STATUSES = Object.freeze([
 
 type PrepStatus = (typeof PREP_STATUSES)[number]["value"];
 
-/** The order dishes come to the table in; 0 comes at once. */
-const COURSES = Object.freeze([
-  { value: 0, label: "Sırasız" },
-  { value: 1, label: "Başlangıç" },
-  { value: 2, label: "Ana yemek" },
-  { value: 3, label: "Tatlı" },
-] as const);
-
-const courseName = (course: number): string =>
-  COURSES.find(({ value }) => value === course)?.label ?? "";
-
 /** What a kitchen slip says happened. */
 const TICKET_KINDS = Object.freeze([
   { value: "new", label: "Yeni sipariş" },
@@ -98,8 +87,6 @@ const orderName = ({
 export type { ChosenOption, OrderKind, OrderStatus, PrepStatus, TicketKind };
 export {
   amountOf,
-  courseName,
-  COURSES,
   FEE_NAME,
   hasDishes,
   ONE,

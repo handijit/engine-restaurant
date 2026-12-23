@@ -34,6 +34,7 @@ const createCatalog = ({ db }: DataContext, days: BusinessDays): Catalog => {
   const cards = db.prepare(
     `SELECT p.id AS id, p.name AS name, COALESCE(NULLIF(f.kitchen_name, ''), p.name) AS kitchenName,
         p.group_id AS groupId, p.vat_rate AS vatRate, COALESCE(f.station_id, g.station_id) AS stationId,
+        COALESCE(g.course, 0) AS course,
         f.is_alcohol AS isAlcohol, f.is_menu AS isMenu, f.sold_out_on AS soldOutOn
       FROM product_product p
       JOIN restaurant_product_profile f ON f.product_id = p.id AND f.deleted_at IS NULL

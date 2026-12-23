@@ -71,7 +71,8 @@ const groupRecord = ({
     table: productTable("product_group"),
     joins:
       "LEFT JOIN restaurant_group_profile f ON f.product_group_id = t.id AND f.deleted_at IS NULL",
-    select: `t.name AS name, f.station_id AS station, COALESCE(f.sort, 0) AS sort,
+    select: `t.name AS name, f.station_id AS station,
+      CAST(COALESCE(f.course, 0) AS TEXT) AS course, COALESCE(f.sort, 0) AS sort,
       COALESCE(f.visible, 1) AS visible, (SELECT COUNT(*) FROM product_product p
         WHERE p.group_id = t.id AND p.deleted_at IS NULL) AS product_count`,
     booleans: ["visible"],
@@ -112,6 +113,7 @@ const groupRecord = ({
           {
             name,
             station_id: value("station") ?? null,
+            course: Number(value("course")),
             sort: value("sort"),
             visible: value("visible"),
           },

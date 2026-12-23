@@ -23,7 +23,14 @@ const HELP: readonly HelpArticle<Route>[] = [
         <p>
           Pişme derecesi, çıkarılacak ya da eklenecek malzeme Seçenekler
           sekmesindedir; ürünün kartında hangilerinin sorulacağını seçersiniz.
-          Birkaç ürünü tek fiyata satmak için Menüler sekmesini kullanın.
+          Birkaç ürünü tek fiyata satmak için Menüler sekmesini kullanın. Hazır
+          gelen seçeneklerin fiyat farkı sıfırdır; ekstra için ücret alıyorsanız
+          farkını yazın.
+        </p>
+        <p>
+          Gruba servis sırası (Başlangıç, Ana yemek, Tatlı) verirseniz masada
+          önceki sıra servis edilmeden eklenen ürün bekletilir. Siz siparişte
+          “sırası geldi” deyince mutfağa gider.
         </p>
         <p>
           O gün biten ürünü kartındaki “Tükendi” düğmesiyle kapatın; ertesi gün

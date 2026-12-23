@@ -33,12 +33,14 @@ const TablesField = ({
 }): ReactElement => {
   const { call } = useEngine();
   const plan = useLoad(() => call<FloorPlan>("floor.plan"), []);
-  const { halls, tables } = plan.data ?? { halls: [], tables: [] };
+  const tables = plan.data?.tables ?? [];
+  const halls = (plan.data?.halls ?? []).filter(({ id }) =>
+    tables.some(({ hallId }) => hallId === id)
+  );
   return (
     <>
       {halls.map((hall) => {
         const own = tables.filter(({ hallId }) => hallId === hall.id);
-        if (own.length === 0) return null;
         const isFirst = hall.id === halls[0]?.id;
         const label = halls.length === 1 ? "Masa" : `Masa, ${hall.name}`;
         return (

@@ -57,6 +57,8 @@ type SaleCard = {
   readonly vatRate: number;
   /** Where it is made: its own place, else its group's. */
   readonly stationId: string | null;
+  /** Its group's place in the meal. */
+  readonly course: number;
   readonly isAlcohol: boolean;
   readonly isMenu: boolean;
   readonly isSoldOut: boolean;

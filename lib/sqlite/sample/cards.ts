@@ -12,7 +12,7 @@ type SampleCards = {
     readonly name: string;
     readonly min: number;
     readonly max: number;
-    /** "Etiket fark"; a minus before the name leaves it out of the dish. */
+    /** One with the name of a ready group is that group as it stands. "Etiket fark"; a minus before the name leaves it out of the dish. */
     readonly choices: readonly string[];
     readonly groups: readonly string[];
   }[];
@@ -121,7 +121,7 @@ const RESTAURANT_CARDS: SampleCards = {
   ],
   options: [
     {
-      name: "Pişirme",
+      name: "Pişme derecesi",
       min: 0,
       max: 1,
       choices: ["Az pişmiş 0", "Orta 0", "Çok pişmiş 0"],
@@ -135,7 +135,7 @@ const RESTAURANT_CARDS: SampleCards = {
       groups: ["Izgaralar", "Ara sıcaklar"],
     },
     {
-      name: "Yanına",
+      name: "Yanına ek",
       min: 0,
       max: 2,
       choices: ["Pilav 60", "Közlenmiş biber 40", "Yoğurt 45"],
@@ -232,28 +232,28 @@ const CAFE_CARDS: SampleCards = {
   ],
   options: [
     {
-      name: "Boy",
+      name: "Kahve boyu",
       min: 1,
       max: 1,
       choices: ["Küçük 0", "Orta 20", "Büyük 35"],
       groups: ["Sıcak kahveler", "Soğuk kahveler"],
     },
     {
-      name: "Süt",
+      name: "Bitkisel süt",
       min: 0,
       max: 1,
       choices: ["Laktozsuz süt 20", "Yulaf sütü 30", "Badem sütü 35"],
       groups: ["Sıcak kahveler", "Soğuk kahveler"],
     },
     {
-      name: "Ekstra",
+      name: "Kahve ekstrası",
       min: 0,
       max: 3,
       choices: ["Ekstra shot 30", "Karamel şurubu 25", "Vanilya şurubu 25"],
       groups: ["Sıcak kahveler", "Soğuk kahveler"],
     },
     {
-      name: "Sıcaklık",
+      name: "İçim sıcaklığı",
       min: 0,
       max: 1,
       choices: ["Ilık 0", "Çok sıcak 0"],
@@ -324,7 +324,7 @@ const FAST_FOOD_CARDS: SampleCards = {
       groups: ["Burgerler", "Dönerler"],
     },
     {
-      name: "Ekstra",
+      name: "Burger ekstrası",
       min: 0,
       max: 3,
       choices: ["Cheddar 25", "Ekstra köfte 85", "Jalapeno 20"],

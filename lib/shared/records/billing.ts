@@ -27,7 +27,7 @@ const TENDER = defineRecord({
       label: "Tür",
       required: true,
       options: TENDER_KINDS,
-      help: "Sonradan değişmez. Her kart cihazı ve yemek kartı için ayrı bir tür ekleyebilirsiniz.",
+      help: "Sonradan değişmez. Her kart cihazı ve yemek kartı (Multinet, Pluxee, Edenred, Setcard, Metropol) için ayrı bir tür ekleyebilirsiniz; alacağı ayrı izlenir.",
     },
     commission: {
       kind: "number",

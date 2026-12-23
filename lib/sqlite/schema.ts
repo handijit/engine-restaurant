@@ -136,6 +136,8 @@ const TABLES = {
       // The group's name again, for the list's search.
       name: required,
       station_id: optionalRef("restaurant_station"),
+      // What a dish of it waits for at a table (`COURSES`).
+      course: whole("$ BETWEEN 0 AND 3", 0),
       sort: whole("$ >= 0", 0),
       visible: flag(true),
     },

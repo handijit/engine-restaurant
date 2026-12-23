@@ -159,7 +159,7 @@ const Groups = (): ReactElement => (
     label="Ürün grupları"
     addLabel="Yeni grup"
     emptyMessage="Henüz grup yok. Gruplar satış ekranının sekmeleridir: Çorbalar, Kebaplar, İçecekler."
-    fields={["name", "station", "sort", "visible"]}
+    fields={["name", "station", "course", "sort", "visible"]}
     columns={[
       {
         key: "name",

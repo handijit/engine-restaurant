@@ -23,14 +23,14 @@ const COUNTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   cafe: {
     "floor.table": 12,
     "catalog.product": 61,
-    "catalog.option-group": 5,
+    "catalog.option-group": 10,
     "recipes.recipe": 35,
   },
   fast_food: {
     "catalog.menu": 8,
     "catalog.product": 40,
     "delivery.zone": 12,
-    "pricing.promotion": 2,
+    "pricing.promotion": 5,
   },
 };
 const total = (place: Larder, record: string): number =>

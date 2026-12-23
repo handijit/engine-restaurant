@@ -2,6 +2,7 @@ import { PRODUCT_FIELDS } from "@handijitcom/domain-product";
 import { defineRecord } from "@handijitcom/engine-kit";
 
 import { ALLERGENS } from "../allergens";
+import { COURSES } from "../courses";
 
 /** What choosing an option does to the dish. */
 const OPTION_EFFECTS = Object.freeze([
@@ -51,6 +52,17 @@ const PRODUCT_GROUP = defineRecord({
       display: "name",
       help: "Gruptaki ürünün kendi yeri boşsa fişi buraya gider.",
     },
+    course: {
+      kind: "choice",
+      label: "Servis sırası",
+      required: true,
+      options: COURSES.map(({ label, value }) => ({
+        value: String(value),
+        label,
+      })),
+      default: "0",
+      help: "Masada önceki sıra servis edilmeden bu gruptan eklenen ürün bekletilir; siz “sırası geldi” deyince mutfağa gider.",
+    },
     sort: SORT,
     visible: {
       kind: "boolean",
@@ -71,7 +83,7 @@ const PRODUCT_GROUP = defineRecord({
       sort: ["sıra"],
     },
   },
-  export: { columns: ["name", "station", "sort", "visible"] },
+  export: { columns: ["name", "station", "course", "sort", "visible"] },
   print: false,
 });
 

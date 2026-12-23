@@ -68,6 +68,16 @@ const MEALS = [
   ["Kanat Menü", "Tavuk kanat 6'lı", 270],
 ] as const;
 
+/** What comes to the table before what (`COURSES`). */
+const COURSE_OF: Readonly<Record<string, string>> = {
+  Çorbalar: "1",
+  "Soğuk başlangıçlar": "1",
+  "Ara sıcaklar": "1",
+  Izgaralar: "2",
+  Pideler: "2",
+  "Ev yemekleri": "2",
+};
+
 /**
  * Örnek veri (engine document section 10): the kind of business's menu, recipes and people, a week
  * of closed days and a day that goes on, all through the engine's own operations.
@@ -110,26 +120,29 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
       stations.set(name, add("kitchen.station", { name, target_min: 20 }));
   }
   const optionsOf = new Map<string, string[]>();
+  const readyGroups = byName("catalog.option-group");
   for (const [
     sort,
     { choices, groups, max, min, name },
   ] of cards.options.entries()) {
-    const id = add("catalog.option-group", {
-      name,
-      min_select: min,
-      max_select: max,
-      sort,
-      options: choices.map((choice) => {
-        const [label, price] = nameAndNumber(choice);
-        const isOut = label.startsWith("-");
-        return {
-          name: isOut ? `${label.slice(1)} çıkar` : label,
-          price_delta: kurus(Number(price)),
-          effect: isOut ? "remove" : min > 0 ? "choose" : "add",
-          kitchen_label: isOut ? `${label.slice(1)} YOK` : "",
-        };
-      }),
-    });
+    const id =
+      readyGroups.get(name) ??
+      add("catalog.option-group", {
+        name,
+        min_select: min,
+        max_select: max,
+        sort,
+        options: choices.map((choice) => {
+          const [label, price] = nameAndNumber(choice);
+          const isOut = label.startsWith("-");
+          return {
+            name: isOut ? `${label.slice(1)} çıkar` : label,
+            price_delta: kurus(Number(price)),
+            effect: isOut ? "remove" : min > 0 ? "choose" : "add",
+            kitchen_label: isOut ? `${label.slice(1)} YOK` : "",
+          };
+        }),
+      });
     for (const group of groups)
       optionsOf.set(group, [...(optionsOf.get(group) ?? []), id]);
   }
@@ -140,6 +153,7 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
     const groupId = add("catalog.group", {
       name: group,
       station: found(stations, station),
+      course: COURSE_OF[group] ?? "0",
       sort,
     });
     const isAlcohol = group.startsWith("Alkollü");
@@ -368,9 +382,12 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
           ["İç salon", 14],
           ["Bahçe", 10],
         ];
+  const readyHalls = has("floor")
+    ? byName("floor.hall")
+    : new Map<string, string>();
   for (const [sort, [name, count]] of halls.entries())
     call("floor.table.add-many", {
-      hall: add("floor.hall", { name, sort }),
+      hall: readyHalls.get(name) ?? add("floor.hall", { name, sort }),
       prefix: sort === 0 ? "Masa" : "Bahçe",
       first: 1,
       count,

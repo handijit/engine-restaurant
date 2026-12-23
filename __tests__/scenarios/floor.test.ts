@@ -48,10 +48,7 @@ it("stands the tables on the plan, each known to the reservations", () => {
 it("names a table once in its hall, and keeps a hall that has tables", () => {
   const venue = openVenue();
   const table = venue.table("Masa 1");
-  const garden = venue.save("floor.hall", { name: "Bahçe" });
-  const salon = venue
-    .rows("floor.hall")
-    .find(({ name }) => name === "Salon") as AnyRow;
+  const [garden, salon] = venue.rows("floor.hall") as [AnyRow, AnyRow];
   const save = (values: object) => venue.refusal("floor.table:save", values);
   expect(save({ name: "MASA 1", hall: salon.id, capacity: 2 })).toBe(
     "CONFLICT"
@@ -86,7 +83,7 @@ it("names a table once in its hall, and keeps a hall that has tables", () => {
 
 it("adds many at once, all of them or none", () => {
   const venue = openVenue();
-  const { id: hall } = venue.save("floor.hall", { name: "Teras" });
+  const { id: hall } = venue.save("floor.hall", { name: "Kış bahçesi" });
   const add = (first: number) =>
     venue.refusal("floor.table.add-many", {
       hall,
@@ -127,13 +124,14 @@ it("takes a table and a hall out of use, their names kept in the old orders", ()
     "orders.line.add",
     at(one.id)
   );
+  expect(use("table", "yok", false)).toBe("NOT_FOUND");
   // A check is open: neither the table nor its hall leaves the plan.
   expect(use("table", one.id, false)).toBe("CONFLICT");
   expect(use("hall", hall, false)).toBe("CONFLICT");
   venue.call("orders.move-table", { order: order.id, table: two.id });
   expect(use("table", one.id, false)).toBeUndefined();
   expect(plan().tables.map(({ name }) => name)).toEqual(["Masa 2"]);
-  expect(plan().retired.tables).toMatchObject([{ name: "Salon / Masa 1" }]);
+  expect(plan().retired.tables).toMatchObject([{ name: "İç salon / Masa 1" }]);
   expect(venue.refusal("orders.line.add", at(one.id))).toBe("INVALID");
   expect(
     venue.refusal("orders.move-table", { order: order.id, table: one.id })
@@ -155,16 +153,16 @@ it("takes a table and a hall out of use, their names kept in the old orders", ()
   expect(plan().tables.at(-1)).toMatchObject({ name: "Masa 1", x: 2, y: 0 });
   expect(plan().retired.tables).toEqual([]);
 
-  const garden = venue.save("floor.hall", { name: "Bahçe" });
+  const [garden] = venue.rows("floor.hall") as [AnyRow];
   venue.save("floor.table", { hall: garden.id, name: "Masa 1", capacity: 2 });
   expect(use("hall", garden.id, false)).toBeUndefined();
   expect(plan()).toMatchObject({
-    halls: [{ name: "Salon" }],
+    halls: [{ name: "İç salon" }, { name: "Teras" }],
     retired: { halls: [{ name: "Bahçe" }], tables: [] },
   });
   expect(plan().tables).toHaveLength(3);
   venue.call("core.undo", venue.call<object>("core.undo.peek"));
-  expect(plan().halls).toHaveLength(2);
+  expect(plan().halls).toHaveLength(3);
 });
 
 it("is not there in a fast food", () => {

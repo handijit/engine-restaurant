@@ -65,7 +65,7 @@ it("adds a menu's parts by name and shows every list of the page", async () => {
   await screen.findByRole("dialog", { name: /Yeni ürün/ });
   await click("Vazgeç");
   for (const [tab, text] of [
-    ["Seçenekler", /Henüz seçenek grubu yok/],
+    ["Seçenekler", "Pişme derecesi"],
     ["Gruplar", "Yemekler"],
     ["Hazırlık noktaları", "15 dk"],
     ["Hazır notlar", "Acısız"],
