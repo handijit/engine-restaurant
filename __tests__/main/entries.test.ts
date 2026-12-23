@@ -23,6 +23,9 @@ it("gives startProgram the page's channels, the guarded writes and the outputs' 
   expect(
     options.extension.handlers({ data: undefined, window: undefined } as never)
   ).toHaveProperty("hardware:receipt");
+  expect(
+    options.jobs({ request: undefined } as never).map(({ label }) => label)
+  ).toEqual(["Teyit için aranacak rezervasyonlar"]);
   const { titleOf } = options.outputs(undefined as never);
   for (const [output, name] of Object.entries(OUTPUT_NAMES))
     expect(titleOf?.(output)).toBe(name);

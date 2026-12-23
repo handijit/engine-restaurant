@@ -255,7 +255,8 @@ describe("A guest who has not confirmed", () => {
     quiet.at("2026-12-22T10:00");
     quiet.book();
     quiet.call("core.settings.save", {
-      values: [{ key: "reservations.call_hours", value: 0 }],
+      key: "reservations.call_hours",
+      value: 0,
     });
     quiet.at("2026-12-22T19:30");
     expect(quiet.call(scan, {})).toEqual({ opened: 0, closed: 0 });

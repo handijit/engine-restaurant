@@ -113,3 +113,19 @@ it("seats, changes and closes them from the list", async () => {
   await click("Kaydet");
   await screen.findByText(/kaydedildi/i);
 });
+
+it("marks whom to call, on the day's list and in Bugün", async () => {
+  const place = evening("10:00");
+  book(place, "20:00");
+  place.at(`${today()}T18:00`);
+  place.call("reservations.calls.scan", {});
+  await openProgram("Bugün", { venue: place });
+  await screen.findByText("Aranacak");
+  fireEvent.click(await screen.findByText("Demir Ailesi"));
+  await screen.findByRole("button", { name: "İşlemler: Demir Ailesi" });
+  await screen.findByText("Aranacak");
+  await item("İşlemler: Demir Ailesi", "Arandı");
+  await waitFor(() => expect(screen.queryByText("Aranacak")).toBeNull());
+  await takeBack("Arandı olarak yazıldı.");
+  await screen.findByText("Aranacak");
+});
