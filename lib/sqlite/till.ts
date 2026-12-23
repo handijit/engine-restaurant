@@ -3,6 +3,7 @@ import { uniqueKey } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import type { Account } from "@handijitcom/domain-treasury";
+import type { DayTill } from "@handijitcom/domain-treasury/sqlite";
 import { restaurantError } from "@handijitcom/engine-restaurant";
 import type { TenderKind } from "@handijitcom/engine-restaurant";
 
@@ -36,7 +37,7 @@ type Till = {
   /** The drawer, its day open: the first one the place had. */
   readonly cash: () => Account;
   /** Every drawer of the place, that one first, their days open. */
-  readonly drawers: () => readonly Account[];
+  readonly drawers: () => readonly DayTill[];
   /** The cash a courier has with them. */
   readonly courier: (staff: string) => Account;
   /** The account a way to pay is taken into; what is left on account has none. */
@@ -68,22 +69,9 @@ const createTill = (
       treasury.openSession({ accountId: account.id, date });
     return account;
   };
-  const drawers = (): readonly Account[] => {
-    const { date } = days.need();
-    // By age, not by name: a drawer added later never takes the first one's money.
-    const own = treasury
-      .listAccounts({ kind: "cash" })
-      .filter(
-        ({ currency, ownerType }) => ownerType === null && currency === LIRA
-      )
-      .sort((a, b) => (a.id < b.id ? -1 : 1));
-    return (
-      own.length === 0
-        ? [treasury.createAccount({ kind: "cash", name: "Kasa" })]
-        : own
-    ).map((account) => opened(account, date));
-  };
-  const cash = (): Account => drawers()[0] as Account;
+  const drawers = (): readonly DayTill[] =>
+    treasury.dayTills({ currency: LIRA, date: days.need().date });
+  const cash = (): Account => (drawers()[0] as DayTill).account;
   const courier = (staff: string): Account => {
     const { date } = days.need();
     return opened(

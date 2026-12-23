@@ -1,16 +1,12 @@
 import type { JsonValue } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
 import type { Kurus } from "@handijitcom/decimal";
-import type {
-  Account,
-  CashSession as Session,
-  SessionId,
-  SessionSummary,
-} from "@handijitcom/domain-treasury";
+import type { SessionId, SessionSummary } from "@handijitcom/domain-treasury";
 import {
   sessionPrintData,
   treasuryTemplates,
 } from "@handijitcom/domain-treasury";
+import type { DayTill } from "@handijitcom/domain-treasury/sqlite";
 import {
   omit,
   OUTPUT,
@@ -278,17 +274,15 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
     packets,
     read: () => {
       const day = openDay();
-      const [first, ...others] = till.drawers() as [Account, ...Account[]];
-      const summaryOf = ({ id }: Account): SessionSummary =>
-        treasury.sessionSummary(
-          (treasury.currentSession(id) as { id: SessionId }).id
-        );
+      const [first, ...others] = till.drawers() as [DayTill, ...DayTill[]];
+      const summaryOf = ({ session }: DayTill): SessionSummary =>
+        treasury.sessionSummary(session.id);
       const { byTender } = figures(day);
       const waiting = tips.waiting();
       return {
         tills: [
           {
-            accountId: first.id,
+            accountId: first.account.id,
             summary: summaryOf(first),
             comparisons: compared(day),
             lines:
@@ -298,9 +292,9 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
             sales: byTender as readonly Line[],
           },
           // The sales and the cards are the day's, asked once.
-          ...others.map((account) => ({
-            accountId: account.id,
-            summary: summaryOf(account),
+          ...others.map((each) => ({
+            accountId: each.account.id,
+            summary: summaryOf(each),
             comparisons: [],
             lines: [],
             sales: [],
@@ -321,9 +315,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
             .filter((each) => each.label === label)
             .map((each) => ({ ...each, reported: amount }))
         );
-      const drawers = till
-        .drawers()
-        .map((account) => (treasury.currentSession(account.id) as Session).id);
+      const drawers = till.drawers().map(({ session }) => session.id);
       const counts = drawers.map((session) =>
         closings.find(({ sessionId }) => sessionId === session)
       );
