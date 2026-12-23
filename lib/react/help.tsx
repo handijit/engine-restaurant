@@ -602,7 +602,7 @@ const helpOf = (
     summary: "Ayarlar > Yedekleme: otomatik yedek, şimdi yedek al, geri yükle.",
     body: (
       <p>
-        Program her gün bir kez ve kapanırken yedek alır. Ayarlar &gt;
+        Yedek günde bir ve program kapanırken kendiliğinden alınır. Ayarlar &gt;
         Yedekleme&apos;den hemen yedek alabilir, bir USB belleği ikinci klasör
         seçebilir ve eski bir yedeği geri yükleyebilirsiniz.
       </p>
