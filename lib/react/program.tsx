@@ -20,14 +20,17 @@ import { DevicesProvider } from "./devices";
 import { HELP } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
+import { DeliveryPage } from "./pages/DeliveryPage";
 import { KitchenPage } from "./pages/KitchenPage";
 import { InvoicePage } from "./pages/InvoicePage";
 import { MenuPage } from "./pages/MenuPage";
 import { OrderPage } from "./pages/OrderPage";
 import { SalePage, TablePage } from "./pages/OrderPages";
+import { NewPacketPage, PacketPage } from "./pages/PacketPages";
 import { PeoplePage, PersonPage } from "./pages/PeoplePages";
 import { ProductPage } from "./pages/ProductPage";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
+import { ReservationsPage } from "./pages/ReservationsPage";
 import { SettingsScreen } from "./pages/SettingsScreen";
 import { StaffPage } from "./pages/StaffPage";
 import { TablesPage } from "./pages/TablesPage";
@@ -135,6 +138,25 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
         return (
           <KitchenPage
             {...(route.station === undefined ? {} : { station: route.station })}
+          />
+        );
+      case "delivery":
+        return (
+          <DeliveryPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "delivery-new":
+        return <NewPacketPage key={imports} />;
+      case "packet":
+        return <PacketPage key={route.id} id={route.id} />;
+      case "reservations":
+        return (
+          <ReservationsPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+            {...(route.day === undefined ? {} : { day: route.day })}
           />
         );
       case "menu":

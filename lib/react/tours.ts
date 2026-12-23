@@ -34,6 +34,24 @@ const TOURS: readonly GuidedTour<Route>[] = [
         route: { view: "sale" },
       },
       {
+        id: "delivery",
+        target: menu("Paket servis"),
+        title: "Paket servis",
+        content:
+          "Adrese giden ve müşterinin gelip aldığı siparişler, kuryeler ve hesapları.",
+        placement: "right",
+        route: { view: "delivery" },
+      },
+      {
+        id: "reservations",
+        target: menu("Rezervasyonlar"),
+        title: "Rezervasyonlar",
+        content:
+          "Ayırttığınız masalar. Saati yaklaşınca masanın üstünde “Rezerve” yazar.",
+        placement: "right",
+        route: { view: "reservations" },
+      },
+      {
         id: "menu",
         target: menu("Menü"),
         title: "Menü",

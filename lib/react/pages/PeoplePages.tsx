@@ -37,6 +37,8 @@ import { Fact, labelIn, moneyText, useRun } from "../kit";
 import type { Page } from "../kit";
 import { MergeDialog } from "../merge-dialog";
 import { CollectFor } from "../parts/collect";
+import { SmallList } from "../parts/small-list";
+import { ADDRESS_FIELDS } from "../delivery/destination";
 import type { PeopleTab, PersonTab, Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
@@ -295,12 +297,61 @@ const PersonOrders = ({
   );
 };
 
+type Address = {
+  readonly id: string;
+  readonly version: number;
+  readonly label: string;
+  readonly neighborhood: string | null;
+  readonly address: string;
+  readonly district: string | null;
+  readonly access_note: string | null;
+};
+
+/** Where the customer's orders are brought to. */
+const PersonAddresses = ({
+  contact,
+}: {
+  readonly contact: string;
+}): ReactElement => (
+  <SmallList<Address>
+    record="address"
+    channel="party.address"
+    nameOf={({ label }) => label}
+    label="Adresler"
+    addLabel="Yeni adres"
+    emptyMessage="Henüz adres yok. Paket sipariş alırken de eklenebilir."
+    filters={{ contact: [contact] }}
+    initial={{ contact }}
+    fields={[...ADDRESS_FIELDS]}
+    columns={[
+      {
+        key: "label",
+        label: "Ad",
+        isAlwaysVisible: true,
+        render: ({ label }) => label,
+      },
+      {
+        key: "address",
+        label: "Adres",
+        isAlwaysVisible: true,
+        render: ({ address, district, neighborhood }) =>
+          [neighborhood, address, district].filter(Boolean).join(", "),
+      },
+      {
+        key: "note",
+        label: "Tarif",
+        render: ({ access_note }) => access_note ?? "–",
+      },
+    ]}
+  />
+);
+
 /** Bir müşteri ya da tedarikçi: who they are, what is owed, what they ordered. */
 const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
   id,
   tab = "summary",
 }) => {
-  const { call, term } = useEngine();
+  const { call, has, term } = useEngine();
   const navigation = useNavigation<Route>();
   const run = useRun();
   const [current, setCurrent] = useState<string>(tab);
@@ -445,6 +496,16 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
           ...(isSupplier
             ? []
             : [
+                ...(has("delivery")
+                  ? [
+                      {
+                        id: "addresses",
+                        label: "Adresler",
+                        frame: "cards" as const,
+                        content: <PersonAddresses contact={id} />,
+                      },
+                    ]
+                  : []),
                 {
                   id: "orders",
                   label: "Siparişler",

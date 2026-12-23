@@ -1,5 +1,6 @@
 import { searchWords } from "@handijitcom/data";
 import type { DataContext, SqlValue } from "@handijitcom/data/sqlite";
+import { omit } from "@handijitcom/engine-restaurant";
 import type { DeliveryView } from "@handijitcom/engine-restaurant";
 
 /** The tabs of Paket servis. */
@@ -80,18 +81,11 @@ const createDeliveryList = (
   { db }: Pick<DataContext, "db">,
   now: () => string
 ): DeliveryList => {
-  const viewOf = ({
-    day: _day,
-    hasUnsent,
-    isPickup,
-    paid,
-    search: _search,
-    ...row
-  }: Raw): DeliveryView => ({
-    ...row,
-    isPickup: isPickup === 1,
-    hasUnsent: hasUnsent === 1,
-    due: row.total - paid,
+  const viewOf = (row: Raw): DeliveryView => ({
+    ...omit(row, "day", "paid", "search"),
+    isPickup: row.isPickup === 1,
+    hasUnsent: row.hasUnsent === 1,
+    due: row.total - row.paid,
     isLate:
       row.dueAt !== null &&
       row.dueAt < now() &&

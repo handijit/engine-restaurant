@@ -13,6 +13,7 @@ import { useState } from "react";
 import { ActionDialog } from "../action-dialog";
 import type { Page } from "../kit";
 import { PersonField } from "../parts/picker";
+import { isAway } from "./order-panel";
 import type { OrderWork } from "./use-order";
 
 type Person = {
@@ -49,6 +50,8 @@ const OrderDialog = ({
     contactId: order.contactId,
     note: order.note,
   };
+  // Whose order it is was asked before the address, and stays.
+  const leaves = isAway(order);
   const [form, setForm] = useState(first);
   const change = (values: Partial<typeof first>): void =>
     setForm({ ...form, ...values });
@@ -68,31 +71,38 @@ const OrderDialog = ({
       }
       onClose={onClose}
       onSubmit={() =>
-        work.change("orders.update", { order: order.id, ...form })
+        work.change("orders.update", {
+          order: order.id,
+          waiterId: form.waiterId,
+          note: form.note,
+          ...(leaves ? {} : { guests: form.guests, contactId: form.contactId }),
+        })
       }
     >
       {() => (
         <>
-          <FormGridItem span={6}>
-            <Field label="Kişi">
-              {(control) => (
-                <ScaledInput
-                  {...control}
-                  scaleDigits={0}
-                  min={1}
-                  max={999}
-                  value={form.guests}
-                  onChange={(guests) => change({ guests })}
-                />
-              )}
-            </Field>
-          </FormGridItem>
-          <FormGridItem span={6}>
-            <Field label={term("waiter")}>
+          {!leaves && (
+            <FormGridItem span={6}>
+              <Field label="Kişi">
+                {(control) => (
+                  <ScaledInput
+                    {...control}
+                    scaleDigits={0}
+                    min={1}
+                    max={999}
+                    value={form.guests}
+                    onChange={(guests) => change({ guests })}
+                  />
+                )}
+              </Field>
+            </FormGridItem>
+          )}
+          <FormGridItem span={leaves ? 12 : 6}>
+            <Field label={leaves ? "Siparişi alan" : term("waiter")}>
               {(control) => (
                 <Select
                   {...control}
-                  label={term("waiter")}
+                  label={leaves ? "Siparişi alan" : term("waiter")}
                   options={[
                     { value: NOBODY, label: "Seçilmedi" },
                     ...waiters.map(({ id, name }) => ({
@@ -108,14 +118,16 @@ const OrderDialog = ({
               )}
             </Field>
           </FormGridItem>
-          <FormGridItem span={12}>
-            <PersonField
-              label={term("contact")}
-              value={form.contactId}
-              onChange={(contactId) => change({ contactId })}
-              hint="Veresiye ve fatura müşterinin kartına yazılır."
-            />
-          </FormGridItem>
+          {!leaves && (
+            <FormGridItem span={12}>
+              <PersonField
+                label={term("contact")}
+                value={form.contactId}
+                onChange={(contactId) => change({ contactId })}
+                hint="Veresiye ve fatura müşterinin kartına yazılır."
+              />
+            </FormGridItem>
+          )}
           <FormGridItem span={12}>
             <Field label="Not" hint="Mutfak fişlerinin başında yazar.">
               {(control) => (

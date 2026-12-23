@@ -52,6 +52,7 @@ const FloorPlan = ({
             className="restaurant-table"
             data-shape={table.shape}
             data-tone={toneOf?.(table)}
+            data-reserved={table.reserved !== null}
             style={placeOf(table)}
             {...(selected === undefined
               ? {}

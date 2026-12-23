@@ -167,6 +167,97 @@ const HELP: readonly HelpArticle<Route>[] = [
     route: { view: "people" },
   },
   {
+    id: "delivery",
+    title: "Paket sipariş almak ve kuryeye vermek",
+    summary: "Telefonla gelen sipariş, adres, kurye ve teslim.",
+    body: (
+      <>
+        <p>
+          Paket servis &gt; Yeni paket sipariş’te müşteriyi adıyla ya da
+          telefonuyla bulun; yoksa “Yeni müşteri” deyin. Adresini seçin, sonra
+          soldan ürünleri ekleyip “Mutfağa gönder”e basın. Müşteri kendisi
+          alacaksa “Gel al”ı seçin.
+        </p>
+        <p>
+          Hazır olan siparişi “Kuryeye ver” ile kuryeye yazın; bir kurye birkaç
+          siparişi birlikte götürebilir. Müşteriye ulaşınca “Teslim edildi”
+          deyin; ödenmemişse ödemesi sorulur. Teslim edilemeyen sipariş “Geri
+          döndü” ile işaretlenir; yeniden gönderilir ya da iptal edilir.
+        </p>
+        <p>
+          Başka bir yerden gelen siparişte “Sipariş nereden geldi” alanına o
+          yerin adını ve oradaki numarayı yazın; aynı numara ikinci kez
+          girilmez.
+        </p>
+      </>
+    ),
+    keywords: ["paket", "kurye", "adres", "teslimat", "gel al", "telefon"],
+    screens: ["delivery", "delivery-new", "packet"],
+    route: { view: "delivery" },
+  },
+  {
+    id: "couriers",
+    title: "Kurye hesabını kapatmak",
+    summary: "Para üstü vermek, kapıda alınan nakdi teslim almak.",
+    body: (
+      <>
+        <p>
+          Kapıda alınan nakit kuryenin hesabında durur; kasaya ancak teslim
+          edince girer. Kurye çıkarken verdiğiniz bozuk parayı “Para üstü ver”
+          ile yazın.
+        </p>
+        <p>
+          Kurye dönünce Paket servis &gt; Kurye hesapları’nda “Hesabı kapat”
+          deyip saydığınız parayı yazın. Eksik ya da fazla olan tutar kasa
+          hareketlerine ayrıca yazılır.
+        </p>
+      </>
+    ),
+    keywords: ["kurye", "para üstü", "hesap", "eksik", "nakit"],
+    screens: ["delivery"],
+    route: { view: "delivery", tab: "couriers" },
+  },
+  {
+    id: "zones",
+    title: "Teslimat bölgelerini yazmak",
+    summary: "Mahalleler, en az tutar, teslimat ücreti ve süre.",
+    body: (
+      <p>
+        Paket servis &gt; Teslimat bölgeleri’nde bölgeyi mahalleleriyle yazın;
+        adresteki mahalleden bölge kendiliğinden bulunur. Teslimat ücreti yalnız
+        adrese giden siparişe ayrı satır olarak eklenir. Ücret alıyorsanız fiyat
+        listenizde de yazın. Bölge dışındaki adreste ne olacağını Kurallar
+        sekmesinde seçersiniz.
+      </p>
+    ),
+    keywords: ["bölge", "mahalle", "teslimat ücreti", "en az tutar"],
+    screens: ["delivery"],
+    route: { view: "delivery", tab: "zones" },
+  },
+  {
+    id: "reservations",
+    title: "Rezervasyon almak",
+    summary: "Masa ayırmak, teyit etmek ve gelenleri oturtmak.",
+    body: (
+      <>
+        <p>
+          Rezervasyonlar &gt; Yeni rezervasyon’da müşteriyi, saati, kişi
+          sayısını ve isterseniz masaları seçin. Aynı masa aynı saatte ikinci
+          kez ayrılmaz.
+        </p>
+        <p>
+          Saati yaklaşınca masanın üstünde “Rezerve” yazar. Geldiklerinde
+          satırın “İşlemler” düğmesinden ya da masanın ekranından “Geldiler,
+          masayı aç” deyin. Teyit için “Mesaj yaz” WhatsApp’ı hazır metinle
+          açar; mesajı siz gönderirsiniz.
+        </p>
+      </>
+    ),
+    keywords: ["rezervasyon", "rezerve", "masa ayırt", "teyit", "gelmedi"],
+    screens: ["reservations"],
+    route: { view: "reservations" },
+  },
+  {
     id: "move",
     title: "Masa değiştirmek, hesap birleştirmek",
     summary: "Siparişi başka masaya almak, ürün taşımak, iki hesabı bir etmek.",

@@ -1,4 +1,4 @@
-import { formatMoney, totalText } from "@handijitcom/app-kit";
+import { formatDateTime, formatMoney, totalText } from "@handijitcom/app-kit";
 import {
   sayError,
   useEngine,
@@ -30,6 +30,9 @@ const countText = (page: Page<unknown> | null, noun: string): string | null => {
 
 /** An amount in kuruş. */
 const moneyText = (kurus: number): string => formatMoney(kurus as never);
+
+/** The hour of a moment, as the clock on the wall says it. */
+const timeText = (at: string): string => formatDateTime(at).slice(-5);
 
 const labelIn = (
   options: readonly { readonly value: string; readonly label: string }[],
@@ -136,4 +139,13 @@ const useRun = (): (<T>(
 };
 
 export type { Page, RunOptions };
-export { countText, Fact, labelIn, LIST_LIMIT, moneyText, useRun, useWrite };
+export {
+  countText,
+  Fact,
+  labelIn,
+  LIST_LIMIT,
+  moneyText,
+  timeText,
+  useRun,
+  useWrite,
+};

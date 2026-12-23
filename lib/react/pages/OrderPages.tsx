@@ -3,34 +3,43 @@ import {
   useEngine,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import { Page, PatternState, useNavigation } from "@handijitcom/app-kit/react";
+import {
+  Page,
+  PatternState,
+  useNavigation,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
 import type {
   FloorPlan,
   GridProduct,
   OrderAnswer,
   OrderView,
+  PlanTable,
   SaleCard,
   SalesGrid,
 } from "@handijitcom/engine-restaurant";
 import {
+  Alert,
   Button,
   ChipGroup,
   EmptyState,
   SegmentedControl,
   toast,
+  UISize,
   UIVariant,
 } from "@handijitcom/ui";
 import type { FC, ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
+import { useAddressSlip } from "../delivery/slip";
 import { useDrawer, usePrintPaper } from "../devices";
-import { moneyText } from "../kit";
+import { moneyText, useRun } from "../kit";
 import { ChoiceDialog } from "../order/choice-dialog";
 import { ExceptionDialog, LineDialog } from "../order/line-dialogs";
 import { MoveDialog } from "../order/move-dialog";
 import { OrderDialog } from "../order/order-dialog";
-import { OrderPanel } from "../order/order-panel";
+import { isAway, OrderPanel } from "../order/order-panel";
 import type { OrderDialogOf } from "../order/order-panel";
 import { PayDialog } from "../order/pay-dialog";
 import type { Paid } from "../order/pay-dialog";
@@ -40,6 +49,8 @@ import type { Opening, OrderWork } from "../order/use-order";
 import type { Route } from "../routes";
 import { useRepeat } from "../use-repeat";
 
+type Reserved = NonNullable<PlanTable["reserved"]>;
+
 const EVERY_SECONDS = 20;
 
 /** Where an order is taken: the products on the left, the order on the right. */
@@ -47,8 +58,11 @@ const Register = ({
   children,
   grid,
   onClosed,
+  opening,
   work,
 }: {
+  /** What is asked before the first dish, in the order's place. */
+  readonly opening?: ReactNode;
   /** After the last of it is paid. */
   readonly onClosed: () => void;
   readonly grid: SalesGrid;
@@ -64,6 +78,7 @@ const Register = ({
   const { order } = work;
   const printPaper = usePrintPaper();
   const openDrawer = useDrawer();
+  const printSlip = useAddressSlip();
   const printBill = async (): Promise<void> => {
     try {
       const { bill, seq } = (await work.change("billing.bill", {
@@ -101,7 +116,7 @@ const Register = ({
     if (opensDrawer) void openDrawer();
     if (!isClosed) return;
     // At the counter the guest waits for the slip with the order's number.
-    if (now.tables.length === 0) void printPaper(slip, true);
+    if (now.tables.length === 0 && !isAway(now)) void printPaper(slip, true);
     onClosed();
   };
   // The kitchen marks dishes ready meanwhile.
@@ -152,7 +167,12 @@ const Register = ({
         work={work}
         hasTables={hasTables}
         onDialog={setDialog}
-        onBill={() => void printBill()}
+        {...(opening === undefined ? {} : { opening })}
+        onBill={() =>
+          void (order !== null && isAway(order)
+            ? printSlip(order.id)
+            : printBill())
+        }
       />
       {asked !== null && (
         <ChoiceDialog
@@ -218,22 +238,67 @@ const KitchenButton = (): ReactElement => {
   );
 };
 
+/** Whom the empty table is kept for: their order is opened from their reservation. */
+const ReservedNote = ({
+  onSeated,
+  reserved: { at, guests, id, name },
+}: {
+  readonly reserved: Reserved;
+  readonly onSeated: () => void;
+}): ReactElement => {
+  const run = useRun();
+  return (
+    <Alert
+      tone="info"
+      variant="inline"
+      action={
+        <WriteButton
+          type="button"
+          size={UISize.SMALL}
+          variant={UIVariant.SECONDARY}
+          onClick={() => {
+            void run<unknown>(
+              "reservations.seat",
+              { id },
+              { done: "Masa açıldı.", onUndone: onSeated }
+            ).then(onSeated);
+          }}
+        >
+          Geldiler, masayı aç
+        </WriteButton>
+      }
+    >
+      {`${at} için rezerve: ${name}, ${String(guests)} kişi.`}
+    </Alert>
+  );
+};
+
 const TableRegister = ({
   first,
   grid,
+  onSeated,
+  reserved,
   table,
 }: {
   readonly table: string;
+  readonly reserved: Reserved | null;
+  /** After the guests it is kept for were seated. */
+  readonly onSeated: () => void;
   readonly first: OrderView | null;
   readonly grid: SalesGrid;
 }): ReactElement => {
   const navigation = useNavigation<Route>();
+  const work = useOrder(first, { kind: "table", tableId: table });
   return (
     <Register
       grid={grid}
-      work={useOrder(first, { kind: "table", tableId: table })}
+      work={work}
       onClosed={() => navigation.navigate({ view: "tables" })}
-    />
+    >
+      {reserved !== null && work.order === null && (
+        <ReservedNote reserved={reserved} onSeated={onSeated} />
+      )}
+    </Register>
   );
 };
 
@@ -249,6 +314,7 @@ const TablePage: FC<{ readonly id: string }> = ({ id }) => {
     const order = table?.order ?? null;
     return {
       name: table?.name ?? "Masa",
+      reserved: table?.reserved ?? null,
       grid,
       order:
         order === null
@@ -270,7 +336,10 @@ const TablePage: FC<{ readonly id: string }> = ({ id }) => {
       >
         {load.data !== null && (
           <TableRegister
+            key={load.data.order?.id ?? "empty"}
             table={id}
+            reserved={load.data.reserved}
+            onSeated={load.reload}
             first={load.data.order}
             grid={load.data.grid}
           />
@@ -376,4 +445,4 @@ const SalePage: FC<{ readonly order?: string | null }> = ({ order = null }) => {
   );
 };
 
-export { SalePage, TablePage };
+export { Register, SalePage, TablePage };

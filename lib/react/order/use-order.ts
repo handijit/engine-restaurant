@@ -12,7 +12,16 @@ import { usePrintSlips } from "../devices";
 import { useWrite } from "../kit";
 
 /** What the first dish opens an order with. */
-type Opening = { readonly kind: OrderKind; readonly tableId?: string };
+type Opening = {
+  readonly kind: OrderKind;
+  readonly tableId?: string;
+  /** Of an order that leaves the place: whose it is, where it came from and where it goes. */
+  readonly contactId?: string | null;
+  readonly channel?: string;
+  readonly externalRef?: string;
+  readonly note?: string;
+  readonly delivery?: Readonly<Record<string, unknown>>;
+};
 
 type OrderWork = {
   readonly order: OrderView | null;

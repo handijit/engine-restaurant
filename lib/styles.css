@@ -381,3 +381,56 @@
 .restaurant-person > :first-child {
   width: 100%;
 }
+
+/* An order that leaves the place: whom it goes to over the products, asked beside them. */
+.restaurant-packet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--hd-space-3);
+  padding: var(--hd-space-3) var(--hd-space-4);
+  background: var(--hd-bg-surface);
+  border: 1px solid var(--hd-border);
+  border-radius: var(--hd-radius-lg);
+}
+.restaurant-packet__text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.restaurant-packet > [role="alert"],
+.restaurant-packet > [role="status"] {
+  flex-basis: 100%;
+}
+.restaurant-destination {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Two lines of a cell: the second says more of the first. */
+.restaurant-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+}
+.restaurant-cell > span + span {
+  color: var(--hd-text-2);
+  font-size: var(--hd-type-caption-size);
+}
+.restaurant-row-actions {
+  display: flex;
+  justify-content: end;
+  gap: var(--hd-space-2);
+}
+.restaurant-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+}
+.restaurant-table[data-reserved="true"][data-tone="neutral"] {
+  border-color: var(--hd-primary);
+  border-style: dashed;
+}

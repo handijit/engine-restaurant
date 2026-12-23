@@ -19,7 +19,7 @@ import {
   UIVariant,
 } from "@handijitcom/ui";
 import type { MenuItem } from "@handijitcom/ui";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { Dash, Plus, ThreeDots } from "react-bootstrap-icons";
 
 import { moneyText } from "../kit";
@@ -34,6 +34,10 @@ type OrderDialogOf =
   | { readonly kind: "line"; readonly line: OrderLine }
   | { readonly kind: "pay" }
   | { readonly kind: "order" };
+
+/** An order that leaves the place stands on no table and shares no bill. */
+const isAway = ({ kind }: OrderView): boolean =>
+  kind === "delivery" || kind === "pickup";
 
 const qtyText = (qty: number): string => formatNumber(qty / ONE, 2);
 
@@ -108,12 +112,16 @@ const lineActions = (
             onSelect: ask({ act: "price", line }),
           },
         ]),
-    {
-      id: "move",
-      label: "Başka hesaba taşı",
-      onSelect: () =>
-        onDialog({ kind: "move", of: { to: "lines", line: line.id } }),
-    },
+    ...(isAway(order)
+      ? []
+      : [
+          {
+            id: "move",
+            label: "Başka hesaba taşı",
+            onSelect: () =>
+              onDialog({ kind: "move", of: { to: "lines", line: line.id } }),
+          },
+        ]),
     isDraft
       ? {
           id: "drop",
@@ -165,7 +173,7 @@ const Line = ({
           <span>{`${qtyText(line.voided)} adet iptal edildi`}</span>
         )}
         <span className="restaurant-line__marks">
-          {isGone ? (
+          {line.isFee ? null : isGone ? (
             <StatusBadge tone="neutral">İptal</StatusBadge>
           ) : (
             <StatusBadge
@@ -178,7 +186,9 @@ const Line = ({
           {line.isComp && <StatusBadge tone="info">İkram</StatusBadge>}
         </span>
       </div>
-      {line.status === "draft" ? (
+      {line.isFee ? (
+        <span />
+      ) : line.status === "draft" ? (
         <div className="restaurant-line__qty">
           <WriteButton
             type="button"
@@ -212,7 +222,7 @@ const Line = ({
         {moneyText(line.total)}
         {line.discount > 0 && !line.isComp && <s>{moneyText(line.amount)}</s>}
       </span>
-      {isGone ? (
+      {isGone || line.isFee ? (
         <span />
       ) : (
         <Menu
@@ -237,8 +247,11 @@ const OrderPanel = ({
   hasTables,
   onBill,
   onDialog,
+  opening,
   work,
 }: {
+  /** What stands in its place until the first dish opens it. */
+  readonly opening?: ReactNode;
   /** Prints the bill the guests asked for. */
   readonly onBill: () => void;
   readonly work: OrderWork;
@@ -250,10 +263,12 @@ const OrderPanel = ({
   if (order === null)
     return (
       <aside className="restaurant-order" aria-label={term("order")}>
-        <EmptyState
-          title="Henüz ürün yok."
-          description="Soldan bir ürüne tıklayın; ilk ürünle birlikte açılır."
-        />
+        {opening ?? (
+          <EmptyState
+            title="Henüz ürün yok."
+            description="Soldan bir ürüne tıklayın; ilk ürünle birlikte açılır."
+          />
+        )}
       </aside>
     );
   const status = ORDER_STATUSES.find(({ value }) => value === order.status);
@@ -264,9 +279,13 @@ const OrderPanel = ({
     ...(order.contactName === null ? [] : [order.contactName]),
   ];
   // At a table the kitchen comes first; at the counter it is paid at once.
-  const sendsFirst = order.hasDrafts && order.tables.length > 0;
+  const sendsFirst =
+    order.hasDrafts && (order.tables.length > 0 || isAway(order));
   const isEmpty = order.lines.every(({ qty }) => qty === 0);
-  const canServe = order.lines.filter((line) => line.status === "ready");
+  const leaves = isAway(order);
+  const canServe = leaves
+    ? []
+    : order.lines.filter((line) => line.status === "ready");
   return (
     <aside className="restaurant-order" aria-label={term("order")}>
       <header className="restaurant-order__head">
@@ -290,7 +309,9 @@ const OrderPanel = ({
           items={[
             {
               id: "order",
-              label: `Kişi, ${term("waiter").toLocaleLowerCase("tr")}, müşteri ve not`,
+              label: isAway(order)
+                ? "Alan kişi ve not"
+                : `Kişi, ${term("waiter").toLocaleLowerCase("tr")}, müşteri ve not`,
               onSelect: () => onDialog({ kind: "order" }),
             },
             {
@@ -302,7 +323,7 @@ const OrderPanel = ({
                   of: { act: "discount", line: null },
                 }),
             },
-            ...(hasTables
+            ...(hasTables && !leaves
               ? [
                   {
                     id: "table",
@@ -313,17 +334,25 @@ const OrderPanel = ({
                   },
                 ]
               : []),
-            {
-              id: "lines",
-              label: "Ürün taşı",
-              onSelect: () =>
-                onDialog({ kind: "move", of: { to: "lines", line: null } }),
-            },
-            {
-              id: "merge",
-              label: "Başka hesapla birleştir",
-              onSelect: () => onDialog({ kind: "move", of: { to: "merge" } }),
-            },
+            ...(leaves
+              ? []
+              : [
+                  {
+                    id: "lines",
+                    label: "Ürün taşı",
+                    onSelect: () =>
+                      onDialog({
+                        kind: "move",
+                        of: { to: "lines", line: null },
+                      }),
+                  },
+                  {
+                    id: "merge",
+                    label: "Başka hesapla birleştir",
+                    onSelect: () =>
+                      onDialog({ kind: "move", of: { to: "merge" } }),
+                  },
+                ]),
             {
               id: "cancel",
               label: `${term("order")} iptali`,
@@ -418,7 +447,7 @@ const OrderPanel = ({
             disabledReason="Önce ürün ekleyin."
             onClick={onBill}
           >
-            Hesap yazdır
+            {leaves ? "Adres fişi yazdır" : "Hesap yazdır"}
           </WriteButton>
           {order.hasDrafts && (
             <WriteButton
@@ -451,4 +480,4 @@ const OrderPanel = ({
 };
 
 export type { OrderDialogOf };
-export { OrderPanel };
+export { isAway, OrderPanel };

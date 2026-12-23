@@ -28,6 +28,14 @@ All notable changes to this package are documented here. The format follows
   put right while its day is open, a refund written on the open day with the old day left as it is.
 - Müşteriler: accounts, debts with their day, statement, collection, two cards made one; invoices and
   return invoices with the e-document file, numbered under their own series.
+- Paket servis: an order by phone with the customer's address, the zone found from the neighbourhood
+  with its fee, least amount and minutes, a reason for an address outside every zone; given to a
+  courier with others, delivered with its payment, or come back; the address slip, and one the
+  customer fetches. The fee is a line of its own, only for an order that is brought to an address.
+- The couriers' accounts: the cash of the doors stays with the courier until it is handed over; the
+  change they left with, what is short or over, and a settlement taken back.
+- Rezervasyonlar: tables kept for a guest at an hour, once; shown on the plan before it, seated as
+  an order, confirmed by a WhatsApp text the user sends, and the day's list on paper.
 - "Geri al" beside a message takes back that change and no other.
 - The cards and accounts of domain-party; a merge of two cards moves every row that names the one
   that goes, and a test proves it over the file's own tables (`auditPartyMerge`).

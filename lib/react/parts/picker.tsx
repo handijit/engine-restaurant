@@ -42,6 +42,8 @@ const PersonField = ({
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<Person | null>(null);
   const [isAdding, setAdding] = useState(false);
+  /** What was looked for last: a new card starts with it. */
+  const [typed, setTyped] = useState("");
   const list = useLoad(
     () =>
       call<Page<Person>>("party.contact:list", {
@@ -86,7 +88,11 @@ const PersonField = ({
               label: name,
             }))}
             value={value}
-            onSearch={(text) => setSearch(text.trim())}
+            onSearch={(text) => {
+              const asked = text.trim();
+              setSearch(asked);
+              if (asked !== "") setTyped(asked);
+            }}
             isLoading={list.isLoading}
             onChange={(id) => {
               setChosen(options.find((each) => each.id === id) ?? null);
@@ -110,7 +116,12 @@ const PersonField = ({
           record="contact"
           title={WORDS[kind].add}
           fields={["name", "phone"]}
-          initial={{ kind }}
+          initial={{
+            kind,
+            ...(typed === ""
+              ? {}
+              : { [/^[\d\s+()-]+$/.test(typed) ? "phone" : "name"]: typed }),
+          }}
           onClose={() => setAdding(false)}
           onSaved={(row) => {
             setAdding(false);

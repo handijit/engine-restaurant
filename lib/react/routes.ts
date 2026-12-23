@@ -4,7 +4,17 @@ type StaffTab = "active" | "left" | "all";
 type CashTab =
   "orders" | "movements" | "invoices" | "tips" | "tenders" | "reasons";
 type PeopleTab = "customers" | "debtors" | "suppliers";
-type PersonTab = "summary" | "account" | "orders";
+type PersonTab = "summary" | "account" | "addresses" | "orders";
+type DeliveryTab =
+  | "new"
+  | "preparing"
+  | "on_the_way"
+  | "delivered"
+  | "all"
+  | "couriers"
+  | "zones"
+  | "rules";
+type ReservationTab = "day" | "list" | "rules";
 type MenuTab =
   "products" | "menus" | "options" | "groups" | "stations" | "notes" | "rules";
 
@@ -19,6 +29,17 @@ type Route =
   | { readonly view: "table"; readonly id: string }
   /** `order`: one of the open orders that stand on no table. */
   | { readonly view: "sale"; readonly order?: string }
+  | { readonly view: "delivery"; readonly tab?: DeliveryTab }
+  /** An order by phone: whom it goes to beside the products, the first dish opens it. */
+  | { readonly view: "delivery-new" }
+  /** An order that leaves the place, by the order's id. */
+  | { readonly view: "packet"; readonly id: string }
+  /** `day`: the day its first tab shows. */
+  | {
+      readonly view: "reservations";
+      readonly tab?: ReservationTab;
+      readonly day?: string;
+    }
   | { readonly view: "kitchen"; readonly station?: string }
   | { readonly view: "menu"; readonly tab?: MenuTab }
   | {
@@ -39,4 +60,13 @@ type Route =
   | { readonly view: "import" }
   | { readonly view: "settings"; readonly section?: SettingsSectionId };
 
-export type { CashTab, MenuTab, PeopleTab, PersonTab, Route, StaffTab };
+export type {
+  CashTab,
+  DeliveryTab,
+  MenuTab,
+  PeopleTab,
+  PersonTab,
+  ReservationTab,
+  Route,
+  StaffTab,
+};

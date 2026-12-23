@@ -28,7 +28,11 @@ type ReservationView = {
 };
 
 const labelOfReservation = (status: ReservationStatus): string =>
-  RESERVATION_STATUSES.find(({ value }) => value === status)?.label ?? "";
+  (
+    RESERVATION_STATUSES.find(
+      ({ value }) => value === status
+    ) as (typeof RESERVATION_STATUSES)[number]
+  ).label;
 
 export type { ReservationStatus, ReservationView };
 export { labelOfReservation, RESERVATION_STATUSES };

@@ -8,6 +8,7 @@ import type {
 } from "@handijitcom/engine-restaurant";
 import { describe, expect, it } from "vitest";
 
+import type { AnyRow } from "../support/restaurant";
 import { shop, TL } from "../support/shop";
 
 /** The world's clock runs on by milliseconds. */
@@ -512,6 +513,15 @@ describe("Bringing it", () => {
         courier: place.courier,
       })
     ).toMatch(/kendisi alacak/);
+    const { slip } = place.call<{ slip: string }>("delivery.slip", {
+      order: fetched,
+    });
+    expect(
+      place.call<{ html: string }>("outputs.render", {
+        output: "address-slip",
+        record: slip,
+      }).html
+    ).toContain("Gel al");
     place.call("delivery.update", { order: fetched, minutes: 15 });
     expect(
       place.refused("delivery.update", { order: fetched, fee: TL })
@@ -598,5 +608,67 @@ describe("The zones", () => {
     expect(place.rows("delivery.zone")).toMatchObject([
       { neighborhoods: [{ name: "Moda" }, { name: "Caferağa" }] },
     ]);
+  });
+
+  it("are plain where a zone says only its name, and an address is changed and removed", () => {
+    const place = shop();
+    expect(place.couriers()).toEqual({ couriers: [], settlements: [] });
+    place.zone("Merkez", ["Moda"], { min_order: null, fee: null });
+    const { id: contact } = place.save("party.contact", {
+      name: "Ali Kaya",
+      kind: "customer",
+    });
+    const home = place.address(contact);
+    const moved = place.save<AnyRow>(
+      "party.address",
+      { contact, address: "Lale Sok. 3" },
+      home
+    );
+    expect(place.call("delivery.zone.of", { address: home.id })).toMatchObject({
+      fee: 0,
+      minOrder: 0,
+      minutes: null,
+    });
+    const asked = { address: home.id, zone: "yok" };
+    expect(
+      place.refused("orders.line.add", {
+        order: null,
+        open: { kind: "delivery", contactId: contact, delivery: asked },
+        line: { product: place.product("Çorba", 90 * TL).id },
+      })
+    ).toMatch(/Nedenini/);
+    // Without a phone the slip only says the name.
+    const { id: order } = place.bring(contact, { address: home.id });
+    const { slip } = place.call<{ slip: string }>("delivery.slip", { order });
+    expect(
+      place.call<{ html: string }>("outputs.render", {
+        output: "address-slip",
+        record: slip,
+      }).html
+    ).toContain("Ali Kaya");
+    place.call("party.address:remove", {
+      id: moved.id,
+      version: moved.version,
+    });
+    expect(place.rows("party.address")).toEqual([]);
+    // The order still says where it goes.
+    expect(place.delivery(order).address).toContain("Lale Sok. 3");
+  });
+
+  it("leave the money of an order that came back to the till", () => {
+    const place = shop();
+    const { id: contact } = place.customer("Ali Kaya");
+    const { id: address } = place.address(contact);
+    const { id: courier } = place.courier("Can Kurye");
+    const { id: order } = place.bring(contact, { address });
+    place.call("orders.send", { order });
+    place.call("delivery.out", { orders: [order], courier });
+    place.call("delivery.returned", { order });
+    place.call("billing.pay", {
+      order,
+      payments: [{ tender: place.tender("cash"), amount: 200 * TL }],
+    });
+    expect(place.till().cash).toBe(200 * TL);
+    expect(place.couriers().couriers[0]?.cash).toBe(0);
   });
 });

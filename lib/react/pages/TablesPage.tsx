@@ -318,9 +318,17 @@ const lasted = (minutes: number): string =>
     : `${String(Math.floor(minutes / 60))} sa ${String(minutes % 60)} dk`;
 
 /** What stands under a table's name: how many it seats, or what is open on it. */
-const detailOf = ({ capacity, order }: PlanTable): ReactElement =>
+const detailOf = ({ capacity, order, reserved }: PlanTable): ReactElement =>
   order === null ? (
-    <>{`${String(capacity)} kişi`}</>
+    reserved === null ? (
+      <>{`${String(capacity)} kişi`}</>
+    ) : (
+      <>
+        {`Rezerve ${reserved.at}`}
+        <br />
+        {`${reserved.name}, ${String(reserved.guests)} kişi`}
+      </>
+    )
   ) : (
     <>
       {moneyText(order.total)}
@@ -329,7 +337,9 @@ const detailOf = ({ capacity, order }: PlanTable): ReactElement =>
         ? "Hesap istendi"
         : order.hasReady
           ? "Yemeği hazır"
-          : lasted(order.minutes)}
+          : reserved === null
+            ? lasted(order.minutes)
+            : `Rezerve ${reserved.at}`}
     </>
   );
 

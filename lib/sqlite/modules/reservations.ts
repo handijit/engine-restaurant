@@ -169,7 +169,7 @@ const reservationsModule = ({
           rows: (
             db
               .prepare(
-                `${SELECT} ${filter} ORDER BY r.starts_at, c.name_sort, r.id LIMIT ? OFFSET ?`
+                `${SELECT} ${filter} ORDER BY r.starts_at ${from === undefined ? "DESC" : "ASC"}, c.name_sort, r.id LIMIT ? OFFSET ?`
               )
               .all(...params, limit, offset) as Omit<
               ReservationView,
