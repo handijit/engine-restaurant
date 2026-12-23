@@ -375,5 +375,27 @@ describe("What the cards still owe", () => {
     expect(html).toContain("Bar kasası, fazla");
     sell("cash", 60);
     expect(place.read().tills[0].summary.expected).toBe(209 * TL);
+
+    // The next day a third one, and money gone from the second.
+    treasury.createAccount({ kind: "cash", name: "Teras kasası" });
+    const next = place.read().tills as readonly OpenDay["tills"][number][];
+    expect(next.map(({ summary }) => summary.expected)).toEqual([
+      209 * TL,
+      5 * TL,
+      0,
+    ]);
+    const { id: later } = place.call<{ id: string }>("treasury.session.close", {
+      counts: next.map(({ summary }, index) => ({
+        sessionId: summary.session.id,
+        counted: index === 1 ? 3 * TL : summary.expected,
+        note: index === 1 ? "Aranıyor" : null,
+      })),
+    });
+    expect(
+      place.call<{ html: string }>("outputs.render", {
+        output: "cash-close",
+        record: later,
+      }).html
+    ).toContain("Bar kasası, eksik");
   });
 });
