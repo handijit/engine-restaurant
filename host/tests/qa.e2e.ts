@@ -72,22 +72,25 @@ const behind =
     await click(page, name);
   };
 /** An open bill; once an earlier press has closed it, a new one on the same table. */
-const bill = async (qaPage: QaPage): Promise<void> => {
-  const page = asPage(qaPage);
-  await openTable(page, "Bahçe 3", /^Bahçe/);
-  const isThere = await page
-    .locator(".restaurant-line")
-    .first()
-    .waitFor({ timeout: 5_000 })
-    .then(
-      () => true,
-      () => false
-    );
-  if (!isThere) {
-    await dish(page, "Künefe").click();
-    await click(page, "Mutfağa gönder");
-  }
-};
+const billAt =
+  (table: string, hall: RegExp | undefined, plate: string, send: string) =>
+  async (qaPage: QaPage): Promise<void> => {
+    const page = asPage(qaPage);
+    await openTable(page, table, hall);
+    const isThere = await page
+      .locator(".restaurant-line")
+      .first()
+      .waitFor({ timeout: 5_000 })
+      .then(
+        () => true,
+        () => false
+      );
+    if (!isThere) {
+      await dish(page, plate).click();
+      await click(page, send);
+    }
+  };
+const bill = billAt("Bahçe 3", /^Bahçe/, "Künefe", "Mutfağa gönder");
 /** What is chosen of the open bill's own menu. */
 const ofBill = (name: string) => dialog(name, "Adisyon işlemleri", name);
 /** What is chosen of its first line's menu. */
@@ -369,8 +372,43 @@ const FAST_FOOD: readonly RouteSpec[] = [
   },
   { name: "Menü kartı", open: opening("Menü", /Hamburger Menü/, /^Menüler/) },
 ];
-const PLACES: Readonly<Partial<Record<Kind, readonly RouteSpec[]>>> = {
+/** What a café shows its own way: its words, its counter beside its tables, its stamps. */
+const CAFE: readonly RouteSpec[] = [
+  { name: "Kafe: Bugün", open: { menu: "Bugün" } },
+  { name: "Kafe: Masalar", open: { menu: "Masalar" } },
+  {
+    name: "Kafe: Tezgâh",
+    open: { menu: "Satış" },
+    dialogs: [
+      {
+        name: "Espresso",
+        open: (page) => dish(asPage(page), "Espresso").click(),
+      },
+    ],
+  },
+  {
+    name: "Kafe: Masadaki sipariş",
+    open: billAt("Masa 1", undefined, "Brownie", "Hazırlığa gönder"),
+    dialogs: [dialog("Ödeme al")],
+  },
+  { name: "Kafe: Mutfak ekranı", open: behind("Satış", "Mutfak ekranı") },
+  {
+    name: "Kafe: Damgalar",
+    open: { menu: "Kampanyalar" },
+    tabs: ["Kampanyalar", "Damga kartları", "Damgası olanlar"],
+  },
+  {
+    name: "Kafe: Müşteri",
+    open: opening("Müşteriler", /Ayşe Yılmaz/, /^Müşteriler/),
+    tabs: ["Özet", "Damga kartı", "Siparişler"],
+  },
+  { name: "Kafe: Kasa", open: { menu: "Kasa" } },
+  { name: "Kafe: Personel", open: { menu: "Personel" } },
+  { name: "Kafe: Raporlar", open: { menu: "Raporlar" } },
+];
+const PLACES: Readonly<Record<Kind, readonly RouteSpec[]>> = {
   restaurant: RESTAURANT,
+  cafe: CAFE,
   fast_food: FAST_FOOD,
 };
 const places = Object.entries(PLACES) as [Kind, readonly RouteSpec[]][];
