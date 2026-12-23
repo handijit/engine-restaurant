@@ -25,19 +25,19 @@ const TEXTS = {
   table: {
     title: "Masa değiştir",
     submit: "Masayı değiştir",
-    field: "Yeni masa",
+    field: () => "Yeni masa",
     none: "Boş masa yok.",
   },
   merge: {
     title: "Birleştir",
     submit: "Birleştir",
-    field: "Hangi hesaba",
-    none: "Açık başka hesap yok.",
+    field: (other: string) => `Hangi ${other} birleştirilsin?`,
+    none: "Birleştirilecek başka açık kayıt yok.",
   },
   lines: {
     title: "Ürün taşı",
     submit: "Taşı",
-    field: "Nereye",
+    field: () => "Nereye",
     none: "Taşınacak yer yok.",
   },
 } as const;
@@ -98,7 +98,7 @@ const MoveDialog = ({
   /** The order stands elsewhere now: which one holds it. */
   readonly onMoved: (order: OrderView) => void;
 }): ReactElement => {
-  const { call } = useEngine();
+  const { call, term } = useEngine();
   const places = useLoad(
     async () => ({
       plan: hasTables ? await call<FloorPlan>("floor.plan") : null,
@@ -107,6 +107,7 @@ const MoveDialog = ({
     []
   );
   const texts = TEXTS[move.to];
+  const field = texts.field(term("order.with"));
   const movable = order.lines.filter(({ qty }) => qty > 0);
   const [target, setTarget] = useState<string | null>(null);
   const [chosen, setChosen] = useState<readonly string[]>(
@@ -144,7 +145,7 @@ const MoveDialog = ({
           await work.change(
             "orders.merge",
             { from: order.id, into: id },
-            { text: "Hesaplar birleşti." }
+            { text: "Birleştirildi." }
           )
         ).order
       );
@@ -173,7 +174,7 @@ const MoveDialog = ({
           : move.to === "lines" && chosen.length === 0
             ? "Taşınacak ürünü seçin."
             : target === null
-              ? `${texts.field}: seçin.`
+              ? "Yerini seçin."
               : undefined
       }
       onClose={onClose}
@@ -220,11 +221,11 @@ const MoveDialog = ({
             </FormGridItem>
           )}
           <FormGridItem span={12}>
-            <Field label={texts.field} isRequired>
+            <Field label={field} isRequired>
               {(control) => (
                 <Combobox
                   {...control}
-                  label={texts.field}
+                  label={field}
                   labels={{
                     placeholder: "Seçin",
                     searchPlaceholder: "Masa ya da sipariş",

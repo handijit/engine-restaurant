@@ -6,6 +6,7 @@ import {
 import {
   AccountState,
   ContentCard,
+  formatBalance,
   ListPage,
   RecordPage,
   TableCard,
@@ -38,7 +39,7 @@ import { useState } from "react";
 import { AccountTab } from "../account-tab";
 import type { Account } from "../account-tab";
 import { OrderTable } from "../cash/order-table";
-import { Fact, labelIn, moneyText, owedText, useRun } from "../kit";
+import { Fact, labelIn, moneyText, useRun } from "../kit";
 import type { Page } from "../kit";
 import { MergeDialog } from "../merge-dialog";
 import { CollectFor } from "../parts/collect";
@@ -212,7 +213,7 @@ const CardList = ({
               label: kind === "customer" ? "Borcu" : "Hesap",
               isNumeric: true,
               isAlwaysVisible: true,
-              render: ({ balance }) => owedText(balance),
+              render: ({ balance }) => formatBalance(balance),
             },
           ]}
         />

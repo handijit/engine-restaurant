@@ -110,12 +110,12 @@ it("takes an order by phone, gives it to the courier and closes their account (A
   expect(packets(place)).toMatchObject([{ status: "delivered", due: 0 }]);
   expect(till).not.toHaveBeenCalledWith("drawer");
 
-  await tab("Kurye hesapları");
-  await click("Hesabı kapat: Can Kurye");
+  await tab("Kuryedeki para");
+  await click("Parayı teslim al: Can Kurye");
   await fill(/^Teslim edilen nakit/, "250");
   await screen.findByText(/20,00.*eksik/);
-  await submit("Hesabı kapat");
-  await screen.findByText("Bugün kapanan hesaplar");
+  await submit("Parayı teslim al");
+  await screen.findByText("Bugün teslim alınan paralar");
   await click("Yazdır: Can Kurye");
   await waitFor(() =>
     expect(till).toHaveBeenCalledWith("courier-statement", expect.any(String))

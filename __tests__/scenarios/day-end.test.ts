@@ -109,7 +109,7 @@ describe("The day's end", () => {
       payments: [{ tender: place.tender("cash"), amount: 200 * TL }],
     });
     expect(place.read().blockers).toEqual([
-      { action: "couriers", text: "Kurye hesabı kapanmadı: Ali Kaya." },
+      { action: "couriers", text: "Kuryedeki para teslim alınmadı: Ali Kaya." },
     ]);
     place.call("delivery.settle", { courier, counted: 180 * TL });
     const day = place.read();

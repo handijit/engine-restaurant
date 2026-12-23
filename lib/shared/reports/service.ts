@@ -184,7 +184,7 @@ const reservations = defineReport({
   id: "reservations",
   group: "reservations",
   title: "Rezervasyon ve gelmeyenler",
-  description: "Rezervasyonlar, durumu ve gelen misafirin hesabı.",
+  description: "Rezervasyonlar, durumu ve gelen misafirin adisyonu.",
   keywords: "gelmedi iptal no-show masa",
   source: `SELECT r.id AS id, substr(r.starts_at, 1, 10) AS day, substr(r.starts_at, 12, 5) AS hour,
       c.name AS contact, r.guests AS guests, r.status AS status,

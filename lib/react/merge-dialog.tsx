@@ -1,5 +1,9 @@
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
-import { DuplicateNotice, useNavigation } from "@handijitcom/app-kit/react";
+import {
+  DuplicateNotice,
+  formatBalance,
+  useNavigation,
+} from "@handijitcom/app-kit/react";
 import type {
   ContactKindId,
   MergePreview,
@@ -16,7 +20,6 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ActionDialog } from "./action-dialog";
-import { owedText } from "./kit";
 import { PersonField } from "./parts/picker";
 import type { Route } from "./routes";
 
@@ -143,11 +146,11 @@ const MergeDialog = ({
                     },
                     {
                       term: "Taşınan bakiye",
-                      description: owedText(plan.balance),
+                      description: formatBalance(plan.balance),
                     },
                     {
                       term: "Birleşince bakiye",
-                      description: owedText(plan.after),
+                      description: formatBalance(plan.after),
                       isTotal: true,
                     },
                   ]}

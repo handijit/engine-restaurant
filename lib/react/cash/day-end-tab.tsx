@@ -15,13 +15,6 @@ import type { Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
 
-const differenceText = (amount: number): string =>
-  amount === 0
-    ? "Fark yok"
-    : amount > 0
-      ? `Fazla ${moneyText(amount)}`
-      : `Eksik ${moneyText(0 - amount)}`;
-
 /** Gün sonu: the open day's end, and the days closed before with their papers. */
 const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const { call } = useEngine();
@@ -97,8 +90,8 @@ const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
           {
             key: "difference",
             label: "Fark",
-            isNumeric: true,
-            render: ({ difference }) => differenceText(difference),
+            isMoney: true,
+            render: ({ difference }) => moneyText(difference),
           },
           {
             key: "note",

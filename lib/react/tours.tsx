@@ -35,7 +35,7 @@ const ABOUT: Readonly<Record<MenuItemId, string>> = {
     "Salonunuzun planı. Masaya basınca hesabı açılır; rengi yemeğin hazır olduğunu ya da hesap istendiğini gösterir.",
   sale: "Masasız sipariş buradan alınır. Mutfak ekranı da buradadır.",
   delivery:
-    "Adrese giden ve müşterinin gelip aldığı siparişler, kuryeler ve hesapları.",
+    "Adrese giden ve müşterinin gelip aldığı siparişler, kuryeler ve kuryedeki para.",
   reservations:
     "Ayırttığınız masalar. Saati yaklaşınca masanın üstünde “Rezerve” yazar.",
   menu: "Yemekler, içecekler, fiyatlar ve seçenekler. İlk iş ürünlerinizi yazmaktır.",
@@ -165,7 +165,7 @@ const toursOf = ({
       id: "change",
       title: hasTables ? "Taşıyın ve iptal edin" : "Ürün iptal edin",
       summary: hasTables
-        ? "Masa değiştirmek, hesap birleştirmek, ürün iptal etmek."
+        ? "Masa değiştirmek, birleştirmek, ürün iptal etmek."
         : "Gönderilmiş ürünü nedeniyle iptal etmek.",
       steps: [
         ...(hasTables
@@ -175,7 +175,7 @@ const toursOf = ({
                 target: firstTable,
                 title: "Masa değiştir",
                 content:
-                  "Dolu masayı açın. Hesabın üstündeki üç noktada Masa değiştir, Ürün taşı ve Başka hesapla birleştir durur.",
+                  "Dolu masayı açın. Üstteki üç noktada Masa değiştir, Ürün taşı ve birleştirme durur.",
                 route: { view: "tables" },
                 animation: CLICK,
               } satisfies Step,
@@ -224,7 +224,7 @@ const toursOf = ({
     {
       id: "delivery",
       title: "Paket sipariş alın ve gönderin",
-      summary: "Adres, kurye, teslim ve kurye hesabı.",
+      summary: "Adres, kurye, teslim ve kuryedeki para.",
       steps: [
         {
           id: "new",
@@ -255,10 +255,10 @@ const toursOf = ({
         },
         {
           id: "account",
-          target: tab("Kurye hesapları"),
-          title: "Kurye hesabı",
+          target: tab("Kuryedeki para"),
+          title: "Kuryedeki para",
           content:
-            "Kapıda alınan nakit kuryenin hesabında durur. Dönünce Hesabı kapat deyip saydığınız parayı yazın.",
+            "Kapıda alınan nakit kuryede durur. Dönünce Parayı teslim al deyip saydığınız parayı yazın.",
           route: { view: "delivery", tab: "couriers" },
           animation: TYPE,
         },

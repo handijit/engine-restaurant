@@ -59,13 +59,6 @@ const labelIn = (
   value: string
 ): string => options.find((option) => option.value === value)?.label ?? "";
 
-/** What is owed as a list says it: a debt of the place's own says so. */
-const owedText = (balance: number): string =>
-  balance === 0
-    ? "–"
-    : balance > 0
-      ? moneyText(balance)
-      : `${moneyText(0 - balance)} alacaklı`;
 /** A value of a record's card with its name; "–" for none. */
 const Fact = ({
   label,
@@ -173,7 +166,6 @@ export {
   LIST_LIMIT,
   minutesText,
   moneyText,
-  owedText,
   timeText,
   useRun,
   useWrite,

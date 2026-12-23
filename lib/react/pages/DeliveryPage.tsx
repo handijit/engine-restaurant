@@ -315,7 +315,7 @@ const DeliveryPage: FC<{ readonly tab?: DeliveryTab }> = ({ tab = "new" }) => {
           label,
           ...(id === "all" ? {} : { count: counts.data?.[id] ?? null }),
         })),
-        { id: "couriers", label: "Kurye hesapları" },
+        { id: "couriers", label: "Kuryedeki para" },
         { id: "zones", label: "Teslimat bölgeleri" },
         { id: "rules", label: "Kurallar" },
       ],

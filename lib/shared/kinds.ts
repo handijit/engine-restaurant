@@ -8,6 +8,8 @@ const COUNTER_WORDS = Object.freeze({
   order: "Sipariş",
   "order.plural": "Siparişler",
   "order.acc": "siparişi",
+  "order.with": "siparişle",
+  "order.to": "siparişe",
 });
 
 const choices = (

@@ -432,7 +432,7 @@ describe("Bringing it", () => {
     expect(
       place.refused("delivery.settle", { courier: "yok", counted: 0 })
     ).toBe("Kurye bulunamadı.");
-    expect(back("yok")).toBe("Kurye hesabı bulunamadı.");
+    expect(back("yok")).toBe("Teslim alınan para bulunamadı.");
     const order = place.order();
     place.out(order);
     place.deliver(order, [{ tender: cash, amount: 200 * TL }]);
@@ -454,7 +454,7 @@ describe("Bringing it", () => {
         cash: 200 * TL,
         delivered: 1,
       });
-      expect(back(id)).toBe("Bu kurye hesabı zaten geri alınmış.");
+      expect(back(id)).toBe("Bu paranın teslim alınması zaten geri alınmış.");
     }
     // Once the money is with the till, the payment is no longer changed.
     const last = settle(200 * TL);
@@ -472,7 +472,7 @@ describe("Bringing it", () => {
       `UPDATE restaurant_business_day SET status = 'closed', closed_at = opened_at`
     );
     place.at("2026-12-23T12:00");
-    expect(back(last)).toMatch(/gününün sonu alındı/);
+    expect(back(last)).toMatch(/günün sonu alındı/);
   });
 
   it("takes the money of a door for later, and of one who fetches at once", () => {

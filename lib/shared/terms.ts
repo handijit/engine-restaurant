@@ -38,6 +38,8 @@ const ENGINE_TERMS = createTerms({
   order: "Adisyon",
   "order.plural": "Adisyonlar",
   "order.acc": "adisyonu",
+  "order.with": "adisyonla",
+  "order.to": "adisyona",
   contact: "Müşteri",
   "contact.plural": "Müşteriler",
   "contact.acc": "müşteriyi",

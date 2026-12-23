@@ -117,11 +117,15 @@ scenario(
   "S02: two tables are joined and a dish goes to a third",
   async (page) => {
     await openTable(page, "Bahçe 1", /^Bahçe/);
-    await pick(page, "Adisyon işlemleri", "Başka hesapla birleştir");
-    await choose(page, box(dialog(page), "Hangi hesaba"), "Bahçe 2");
+    await pick(page, "Adisyon işlemleri", "Başka adisyonla birleştir");
+    await choose(
+      page,
+      box(dialog(page), "Hangi adisyonla birleştirilsin?"),
+      "Bahçe 2"
+    );
     await button(dialog(page), "Birleştir").click();
     await at(page, "Bahçe 2");
-    await pick(page, /^İşlemler: /, "Başka hesaba taşı");
+    await pick(page, /^İşlemler: /, "Başka adisyona taşı");
     await choose(page, box(dialog(page), "Nereye"), "Masa 5");
     await button(dialog(page), "Taşı").click();
     await closed(page);
@@ -174,13 +178,13 @@ scenario(
     await button(page, "Gün sonu yap").click();
     await said(page, /kurye/i);
     await menu(page, "Paket servis");
-    await tab(page, /^Kurye hesapları/);
-    await button(page, "Hesabı kapat: Hakan Er").click();
+    await tab(page, /^Kuryedeki para/);
+    await button(page, "Parayı teslim al: Hakan Er").click();
     await field(dialog(page), /^Teslim edilen nakit/).fill("220");
     await said(page, /20,00.*eksik/);
-    await button(dialog(page), "Hesabı kapat").click();
+    await button(dialog(page), "Parayı teslim al").click();
     await closed(page);
-    await said(page, "Bugün kapanan hesaplar");
+    await said(page, "Bugün teslim alınan paralar");
   }
 );
 

@@ -286,15 +286,15 @@ it("moves an order, some of its lines and joins two", async () => {
   await submit("Masayı değiştir");
   await screen.findByRole("heading", { name: "Masa 2" });
 
-  await act("İşlemler: Çorba", "Başka hesaba taşı");
+  await act("İşlemler: Çorba", "Başka adisyona taşı");
   await count("ArrowDown");
   await to("Nereye", "Masa 3");
   await submit("Taşı");
   await waitFor(() => expect(ordersOf(venue)).toHaveLength(2));
   expect(ordersOf(venue).map(({ total }) => total)).toEqual([10_000, 10_000]);
 
-  await act("Adisyon işlemleri", "Başka hesapla birleştir");
-  await to("Hangi hesaba", "Masa 3");
+  await act("Adisyon işlemleri", "Başka adisyonla birleştir");
+  await to("Hangi adisyonla birleştirilsin?", "Masa 3");
   await submit("Birleştir");
   await screen.findByRole("heading", { name: "Masa 3" });
   await waitFor(() =>

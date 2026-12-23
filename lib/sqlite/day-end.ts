@@ -186,7 +186,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
         : [
             {
               action: "couriers" as const,
-              text: `Kurye hesabı kapanmadı: ${owing.join(", ")}.`,
+              text: `Kuryedeki para teslim alınmadı: ${owing.join(", ")}.`,
             },
           ]),
     ];

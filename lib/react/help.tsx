@@ -181,7 +181,7 @@ const helpOf = (
       <>
         <p>
           Kasa &gt; Gün sonu’nda “Gün sonu yap” deyin. Açık sipariş, teslim
-          edilmemiş paket ya da kapanmamış kurye hesabı varsa önce onlar
+          edilmemiş paket ya da teslim alınmamış kurye parası varsa önce onlar
           sayılır; düğmesi sizi oraya götürür. Sonra kasadaki parayı sayıp
           toplamını yazın. Pos cihazının ve yazarkasanın gün sonu fişindeki
           tutarları da yazarsanız farkları görünür; boş bırakabilirsiniz.
@@ -227,10 +227,10 @@ const helpOf = (
         açık borçları, bütün hareketleri ve siparişleri görünür; dökümü
         yazdırabilirsiniz. Aynı kişi iki kez yazıldıysa “Diğer işlemler &gt;
         Birleştir” seçtiğiniz kaydın siparişlerini, rezervasyonlarını, hesabını
-        ve belgelerini açık olan karta taşır, o kaydı kapatır. Onaylamadan önce
-        hangi kartın kaldığı, kaç kaydın ve ne kadar bakiyenin taşındığı yazar.
-        Ek bilgi iki kayıtta da doluysa kalan kaydınki durur. Birleştirme geri
-        alınamaz.
+        ve belgelerini açık olan kayda taşır, seçtiğinizi kapatır. Onaylamadan
+        önce hangi kaydın kaldığı, kaç kaydın ve ne kadar bakiyenin taşındığı
+        yazar. Ek bilgi iki kayıtta da doluysa kalan kaydınki durur. Birleştirme
+        geri alınamaz.
       </p>
     ),
     keywords: ["veresiye", "borç", "tahsilat", "müşteri", "birleştir"],
@@ -285,17 +285,16 @@ const helpOf = (
   },
   {
     id: "couriers",
-    title: "Kurye hesabını kapatmak",
+    title: "Kuryedeki parayı teslim almak",
     summary: "Para üstü vermek, kapıda alınan nakdi teslim almak.",
     body: (
       <>
         <p>
-          Kapıda alınan nakit kuryenin hesabında durur; kasaya ancak teslim
-          edince girer. Kurye çıkarken verdiğiniz bozuk parayı “Para üstü ver”
-          ile yazın.
+          Kapıda alınan nakit kuryede durur; kasaya ancak teslim edince girer.
+          Kurye çıkarken verdiğiniz bozuk parayı “Para üstü ver” ile yazın.
         </p>
         <p>
-          Kurye dönünce Paket servis &gt; Kurye hesapları’nda “Hesabı kapat”
+          Kurye dönünce Paket servis &gt; Kuryedeki para’da “Parayı teslim al”
           deyip saydığınız parayı yazın. Eksik ya da fazla olan tutar kasa
           hareketlerine ayrıca yazılır.
         </p>
@@ -353,13 +352,14 @@ const helpOf = (
   },
   {
     id: "move",
-    title: "Masa değiştirmek, hesap birleştirmek",
-    summary: "Siparişi başka masaya almak, ürün taşımak, iki hesabı bir etmek.",
+    title: "Masa değiştirmek, birleştirmek",
+    summary:
+      "Siparişi başka masaya almak, ürün taşımak, iki siparişi bir etmek.",
     body: (
       <p>
         Siparişin üstündeki “İşlemler” düğmesinde “Masa değiştir”, “Ürün taşı”
-        ve “Başka hesapla birleştir” vardır. Mutfakta bekleyen ürün varsa
-        hazırlık noktasına “Masa değişti” fişi gider.
+        ve “Başka {term("order.with")} birleştir” vardır. Mutfakta bekleyen ürün
+        varsa hazırlık noktasına “Masa değişti” fişi gider.
       </p>
     ),
     keywords: ["taşı", "birleştir", "masa değiştir", "ayır"],

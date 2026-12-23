@@ -114,7 +114,7 @@ const createCouriers = (
   const need = (settlement: string): SettlementRow => {
     const row = store.get(settlement);
     if (row === undefined || row.reverses_id !== null)
-      throw restaurantError("NOT_FOUND", "Kurye hesabı bulunamadı.");
+      throw restaurantError("NOT_FOUND", "Teslim alınan para bulunamadı.");
     return row;
   };
   return {
@@ -246,13 +246,13 @@ const createCouriers = (
       if (isReversed(id))
         throw restaurantError(
           "WRONG_STATUS",
-          "Bu kurye hesabı zaten geri alınmış."
+          "Bu paranın teslim alınması zaten geri alınmış."
         );
       const { date, id: today } = days.need();
       if (row.business_day_id !== today)
         throw restaurantError(
           "PERIOD_LOCKED",
-          "Bu kurye hesabının gününün sonu alındı; geri alınmaz."
+          "Bu paranın teslim alındığı günün sonu alındı; geri alınmaz."
         );
       // In the order that never takes an account below zero.
       const money = [

@@ -55,7 +55,8 @@ const lineActions = (
   order: OrderView,
   work: OrderWork,
   onDialog: (dialog: OrderDialogOf) => void,
-  onLabel: (line: string) => void
+  onLabel: (line: string) => void,
+  term: (key: string) => string
 ): MenuItem[] => {
   const ask = (of: Exception) => (): void =>
     onDialog({ kind: "exception", of });
@@ -131,7 +132,7 @@ const lineActions = (
       : [
           {
             id: "move",
-            label: "Başka hesaba taşı",
+            label: `Başka ${term("order.to")} taşı`,
             onSelect: () =>
               onDialog({ kind: "move", of: { to: "lines", line: line.id } }),
           },
@@ -170,6 +171,7 @@ const Line = ({
   readonly onDialog: (dialog: OrderDialogOf) => void;
   readonly onLabel: (line: string) => void;
 }): ReactElement => {
+  const { term } = useEngine();
   const isGone = line.qty === 0;
   const prep = PREP_STATUSES.find(({ value }) => value === line.status);
   const details = [
@@ -268,7 +270,7 @@ const Line = ({
               size="sm"
             />
           }
-          items={lineActions(line, order, work, onDialog, onLabel)}
+          items={lineActions(line, order, work, onDialog, onLabel, term)}
         />
       )}
     </li>
@@ -419,7 +421,7 @@ const OrderPanel = ({
                   },
                   {
                     id: "merge",
-                    label: "Başka hesapla birleştir",
+                    label: `Başka ${term("order.with")} birleştir`,
                     onSelect: () =>
                       onDialog({ kind: "move", of: { to: "merge" } }),
                   },

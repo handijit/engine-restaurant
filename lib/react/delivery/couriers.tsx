@@ -79,7 +79,7 @@ const FloatDialog = ({
             label="Tutar"
             isRequired
             error={problem("amount")}
-            hint="Kasadan çıkar, kuryenin hesabına yazılır. Hesabı kapanırken geri alınır."
+            hint="Kasadan çıkar, kuryedeki paraya eklenir. Parası teslim alınırken geri gelir."
           >
             {(control) => (
               <MoneyInput
@@ -111,9 +111,9 @@ const SettleDialog = ({
   const [counted, setCounted] = useState<number | null>(null);
   return (
     <ActionDialog
-      title="Kurye hesabını kapat"
+      title="Kuryedeki parayı teslim al"
       description={name}
-      submitLabel="Hesabı kapat"
+      submitLabel="Parayı teslim al"
       fields={["counted"]}
       isDirty={counted !== null}
       missing={counted === null ? "Teslim edilen parayı yazın." : undefined}
@@ -123,7 +123,7 @@ const SettleDialog = ({
           courier: id,
           counted,
         });
-        toast.success(`Kurye hesabı kapandı: ${name}.`, {
+        toast.success(`Para teslim alındı: ${name}.`, {
           action: {
             label: "Yazdır",
             onClick: () =>
@@ -166,7 +166,7 @@ const SettleDialog = ({
           {onTheWay > 0 && (
             <FormGridItem span={12}>
               <Alert tone="info" variant="inline">
-                {`Yolda ${String(onTheWay)} siparişi daha var; onların parası sonraki hesaba kalır.`}
+                {`Yolda ${String(onTheWay)} siparişi daha var; onların parası sonraki teslime kalır.`}
               </Alert>
             </FormGridItem>
           )}
@@ -176,7 +176,7 @@ const SettleDialog = ({
   );
 };
 
-/** Kurye hesapları: the cash of the doors by courier, and what was handed over today. */
+/** Kuryedeki para: the cash of the doors by courier, and what was handed over today. */
 const Couriers = (): ReactElement => {
   const { call } = useEngine();
   const print = usePrintPaper();
@@ -254,14 +254,14 @@ const Couriers = (): ReactElement => {
                         type="button"
                         size={UISize.SMALL}
                         variant={UIVariant.SECONDARY}
-                        aria-label={`Hesabı kapat: ${courier.name}`}
+                        aria-label={`Parayı teslim al: ${courier.name}`}
                         disabled={courier.cash === 0 && courier.delivered === 0}
                         disabledReason="Teslim alınacak para ya da sipariş yok."
                         onClick={() =>
                           setDialog({ kind: "settle", of: courier })
                         }
                       >
-                        Hesabı kapat
+                        Parayı teslim al
                       </WriteButton>
                     </div>
                   ),
@@ -271,9 +271,9 @@ const Couriers = (): ReactElement => {
           )}
         </TableCard>
         {settlements.length > 0 && (
-          <TableCard title="Bugün kapanan hesaplar">
+          <TableCard title="Bugün teslim alınan paralar">
             <DataTable<CourierSettlement>
-              label="Bugün kapanan hesaplar"
+              label="Bugün teslim alınan paralar"
               rows={[...settlements]}
               getRowKey={({ id }) => id}
               columns={[
@@ -373,7 +373,7 @@ const Couriers = (): ReactElement => {
       )}
       {dialog?.kind === "reverse" && (
         <ReasonDialog
-          title="Kurye hesabını geri al"
+          title="Teslim alınan parayı geri al"
           description={`${dialog.of.courier}, ${moneyText(dialog.of.counted)}`}
           submitLabel="Geri al"
           onClose={close}
@@ -381,7 +381,7 @@ const Couriers = (): ReactElement => {
             await write(
               "delivery.settle.reverse",
               { settlement: dialog.of.id, reason },
-              { done: "Kurye hesabı geri alındı." }
+              { done: "Paranın teslim alınması geri alındı." }
             );
             close();
             load.reload();

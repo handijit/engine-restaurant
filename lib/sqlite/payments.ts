@@ -284,7 +284,7 @@ const createPayments = (
     if ((deliveries.of(row.order_id)?.settlement_id ?? null) !== null)
       throw restaurantError(
         "WRONG_STATUS",
-        "Bu siparişin kurye hesabı kapatılmış. Önce Kurye hesapları’ndan kapanışı geri alın."
+        "Bu siparişin parası kuryeden teslim alınmış. Önce Kuryedeki para sekmesinden geri alın."
       );
     return row;
   };

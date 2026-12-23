@@ -28,7 +28,7 @@ const WAYS: Readonly<
   orders: { label: "Göster", route: { view: "cash", tab: "orders" } },
   deliveries: { label: "Paket servis", route: { view: "delivery" } },
   couriers: {
-    label: "Kurye hesapları",
+    label: "Kuryedeki para",
     route: { view: "delivery", tab: "couriers" },
   },
 };

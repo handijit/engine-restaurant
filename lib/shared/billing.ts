@@ -53,8 +53,8 @@ const TILL_KINDS = Object.freeze(
       ["courier_float_in", "Kasadan alınan para üstü", "in", false],
       ["courier_handover", "Kasaya teslim", "out", false],
       ["courier_handover_in", "Kuryeden teslim alınan", "in", false],
-      ["courier_short", "Kurye hesabı eksiği", "out", true],
-      ["courier_over", "Kurye hesabı fazlası", "in", true],
+      ["courier_short", "Kuryeden eksik gelen", "out", true],
+      ["courier_over", "Kuryeden fazla gelen", "in", true],
     ] as const
   ).map(([id, label, sign, pnl]) => ({
     id,
