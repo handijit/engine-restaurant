@@ -9,11 +9,13 @@ import {
 } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
+  ROLL_PAPERS,
   REASON,
   restaurantError,
   SETTING,
   STOCK_REASONS,
 } from "@handijitcom/engine-restaurant";
+import type { RollPaper } from "@handijitcom/engine-restaurant";
 import type { ReasonKind } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
@@ -35,12 +37,30 @@ const rate = z
   .min(0, "KDV oranı sıfırdan küçük olmaz.")
   .max(10_000, "KDV oranı yüzde 100’ü geçmez.");
 
+const printer = z.string().max(300);
+const paper = z.enum(
+  ROLL_PAPERS.map(({ value }) => value) as [RollPaper, ...RollPaper[]]
+);
+
 const RULES: Readonly<Record<string, z.ZodType>> = {
   // Chosen once, at the first start (`core.preset.apply`).
   [SETTING.kind]: z.never("İşletme türü sonradan değişmez."),
   [SETTING.installed]: z.never("Bu ayar elle değişmez."),
   [SETTING.vatFood]: rate,
   [SETTING.vatAlcohol]: rate,
+  [SETTING.longOpen]: z.number().int().min(1).max(1_440),
+  [SETTING.printers]: z.object({
+    receipt: z.object({ printer, paper }),
+    stations: z.record(
+      z.string(),
+      z.object({
+        printer,
+        backup: printer,
+        paper,
+        copies: z.number().int().min(1).max(3),
+      })
+    ),
+  }),
 };
 
 /** The rule of a setting's value, by its key; a setting without one keeps any JSON value. */

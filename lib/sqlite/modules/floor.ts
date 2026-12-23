@@ -7,8 +7,13 @@ import {
   tableRecord,
 } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
-import { HALL, restaurantError, TABLE } from "@handijitcom/engine-restaurant";
-import type { TableShape } from "@handijitcom/engine-restaurant";
+import {
+  HALL,
+  restaurantError,
+  SETTING,
+  TABLE,
+} from "@handijitcom/engine-restaurant";
+import type { OrderStatus, TableShape } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import { nothing } from "../input";
@@ -28,6 +33,18 @@ type PlanTable = {
   readonly shape: TableShape;
   readonly x: number;
   readonly y: number;
+  /** The order open on it; null on an empty one. */
+  readonly order: {
+    readonly id: string;
+    readonly no: number;
+    readonly status: OrderStatus;
+    readonly guests: number | null;
+    readonly openedAt: string;
+    readonly total: number;
+    /** Something of it waits to be taken to the table. */
+    readonly hasReady: boolean;
+    readonly isLong: boolean;
+  } | null;
 };
 
 const hallRecord = ({ data }: RestaurantWorld): RecordService =>
@@ -88,6 +105,20 @@ const tableRow = ({
     name: "h.sort, h.name_key, t.name_sort",
     sorts: { name: "t.name_sort", capacity: "t.capacity" },
     filters: { hall: (value) => inClause("t.hall_id", value) },
+    canRemove: ({ id }) => {
+      if (
+        data.db
+          .prepare(
+            `SELECT 1 FROM restaurant_order_table WHERE table_id = ?
+              AND released_at IS NULL AND deleted_at IS NULL`
+          )
+          .get(id) !== undefined
+      )
+        throw restaurantError(
+          "CONFLICT",
+          "Masada açık adisyon var; önce hesabı kapatın."
+        );
+    },
     write: ({ previous, value }) => {
       const name = value("name") as string;
       const hall = value("hall") as string;
@@ -121,12 +152,47 @@ const tableRow = ({
 
 /** `floor`: the halls, their tables and where each stands. */
 const floorModule = (world: RestaurantWorld): OperationTable => {
-  const { bridge, data, operations } = world;
+  const { bridge, clock, data, operations, settings } = world;
   const tables = createStore<{ id: string; version: number }>(
     data,
     RESTAURANT_TABLE.table
   );
   const table = tableRow(world);
+  const withOrders = (
+    rows: readonly Omit<PlanTable, "order">[]
+  ): readonly PlanTable[] => {
+    const longMs = (settings.read(SETTING.longOpen) as number) * 60_000;
+    const now = Date.parse(clock.now());
+    const open = new Map(
+      (
+        data.db
+          .prepare(
+            `SELECT m.table_id AS tableId, o.id AS id, o.no AS no, o.status AS status,
+                o.guests AS guests, o.opened_at AS openedAt,
+                COALESCE((SELECT SUM(CASE WHEN l.is_comp = 1 THEN 0 ELSE l.amount - l.discount END)
+                  FROM restaurant_order_line l
+                  WHERE l.order_id = o.id AND l.deleted_at IS NULL), 0) AS total,
+                EXISTS (SELECT 1 FROM restaurant_order_line l WHERE l.order_id = o.id
+                  AND l.prep_status = 'ready' AND l.void_of_id IS NULL
+                  AND l.deleted_at IS NULL) AS hasReady
+              FROM restaurant_order_table m JOIN restaurant_order o ON o.id = m.order_id
+              WHERE m.released_at IS NULL AND m.deleted_at IS NULL`
+          )
+          .all() as (Omit<
+          NonNullable<PlanTable["order"]>,
+          "hasReady" | "isLong"
+        > & { tableId: string; hasReady: number })[]
+      ).map(({ hasReady, tableId, ...order }) => [
+        tableId,
+        {
+          ...order,
+          hasReady: hasReady === 1,
+          isLong: now - Date.parse(order.openedAt) > longMs,
+        },
+      ])
+    );
+    return rows.map((row) => ({ ...row, order: open.get(row.id) ?? null }));
+  };
   return {
     ...bridge(HALL, hallRecord(world)),
     ...bridge(TABLE, table),
@@ -140,12 +206,14 @@ const floorModule = (world: RestaurantWorld): OperationTable => {
               "SELECT id, version, name FROM restaurant_hall WHERE deleted_at IS NULL ORDER BY sort, name_key"
             )
             .all() as { id: string; version: number; name: string }[],
-          tables: data.db
-            .prepare(
-              `SELECT id, version, hall_id AS hallId, name, capacity, shape, x, y
+          tables: withOrders(
+            data.db
+              .prepare(
+                `SELECT id, version, hall_id AS hallId, name, capacity, shape, x, y
                 FROM restaurant_table WHERE deleted_at IS NULL ORDER BY y, x, name_sort`
-            )
-            .all() as PlanTable[],
+              )
+              .all() as Omit<PlanTable, "order">[]
+          ),
         }),
       }),
       "floor.table.add-many": operation({

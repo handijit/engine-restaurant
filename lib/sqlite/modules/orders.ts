@@ -1,0 +1,232 @@
+import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
+import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
+import { ONE, ORDER_KINDS } from "@handijitcom/engine-restaurant";
+import type { OrderKind } from "@handijitcom/engine-restaurant";
+import { z } from "zod";
+
+import { nothing } from "../input";
+import type { OrderView } from "../order-view";
+import type { RestaurantWorld } from "../world";
+
+const id = z.string().min(1);
+const note = z.string().trim().max(200);
+const qty = z.number().int().min(1).max(100_000_000);
+const kurus = z.number().int().min(0).max(100_000_000_000);
+const course = z.number().int().min(0).max(3);
+const reason = { reasonId: z.string(), note: note.optional() };
+const part = { line: id, qty: qty.optional() };
+
+const newOrder = z.object({
+  kind: z.enum(ORDER_KINDS.map(({ value }) => value) as [OrderKind]),
+  tableId: id.optional(),
+  guests: z.number().int().min(1).max(999).nullable().optional(),
+  waiterId: id.nullable().optional(),
+  contactId: id.nullable().optional(),
+  channel: z.string().trim().max(40).optional(),
+  externalRef: z.string().trim().max(60).optional(),
+  note: note.optional(),
+});
+const newLine = z.object({
+  product: id,
+  portion: id.optional(),
+  options: z.array(id).max(60).optional(),
+  choices: z
+    .array(
+      z.object({
+        part: z.string(),
+        product: id,
+        options: z.array(id).max(60).optional(),
+      })
+    )
+    .max(20)
+    .optional(),
+  qty: qty.optional(),
+  note: note.optional(),
+  course: course.optional(),
+  held: z.boolean().optional(),
+});
+
+/** What a change answers: the order as it is now, and the slips it wrote for the kitchen. */
+type OrderAnswer = {
+  readonly order: OrderView;
+  readonly tickets: readonly string[];
+};
+
+/** `orders`: the order from its first dish to the bill. */
+const ordersModule = ({
+  data,
+  operations,
+  orders,
+}: RestaurantWorld): OperationTable => {
+  const answer = (
+    order: string,
+    tickets: readonly string[] = []
+  ): OrderAnswer => ({ order: orders.view(order), tickets });
+  const ofLine = (line: string): string =>
+    (
+      data.db
+        .prepare(
+          "SELECT order_id AS id FROM restaurant_order_line WHERE id = ?"
+        )
+        .get(line) as { id: string } | undefined
+    )?.id ?? "";
+  return operationTable(operations, "orders", {
+    "orders.get": operation({
+      input: z.object({ order: id }),
+      run: ({ order }) => orders.view(order),
+    }),
+    // The open orders that stand on no table: the counter's.
+    "orders.active": operation({
+      input: nothing,
+      run: () =>
+        (
+          data.db
+            .prepare(
+              `SELECT id FROM restaurant_order WHERE closed_at IS NULL AND deleted_at IS NULL
+                AND kind IN ('counter','takeaway') ORDER BY opened_at, id`
+            )
+            .all() as { id: string }[]
+        ).map((row) => orders.view(row.id)),
+    }),
+    // The first dish opens the order: a table that was only looked at has none.
+    "orders.line.add": operation({
+      input: z.object({
+        order: id.nullable(),
+        open: newOrder.optional(),
+        line: newLine,
+      }),
+      undo: "Ürün ekleme",
+      run: ({ line, open, order }) => {
+        const to = order ?? orders.open(open ?? { kind: "counter" });
+        orders.add(to, line);
+        return answer(to);
+      },
+    }),
+    "orders.line.change": operation({
+      input: z.object({
+        line: id,
+        delta: z.number().int().optional(),
+        note: note.optional(),
+        course: course.optional(),
+        held: z.boolean().optional(),
+      }),
+      undo: "Satır değişikliği",
+      run: ({ line, ...to }) => {
+        orders.change(line, to);
+        return answer(ofLine(line));
+      },
+    }),
+    "orders.line.drop": operation({
+      input: z.object({ line: id }),
+      undo: "Satır silme",
+      run: ({ line }) => {
+        const order = ofLine(line);
+        orders.drop(line);
+        return answer(order);
+      },
+    }),
+    "orders.line.void": operation({
+      input: z.object({ ...part, ...reason }),
+      write: true,
+      run: ({ line, qty: taken, ...given }) =>
+        answer(ofLine(line), orders.voidLine({ line, qty: taken }, given)),
+    }),
+    "orders.line.comp": operation({
+      input: z.object({
+        ...part,
+        reason: z.object(reason).nullable(),
+      }),
+      write: true,
+      run: ({ line, qty: given, reason: why }) => {
+        orders.comp({ line, qty: given }, why);
+        return answer(ofLine(line));
+      },
+    }),
+    "orders.line.price": operation({
+      input: z.object({ line: id, unitPrice: kurus, ...reason }),
+      write: true,
+      run: ({ line, unitPrice, ...given }) => {
+        orders.price(line, unitPrice, given);
+        return answer(ofLine(line));
+      },
+    }),
+    "orders.discount": operation({
+      input: z.object({
+        order: id,
+        lines: z.array(id).min(1).nullable(),
+        percent: z.number().int().min(0).max(ONE).optional(),
+        amount: kurus.optional(),
+        reason: z.object(reason).nullable(),
+      }),
+      write: true,
+      run: ({ amount = 0, lines, order, percent, reason: why }) => {
+        orders.discount(
+          order,
+          lines,
+          percent === undefined ? { amount } : { percent },
+          why
+        );
+        return answer(order);
+      },
+    }),
+    "orders.send": operation({
+      input: z.object({ order: id, course: course.optional() }),
+      write: true,
+      run: ({ course: held, order }) => answer(order, orders.send(order, held)),
+    }),
+    "orders.update": operation({
+      input: z.object({
+        order: id,
+        guests: z.number().int().min(1).max(999).nullable().optional(),
+        waiterId: id.nullable().optional(),
+        contactId: id.nullable().optional(),
+        note: note.optional(),
+      }),
+      undo: "Adisyon bilgileri",
+      run: ({ contactId, guests, note: said, order, waiterId }) => {
+        orders.update(order, {
+          ...(guests === undefined ? {} : { guests }),
+          ...(waiterId === undefined ? {} : { waiter_id: waiterId }),
+          ...(contactId === undefined ? {} : { contact_id: contactId }),
+          ...(said === undefined ? {} : { note: said }),
+        });
+        return answer(order);
+      },
+    }),
+    "orders.move-table": operation({
+      input: z.object({ order: id, table: id }),
+      write: true,
+      run: ({ order, table }) => answer(order, orders.moveTable(order, table)),
+    }),
+    "orders.merge": operation({
+      input: z.object({ from: id, into: id }),
+      write: true,
+      run: ({ from, into }) => answer(into, orders.merge(from, into)),
+    }),
+    "orders.move-lines": operation({
+      input: z.object({
+        order: id,
+        lines: z.array(z.object(part)).min(1).max(500),
+        toOrder: id.optional(),
+        toTable: id.optional(),
+      }),
+      write: true,
+      run: ({ lines, order, toOrder, toTable = "" }) =>
+        answer(
+          orders.moveLines(
+            order,
+            lines,
+            toOrder === undefined ? { table: toTable } : { order: toOrder }
+          )
+        ),
+    }),
+    "orders.cancel": operation({
+      input: z.object({ order: id, ...reason }),
+      write: true,
+      run: ({ order, ...given }) => answer(order, orders.cancel(order, given)),
+    }),
+  });
+};
+
+export type { OrderAnswer };
+export { ordersModule };

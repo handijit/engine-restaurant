@@ -1,5 +1,7 @@
 import type { JsonValue } from "@handijitcom/data";
 
+import { NO_PRINTERS } from "./devices";
+
 /** The settings the engine reads, by what they are about. */
 const SETTING = Object.freeze({
   /** The kind of business chosen at the first start (`core.preset.apply`); it never changes. */
@@ -9,6 +11,10 @@ const SETTING = Object.freeze({
   /** The VAT a new product is written with when its card says none (`Pct2`). */
   vatFood: "vat.food",
   vatAlcohol: "vat.alcohol",
+  /** The printers of the till and of each station (`PrinterSettings`). */
+  printers: "devices.printers",
+  /** A table open longer than this many minutes is shown red. */
+  longOpen: "floor.long_open_min",
 } as const);
 
 /** Every setting's value until the user changes it. */
@@ -18,6 +24,8 @@ const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   // Yeme içme and alcoholic drinks (program-docs `YASAL.md`); the user changes them in Kurallar.
   [SETTING.vatFood]: 1000,
   [SETTING.vatAlcohol]: 2000,
+  [SETTING.printers]: NO_PRINTERS as unknown as JsonValue,
+  [SETTING.longOpen]: 120,
 });
 
 export { SETTING, SETTING_DEFAULTS };

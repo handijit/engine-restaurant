@@ -6,12 +6,37 @@ export {
 } from "./shared/channels";
 export { nextBusinessDate, OPEN_DAY_WARNING_HOURS } from "./shared/day";
 export type { BusinessDayState } from "./shared/day";
+export { NO_PRINTERS, ROLL_PAPERS } from "./shared/devices";
+export type {
+  PrinterSettings,
+  RollPaper,
+  StationPrinter,
+} from "./shared/devices";
 export { restaurantError } from "./shared/errors";
 export { BUSINESS_KINDS } from "./shared/kinds";
 export { MESSAGE_TEXTS } from "./shared/messages";
 export { BASE_MODULES, MODULE_LIST, MODULE_NEEDS } from "./shared/modules";
 export type { RestaurantModule } from "./shared/modules";
-export { OUTPUT_NAMES } from "./shared/outputs";
+export {
+  amountOf,
+  courseName,
+  COURSES,
+  ONE,
+  ORDER_KINDS,
+  ORDER_STATUSES,
+  orderName,
+  PREP_STATUSES,
+  shareOf,
+  TICKET_KINDS,
+} from "./shared/orders";
+export type {
+  ChosenOption,
+  OrderKind,
+  OrderStatus,
+  PrepStatus,
+  TicketKind,
+} from "./shared/orders";
+export { OUTPUT, OUTPUT_NAMES } from "./shared/outputs";
 export { ENGINE_PRESETS } from "./shared/presets";
 export type { Presets, ReasonPreset } from "./shared/presets";
 export { defineRestaurantProgram, MENU_ITEMS } from "./shared/program";

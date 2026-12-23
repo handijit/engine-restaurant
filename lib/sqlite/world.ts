@@ -32,6 +32,9 @@ import { createBusinessDays } from "./business-day";
 import type { BusinessDays } from "./business-day";
 import { createCatalog } from "./catalog";
 import type { Catalog } from "./catalog";
+import { createOrders } from "./orders";
+import type { Orders } from "./orders";
+import { createTickets } from "./tickets";
 import type { LiveProgram } from "./live-program";
 import { SETTING_TABLE } from "./schema";
 import { createServices } from "./services";
@@ -64,6 +67,8 @@ type RestaurantWorld = EngineWorld & {
   readonly audit: Audit;
   /** What is on sale, as the sale and the kitchen read it. */
   readonly catalog: Catalog;
+  /** The orders and their lines: every change of one goes through here. */
+  readonly orders: Orders;
   /** The domain packages' services. */
   readonly services: RestaurantServices;
   /**
@@ -95,6 +100,8 @@ const createWorld = (
   };
   const clock = createCompanyClock(data);
   const days = createBusinessDays(data, clock);
+  const audit = createAudit(data, { clock, days });
+  const catalog = createCatalog(data, days);
   return {
     ...engine,
     definition,
@@ -114,8 +121,16 @@ const createWorld = (
       stylesheet,
     }),
     days,
-    audit: createAudit(data, { clock, days }),
-    catalog: createCatalog(data, days),
+    audit,
+    catalog,
+    orders: createOrders(data, {
+      audit,
+      catalog,
+      days,
+      now: clock.now,
+      emit: context.events.emit as never,
+      tickets: createTickets(data, clock.now),
+    }),
     services: createServices(context, clock),
     bridge: (record, service) => {
       records.set(record.id, service);

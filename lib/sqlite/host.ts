@@ -15,6 +15,7 @@ import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
 import { floorModule } from "./modules/floor";
 import { kitchenModule } from "./modules/kitchen";
+import { ordersModule } from "./modules/orders";
 import { sampleModule } from "./modules/sample";
 import { shellModule } from "./modules/shell";
 import { staffModule } from "./modules/staff";
@@ -85,6 +86,7 @@ const createRestaurantDataHost = ({
         ...kitchenModule(world),
         ...catalogModule(world),
         ...floorModule(world),
+        ...ordersModule(world),
         ...shellModule(world, { sources: [], hasRecords: () => false }),
         ...dashboardModule(world),
         ...transferModule(world),

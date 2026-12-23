@@ -3,9 +3,13 @@ import type { SchemaTable } from "@handijitcom/engine-kit/sqlite";
 import {
   AUDIT_ACTIONS,
   OPTION_EFFECTS,
+  ORDER_KINDS,
+  ORDER_STATUSES,
+  PREP_STATUSES,
   REASON_KINDS,
   STOCK_EFFECTS,
   TABLE_SHAPES,
+  TICKET_KINDS,
 } from "@handijitcom/engine-restaurant";
 
 /** The engine's catalog short name and its tables' prefix (engine document section 1). */
@@ -18,6 +22,10 @@ const REASON_KIND_IDS = valuesOf(REASON_KINDS);
 const STOCK_EFFECT_IDS = valuesOf(STOCK_EFFECTS);
 const OPTION_EFFECT_IDS = valuesOf(OPTION_EFFECTS);
 const TABLE_SHAPE_IDS = valuesOf(TABLE_SHAPES);
+const ORDER_KIND_IDS = valuesOf(ORDER_KINDS);
+const ORDER_STATUS_IDS = valuesOf(ORDER_STATUSES);
+const PREP_STATUS_IDS = valuesOf(PREP_STATUSES);
+const TICKET_KIND_IDS = valuesOf(TICKET_KINDS);
 const AUDIT_ACTION_IDS = valuesOf(AUDIT_ACTIONS);
 
 const {
@@ -235,6 +243,110 @@ const TABLES = {
     },
     search: ["name"],
     unique: [["hall_id", "name_key"], ["resource_id"]],
+  },
+  // orders
+  order: {
+    columns: {
+      business_day_id: ref("restaurant_business_day"),
+      // The day's own number, from 1 without a gap.
+      no: whole("$ >= 1"),
+      kind: choice(ORDER_KIND_IDS),
+      status: choice(ORDER_STATUS_IDS, "open"),
+      guests: optionalWhole("$ >= 1"),
+      waiter_id: optionalRef("employee_staff"),
+      contact_id: optionalRef("party_contact"),
+      // Where it came from; empty: here.
+      channel: text,
+      external_ref: text,
+      note: text,
+      opened_at: instant,
+      closed_at: optionalInstant,
+      merged_into_id: optionalRef("restaurant_order"),
+    },
+    unique: [["business_day_id", "no"]],
+    index: [["status"], ["contact_id"]],
+    raw: [
+      "CREATE UNIQUE INDEX $_external_idx ON $ (channel, external_ref) WHERE external_ref <> '' AND deleted_at IS NULL",
+    ],
+    checks: ["(status IN ('open','bill_requested')) = (closed_at IS NULL)"],
+  },
+  order_table: {
+    columns: {
+      order_id: ref("restaurant_order"),
+      table_id: ref("restaurant_table"),
+      joined_at: instant,
+      released_at: optionalInstant,
+    },
+    index: [["order_id"]],
+    // A table has one open order.
+    raw: [
+      "CREATE UNIQUE INDEX $_open_idx ON $ (table_id) WHERE released_at IS NULL AND deleted_at IS NULL",
+    ],
+  },
+  order_line: {
+    columns: {
+      order_id: ref("restaurant_order"),
+      sort: whole("$ >= 0", 0),
+      product_id: ref("product_product"),
+      portion_id: optionalRef("restaurant_portion"),
+      // As they were when it was ordered: the card may change.
+      name: required,
+      portion: text,
+      kitchen_name: required,
+      station_id: optionalRef("restaurant_station"),
+      tax_rate: whole("$ BETWEEN 0 AND 10000"),
+      is_alcohol: flag(),
+      options_json: list,
+      // A menu's dish: the menu's own line has the price.
+      menu_line_id: optionalRef("restaurant_order_line"),
+      part: text,
+      // Below zero on the line that takes a sent one back.
+      qty: signed("qty4"),
+      list_price: scaled("kurus"),
+      unit_price: scaled("kurus"),
+      amount: signed("kurus"),
+      discount: signed("kurus"),
+      is_comp: flag(),
+      note: text,
+      course: whole("$ BETWEEN 0 AND 3", 0),
+      held: flag(),
+      prep_status: choice(PREP_STATUS_IDS, "draft"),
+      sent_at: optionalInstant,
+      ready_at: optionalInstant,
+      served_at: optionalInstant,
+      void_of_id: optionalRef("restaurant_order_line"),
+      reason_id: optionalRef("restaurant_reason"),
+    },
+    index: [
+      ["order_id", "sort"],
+      ["product_id"],
+      ["prep_status", "station_id"],
+      ["void_of_id"],
+      ["menu_line_id"],
+    ],
+    checks: [
+      "qty <> 0",
+      "(qty < 0) = (void_of_id IS NOT NULL)",
+      "prep_status = 'draft' OR sent_at IS NOT NULL",
+    ],
+  },
+  // kitchen
+  kitchen_ticket: {
+    columns: {
+      order_id: ref("restaurant_order"),
+      station_id: ref("restaurant_station"),
+      kind: choice(TICKET_KIND_IDS),
+      seq: whole("$ >= 1"),
+      // What the slip says; it is printed from this whatever becomes of the order.
+      header_json: object,
+      lines_json: list,
+      at: instant,
+      printed_at: optionalInstant,
+      printer: text,
+      print_error: text,
+    },
+    unique: [["order_id", "station_id", "seq"]],
+    index: [["printed_at"]],
   },
 } satisfies Readonly<Record<string, SchemaTable>>;
 
