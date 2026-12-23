@@ -5,7 +5,6 @@ import { createEngineDataHost } from "@handijitcom/engine-kit/sqlite";
 import type {
   EngineModule,
   OperationTable,
-  SampleScript,
 } from "@handijitcom/engine-kit/sqlite";
 
 import { RESTAURANT_MIGRATION_CHAIN } from "./chain";
@@ -26,6 +25,8 @@ import { pricingModule } from "./modules/pricing";
 import { recipesModule } from "./modules/recipes";
 import { reservationsModule } from "./modules/reservations";
 import { sampleModule } from "./modules/sample";
+import type { RestaurantSampleScript } from "./modules/sample";
+import { RESTAURANT_SAMPLE } from "./sample/script";
 import { shellModule } from "./modules/shell";
 import { staffModule } from "./modules/staff";
 import { transferModule } from "./modules/transfer";
@@ -45,19 +46,17 @@ type RestaurantDataHostOptions = {
   readonly program: RestaurantProgramDefinition;
   /** The documents' stylesheet (`readDocumentCss()` of `@handijitcom/print/node`). */
   readonly stylesheet: string;
-  /** The sector's data part: its `paket_` tables, its operations and its sample. */
+  /** The sector's data part: its tables, its operations and a sample of its own. */
   readonly sector?: {
     readonly modules?: readonly EngineModule[];
     readonly operations?: (world: RestaurantWorld) => OperationTable;
-    readonly sample?: SampleScript;
+    readonly sample?: RestaurantSampleScript;
     /** The rows of its own tables that may not change any more. */
     readonly locks?: RowLocks;
   };
   /** The clock in milliseconds; default `Date.now()`. */
   readonly now?: () => number;
 };
-
-const NO_SAMPLE: SampleScript = () => undefined;
 
 /** The data process's host of a program on the engine, over `data.sqlite`. */
 const createRestaurantDataHost = ({
@@ -120,7 +119,7 @@ const createRestaurantDataHost = ({
         ...shellModule(world, { sources: [], hasRecords: () => false }),
         ...dashboardModule(world),
         ...transferModule(world),
-        ...sampleModule(world, sector.sample ?? NO_SAMPLE),
+        ...sampleModule(world, sector.sample ?? RESTAURANT_SAMPLE),
         ...sector.operations?.(world),
       };
       world.outputs.install();
