@@ -1,3 +1,8 @@
+import {
+  customFieldProblemsOf,
+  isCustomFieldError,
+  parseCustomValues,
+} from "@handijitcom/domain-custom-field";
 import { uniqueKey } from "@handijitcom/data";
 import type { TableDefinition } from "@handijitcom/data";
 import type {
@@ -114,8 +119,15 @@ const contactService = ({
         JOIN restaurant_business_day d ON d.id = o.business_day_id
         WHERE o.contact_id = c.id AND o.status IN ('open', 'bill_requested', 'paid')
           AND o.refund_of_id IS NULL AND o.deleted_at IS NULL
-        ORDER BY o.opened_at DESC LIMIT 1) AS last_order`,
-      from: "JOIN party_contact w ON w.id = c.id AND w.kind <> 'employee'",
+        ORDER BY o.opened_at DESC LIMIT 1) AS last_order,
+        f.custom_json AS custom`,
+      from: `JOIN party_contact w ON w.id = c.id AND w.kind <> 'employee'
+        LEFT JOIN restaurant_contact_profile f ON f.contact_id = c.id AND f.deleted_at IS NULL`,
+      search: "COALESCE(f.custom_search, '')",
+      read: ({ custom, last_order }) => ({
+        last_order,
+        custom: parseCustomValues((custom ?? "{}") as string),
+      }),
     },
   });
   /** The address a spreadsheet brings with a card joins the card's own, once. */
@@ -213,6 +225,20 @@ const addressService = ({
   },
 });
 
+/** A definition's refusals under the editor's own field names. */
+const saidOf = <T>(work: () => T): T => {
+  try {
+    return work();
+  } catch (error) {
+    if (!isCustomFieldError(error)) throw error;
+    const problems = customFieldProblemsOf(error);
+    throw new EngineError(problems[0]?.message as string, error.code, {
+      fields: problems.map(({ message, path }) => ({ field: path, message })),
+    });
+  }
+};
+const versioned = z.object({ id, version: z.number().int().min(1) });
+
 /** `party`: the customers and the suppliers, their accounts, and two cards made one. */
 const partyModule = (
   world: RestaurantWorld,
@@ -220,6 +246,7 @@ const partyModule = (
 ): OperationTable => {
   const { bridge, clock, data, operations, payments, services } = world;
   const { contacts: cards, ledger } = services.party;
+  const fields = services.contactFields;
   const contacts = contactService(world);
   const need = (contact: string) => {
     const row = contacts.get(contact);
@@ -361,6 +388,74 @@ const partyModule = (
             mergeVersion: version,
           });
           return need(keep);
+        },
+      }),
+      "party.fields.list": operation({
+        input: z.object({ includeArchived: z.boolean().default(false) }),
+        run: ({ includeArchived }) => ({ fields: fields.list(includeArchived) }),
+      }),
+      "party.fields.save": operation({
+        input: z.object({
+          known: versioned.nullable().default(null),
+          // The definition itself is checked by domain-custom-field.
+          field: z.record(z.string(), z.unknown()),
+        }),
+        write: true,
+        run: ({ field, known }) => saidOf(() => fields.save(field, known)),
+      }),
+      "party.fields.reorder": operation({
+        input: z.object({ ids: z.array(id) }),
+        write: true,
+        run: ({ ids }) => {
+          fields.reorder(ids);
+          return {};
+        },
+      }),
+      "party.fields.archive": operation({
+        input: versioned,
+        write: true,
+        run: ({ id: field, version }) => {
+          fields.archive(field, version);
+          return {};
+        },
+      }),
+      "party.fields.restore": operation({
+        input: versioned,
+        write: true,
+        run: ({ id: field, version }) =>
+          saidOf(() => {
+            fields.restore(field, version);
+            return {};
+          }),
+      }),
+      "party.fields.of": operation({
+        input: z.object({ contact: id }),
+        run: ({ contact }) => ({
+          fields: fields.list(),
+          values: fields.of(contact),
+        }),
+      }),
+      "party.fields.write": operation({
+        input: z.object({
+          contact: id,
+          values: z.record(z.string(), z.unknown()),
+        }),
+        undo: "Ek bilgiler",
+        run: ({ contact, values }) => {
+          need(contact);
+          const { errors } = fields.write(contact, values);
+          if (errors !== null)
+            throw new EngineError(
+              Object.values(errors)[0] as string,
+              "INVALID",
+              {
+                fields: Object.entries(errors).map(([field, message]) => ({
+                  field,
+                  message,
+                })),
+              }
+            );
+          return { values: fields.of(contact) };
         },
       }),
     }),

@@ -49,6 +49,7 @@ type RestaurantServices = {
   readonly documents: CommercialDocumentService;
   readonly invoices: SalesInvoices;
   readonly tasks: TaskService;
+  readonly contactFields: ContactFields;
   readonly employee: EmployeeService;
   readonly products: ProductService;
   readonly promotions: ReturnType<typeof createPromotionService>;
@@ -101,10 +102,14 @@ const createServices = (
       },
     },
   });
+  const contactFields = createContactFields(data);
   const party = createPartyStore(data, {
     cash: treasury.cashBridge,
     onEvent,
-    onContactMerge: mover("party.contact"),
+    onContactMerge: (from, to) => {
+      contactFields.merge(from, to);
+      mover("party.contact")(from, to);
+    },
     onAccountMerge: mover("party.account"),
   });
   const documents = createCommercialDocumentService(facts, {
@@ -137,6 +142,7 @@ const createServices = (
   const followups = createFollowupService({ context: data, triggers: [] });
   return {
     party,
+    contactFields,
     treasury,
     documents,
     invoices: createSalesInvoices(documents, {

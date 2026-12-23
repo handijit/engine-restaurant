@@ -519,6 +519,16 @@ const TABLES = {
     ],
     raw: whenSet("courier_id", "settlement_id"),
   },
+  // party
+  // What the place writes about its customers beside the card's own fields.
+  contact_profile: {
+    columns: {
+      contact_id: ref("party_contact"),
+      custom_json: object,
+      custom_search: text,
+    },
+    unique: [["contact_id"]],
+  },
   // reservations
   reservation: {
     columns: {
