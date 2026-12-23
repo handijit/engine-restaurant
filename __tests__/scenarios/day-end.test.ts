@@ -205,6 +205,27 @@ describe("The day's end", () => {
     ).toContain("İade edilen");
   });
 
+  it("closes a day no courier went out on", () => {
+    const place = venue();
+    const { id: contact } = place.customer("Ayşe Yılmaz");
+    const { id: address } = place.address(contact);
+    const packet = place.bring(contact, { address });
+    const { id: courier } = place.courier("Ali Kaya");
+    place.call("orders.send", { order: packet.id });
+    place.call("delivery.out", { orders: [packet.id], courier });
+    place.call("delivery.delivered", {
+      order: packet.id,
+      payments: [{ tender: place.tender("cash"), amount: 200 * TL }],
+    });
+    place.call("delivery.settle", { courier, counted: 200 * TL });
+    place.close(200 * TL);
+    place.at("2026-12-23T12:00");
+    const next = place.counter(100 * TL);
+    place.pay(next.id, [{ tender: place.tender("cash"), amount: 100 * TL }]);
+    place.close(300 * TL);
+    expect(place.closed().total).toBe(2);
+  });
+
   it("is the evening's past midnight, and is said when it was forgotten (S09)", () => {
     const place = venue();
     place.at("2026-12-22T23:30");

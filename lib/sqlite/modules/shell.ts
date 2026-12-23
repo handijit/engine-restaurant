@@ -14,7 +14,7 @@ import type {
   OperationTable,
   SearchSource,
 } from "@handijitcom/engine-kit/sqlite";
-import { formatDateTr, formatMoney, formatPhoneInput } from "@handijitcom/tr";
+import { formatDateTr, formatMoney, formatPhone } from "@handijitcom/tr";
 import type { Kurus } from "@handijitcom/tr";
 
 import type { RestaurantWorld } from "../world";
@@ -38,17 +38,20 @@ const shellModule = (world: RestaurantWorld): OperationTable => {
     hit: (row: Row) => Pick<SearchHit, "subtitle" | "title">
   ): SearchSource => ({
     module,
+    // A text without a word ("-") would list everything.
     find: (text, limit) =>
-      world
-        .record(id)
-        .list({
-          search: text,
-          filters: {},
-          sort: defaultSort,
-          offset: 0,
-          limit,
-        })
-        .rows.map((row) => ({ kind: id, id: row.id, ...hit(row as Row) })),
+      searchWords(text).length === 0
+        ? []
+        : world
+            .record(id)
+            .list({
+              search: text,
+              filters: {},
+              sort: defaultSort,
+              offset: 0,
+              limit,
+            })
+            .rows.map((row) => ({ kind: id, id: row.id, ...hit(row as Row) })),
   });
   /** The newest orders of a number; it starts from 1 every day. */
   const orders: SearchSource = {
@@ -104,7 +107,7 @@ const shellModule = (world: RestaurantWorld): OperationTable => {
         listed(CONTACT, ({ name, phone }) => ({
           title: name as string,
           ...(typeof phone === "string"
-            ? { subtitle: formatPhoneInput(phone) }
+            ? { subtitle: formatPhone(phone) as string }
             : {}),
         })),
         listed(PRODUCT, priced),

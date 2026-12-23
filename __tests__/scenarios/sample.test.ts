@@ -2,6 +2,7 @@
 // it goes whole with the records it stands on; nothing refuses "Örnek veriyi sil".
 import { moduleTables } from "@handijitcom/engine-kit/sqlite";
 import { auditSampleRemoval } from "@handijitcom/engine-kit/testing";
+import { defineRestaurantProgram } from "@handijitcom/engine-restaurant";
 import type { OrderView } from "@handijitcom/engine-restaurant";
 import { RESTAURANT_MIGRATION_CHAIN } from "@handijitcom/engine-restaurant/sqlite";
 import { describe, expect, it } from "vitest";
@@ -269,4 +270,21 @@ describe("the sample", () => {
     place.call("dashboard.today");
     if (kind !== "fast_food") place.call("floor.plan");
   });
+});
+
+it("fills a program of its own kind, without packets", () => {
+  const program = defineRestaurantProgram({
+    id: "deneme",
+    name: "Deneme",
+    glyph: "program-frame",
+    kinds: [{ value: "meyhane", label: "Meyhane", without: ["delivery"] }],
+  });
+  const place = larder({ kind: "meyhane", program, at: "2026-12-22T15:00" });
+  place.call("sample.load");
+  expect(total(place, "catalog.product")).toBe(80);
+  const { html } = place.call<{ html: string }>("outputs.render", {
+    output: "menu-list",
+    record: "2026-12-22",
+  });
+  expect(html).not.toContain("Teslimat");
 });

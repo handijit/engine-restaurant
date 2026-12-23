@@ -158,7 +158,7 @@ describe("the business day", () => {
       "SELECT id, version FROM restaurant_business_day"
     ) as [AnyRow];
     expect(() =>
-      days.update(day.id, day.version, { fiscal_z_no: "7" })
+      days.update(day.id, day.version, { business_date: "2026-12-01" })
     ).toThrow("kapanmış gün değişmez");
   });
 });

@@ -177,12 +177,7 @@ const registerMenuPapers = ({
           Array.from({ length: Math.ceil(qty / ONE) }, () => ({
             order: order.name,
             name: [name, portion].filter(Boolean).join(" · "),
-            detail: [
-              ...options.map(({ kitchenLabel, name: option }) =>
-                kitchenLabel === "" ? option : kitchenLabel
-              ),
-              note,
-            ]
+            detail: [...options.map(({ kitchenLabel }) => kitchenLabel), note]
               .filter(Boolean)
               .join(", "),
           }))

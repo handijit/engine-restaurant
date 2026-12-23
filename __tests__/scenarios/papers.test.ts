@@ -58,15 +58,28 @@ it("prints a label for every cup of an order, or of one line", () => {
     qty: 2 * KG,
     note: "az sıcak",
   });
-  const { lines } = place.order(
-    { product: place.product("Çay", 30 * TL).id },
-    id
-  );
+  const milk = place.save("catalog.option-group", {
+    name: "Süt",
+    min_select: 0,
+    max_select: 2,
+    options: [
+      { name: "Yulaf sütü", kitchen_label: "YULAF", effect: "choose" },
+      { name: "Az şekerli", effect: "choose" },
+    ],
+  });
+  const tea = place.product("Çay", 30 * TL, { option_groups: [milk.id] });
+  const options = place
+    .call<{ optionGroups: { options: { id: string }[] }[] }>("catalog.card", {
+      product: tea.id,
+    })
+    .optionGroups[0]?.options.map((option) => option.id);
+  const { lines } = place.order({ product: tea.id, options }, id);
   const all = place.paper("cup-label", id);
   expect(all).toContain("3/3");
   expect(all).toContain("az sıcak");
   const one = place.paper("cup-label", lines[1]?.id as string);
   expect(one).toContain("Çay");
+  expect(one).toContain("YULAF, Az şekerli");
   expect(one).not.toContain("Latte");
   expect(one).not.toContain("1/1");
   place.call("orders.line.drop", { line: lines[1]?.id });

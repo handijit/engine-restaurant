@@ -78,21 +78,15 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
   const cards = CARDS[kind] ?? RESTAURANT_CARDS;
   const rows = <Row extends Saved>(record: string): readonly Row[] =>
     call<{ rows: readonly Row[] }>(`${record}:list`, { limit: 200 }).rows;
-  const rowOf = <Row extends Saved>(channel: string, values: unknown): Row => {
-    const answer = call<Row | { readonly row: Row }>(channel, values);
-    return "row" in answer ? answer.row : answer;
-  };
   const add = (record: string, values: Values): string =>
-    rowOf(`${record}:save`, values).id;
+    call<{ readonly row: Saved }>(`${record}:save`, values).row.id;
   const byName = (record: string): ReadonlyMap<string, string> =>
     new Map(
       rows<Saved & { name: string }>(record).map(({ id, name }) => [name, id])
     );
-  const found = (map: ReadonlyMap<string, string>, name: string): string => {
-    const id = map.get(name);
-    if (id === undefined) throw new Error(`Örnek veride eksik: ${name}`);
-    return id;
-  };
+  /** The id of a card the sample itself has written. */
+  const found = (map: ReadonlyMap<string, string>, name: string): string =>
+    map.get(name) as string;
   // Every load picks the same dishes, tables and people.
   let turn = 0;
   const next = (count: number): number => {

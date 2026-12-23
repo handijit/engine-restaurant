@@ -28,7 +28,7 @@ it("finds a guest, a table, a dish and the newest order of a number", () => {
   const other = place.order({ product: soup.id }, null, { kind: "counter" });
 
   expect(find("sahin")).toMatchObject([
-    { kind: "contact", id: guest.id, subtitle: "+90 532 111 22 33" },
+    { kind: "contact", id: guest.id, subtitle: "0532 111 22 33" },
   ]);
   expect(find("2233")).toMatchObject([{ kind: "contact", id: guest.id }]);
   expect(find("toptan")[0]).not.toHaveProperty("subtitle");
@@ -36,21 +36,24 @@ it("finds a guest, a table, a dish and the newest order of a number", () => {
     { kind: "table", id: table.id, title: "Bahçe 7" },
   ]);
   expect(find("mercimek")).toMatchObject([{ kind: "product", id: soup.id }]);
+  const lentil = place.material("Kırmızı mercimek");
+  expect(find("kirmizi")).toEqual([
+    { kind: "material", id: lentil.id, title: "Kırmızı mercimek" },
+  ]);
   expect(find("1").filter(({ kind }) => kind === "order")).toMatchObject([
     { id: order.id, subtitle: "22.12.2026 · Deniz Şahin" },
   ]);
   expect(find("2").filter(({ kind }) => kind === "order")).toMatchObject([
     { id: other.id, subtitle: "22.12.2026" },
   ]);
+  expect(find("-")).toEqual([]);
   expect(find("2 1").filter(({ kind }) => kind === "order")).toEqual([]);
 
-  const [paid] = [order];
-  place.pay(paid);
-  const invoice = place.call<{ readonly id: string }>("billing.invoice.draft", {
-    order: paid.id,
-  });
-  expect(find("deniz").map(({ kind }) => kind)).toContain("invoice");
-  expect(invoice).toBeTruthy();
+  place.pay(order);
+  place.call("billing.invoice.draft", { order: order.id });
+  expect(find("deniz")).toContainEqual(
+    expect.objectContaining({ kind: "invoice", title: "Fatura taslağı" })
+  );
 });
 
 it("asks for the first start only in a file nobody has used", () => {

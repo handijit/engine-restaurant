@@ -48,6 +48,13 @@ const day = () => {
 };
 
 describe("the reports of a restaurant", () => {
+  it("offer the staff to choose from", () => {
+    const place = day();
+    expect(
+      JSON.stringify(place.call("dashboard.report.get", { id: "exceptions" }))
+    ).toContain('"label":"Can"');
+  });
+
   it("tell what was sold, by whom, how it was paid and what was given up", () => {
     const place = day();
     const { kofte, report, waiter, water } = place;

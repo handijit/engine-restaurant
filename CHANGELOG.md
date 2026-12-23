@@ -51,7 +51,7 @@ All notable changes to this package are documented here. The format follows
   own totals compared when they are typed in; a closed day stays as it is. What was taken by card
   waits under Kart alacakları until the bank pays it.
 - Bugün: the day in tiles, what waits, and a new place's first steps.
-- Raporlar: 18 reports on sales, payments, dishes, exceptions, staff, tips, the kitchen, delivery,
+- Raporlar: reports on sales, payments, dishes, exceptions, staff, tips, the kitchen, delivery,
   reservations, stock, recipes, campaigns, gifts, debts and the till, on paper and in Excel.
 - The price list, the labels of cups and boxes, and a code for each table that opens the menu.
 - Ctrl+K finds a guest, a dish, a table, an order's number, a material and an invoice; F2–F9 open the
