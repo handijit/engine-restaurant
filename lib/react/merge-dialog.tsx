@@ -127,8 +127,8 @@ const MergeDialog = ({
           {plan !== null && (
             <FormGridItem span={12}>
               <Alert tone="warning" title="Bu işlem geri alınamaz">
-                <p>{`Kalan kart: ${person.name}. Kapanan kart: ${plan.name}.`}</p>
-                <p>İki kartta da dolu olan ek bilgide kalan kartınki durur.</p>
+                <p>{`Kalan kayıt: ${person.name}. Kapanan kayıt: ${plan.name}.`}</p>
+                <p>İki kayıtta da dolu olan ek bilgide kalan kaydınki durur.</p>
                 <TotalsList
                   items={[
                     ...plan.moves.map(({ count, label }) => ({
@@ -153,7 +153,7 @@ const MergeDialog = ({
                   ]}
                 />
                 <Checkbox
-                  label="Kontrol ettim, bu iki kart birleştirilsin"
+                  label="Kontrol ettim, bu iki kayıt birleştirilsin"
                   checked={isSure}
                   onChange={(event) => setSure(event.target.checked)}
                 />

@@ -43,7 +43,9 @@ const ActionDialog = ({
   const [isSaving, setSaving] = useState(false);
   const submit = async (): Promise<void> => {
     setProblems({});
-    setError(null);
+    // Enter and the button answer alike: what is missing is said, nothing is written.
+    setError(missing ?? null);
+    if (missing !== undefined) return;
     setSaving(true);
     try {
       await onSubmit();
@@ -71,9 +73,6 @@ const ActionDialog = ({
       onClose={onClose}
       onSubmit={submit}
       {...(description === undefined ? {} : { description })}
-      {...(missing === undefined
-        ? {}
-        : { isSubmitDisabled: true, submitDisabledReason: missing })}
     >
       <FormGrid>{children((field) => problems[field])}</FormGrid>
     </WriteFormDialog>

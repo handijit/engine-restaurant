@@ -292,9 +292,10 @@ it("finds a card by its phone, joins two and removes one without movements", asy
   await menu("Birleştir");
   await choose("Birleştirilecek kayıt", "Ece Akın");
   await screen.findByText("Bu işlem geri alınamaz");
-  await screen.findByText("Kalan kart: Ece Ak. Kapanan kart: Ece Akın.");
-  const joins = () => screen.getByRole("button", { name: "Birleştir" });
-  expect(joins().getAttribute("aria-disabled")).toBe("true");
+  await screen.findByText("Kalan kayıt: Ece Ak. Kapanan kayıt: Ece Akın.");
+  // Not yet said to be sure: nothing is joined, and the dialog says what is missing.
+  fireEvent.click(screen.getByRole("button", { name: "Birleştir" }));
+  await screen.findByText("Taşınacakları kontrol edip onaylayın.");
   fireEvent.click(screen.getByRole("checkbox", { name: /Kontrol ettim/ }));
   await submit("Birleştir");
   await screen.findByText("İki kayıt birleştirildi.");

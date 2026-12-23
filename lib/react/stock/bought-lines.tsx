@@ -371,7 +371,20 @@ const BoughtLines = ({
           onLeave={() => write(EMPTY)}
         />
       </ContentCard>
-      <TableCard title="Liste">
+      <TableCard
+        title="Liste"
+        totals={
+          <TotalsList
+            items={[
+              {
+                term: "Toplam (KDV dahil)",
+                description: moneyText(total),
+                isTotal: true,
+              },
+            ]}
+          />
+        }
+      >
         <DataTable<Bought>
           label={words.list}
           rows={[...lines]}
@@ -454,15 +467,6 @@ const BoughtLines = ({
                   </WriteButton>
                 </>
               ),
-            },
-          ]}
-        />
-        <TotalsList
-          items={[
-            {
-              term: "Toplam (KDV dahil)",
-              description: moneyText(total),
-              isTotal: true,
             },
           ]}
         />

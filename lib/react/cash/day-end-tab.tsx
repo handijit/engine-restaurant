@@ -97,7 +97,7 @@ const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
           {
             key: "difference",
             label: "Fark",
-            isMoney: true,
+            isNumeric: true,
             render: ({ difference }) => differenceText(difference),
           },
           {

@@ -77,7 +77,14 @@ it("refuses a wrong definition and a wrong answer under their own fields", () =>
   expect(() =>
     venue.call("party.fields.save", { field: null } as never)
   ).toThrow();
-  venue.add("kart", "Kart no", { config: { unique: true } });
+  const card = venue.add("kart", "Kart no", { config: { unique: true } });
+  // Somebody else changed it meanwhile.
+  expect(
+    venue.refused("party.fields.save", {
+      known: { id: card.id, version: card.version + 1 },
+      field: { label: "Kart" },
+    })
+  ).toBeTruthy();
   venue.add("dogum", "Doğum günü", { type: "date", searchable: false });
   const [one, two] = ["Demir", "Kaya"].map(
     (name) => venue.customer(name).id

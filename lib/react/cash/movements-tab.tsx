@@ -296,11 +296,19 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
               render: ({ accountName }) => accountName,
             },
             {
-              key: "amount",
-              label: "Tutar",
+              key: "in",
+              label: "Giren",
               isMoney: true,
               isAlwaysVisible: true,
-              render: ({ amount }) => moneyText(amount),
+              render: ({ amount }) => (amount > 0 ? moneyText(amount) : "–"),
+            },
+            {
+              key: "out",
+              label: "Çıkan",
+              isMoney: true,
+              isAlwaysVisible: true,
+              render: ({ amount }) =>
+                amount < 0 ? moneyText(0 - amount) : "–",
             },
             {
               key: "act",
@@ -308,7 +316,7 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
               align: "end",
               isPrintHidden: true,
               render: (row) => {
-                const name = `${row.kindLabel}, ${moneyText(row.amount)}`;
+                const name = `${row.kindLabel}, ${moneyText(Math.abs(row.amount))}`;
                 return (
                   <div className="restaurant-actions">
                     {row.number !== null && (

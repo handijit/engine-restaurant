@@ -396,6 +396,19 @@ const allow = [
   "Kahve kartı",
   "Burger kartı",
   "Bankaya yattı: Kart",
+  "Kart: bankaya yatan",
+  "Sil: Kart",
+  /^Sonradan değişmez\. Her kart cihazı/u,
+  // What the guests owe for their order; never a customer (TASARIM section 9).
+  /Hesap istendi$/u,
+  "Hesap yazdır",
+  "Hesabı böl",
+  /^Hangi hesaba/u,
+  /misafirin hesabı\.$/u,
+  "Kurye hesapları",
+  /^Hesabı kapat: /u,
+  // The customer's own account.
+  "Hesap durumu",
 ];
 
 /** `QA_QUICK=1`: one size and theme, while the screens are being written. */

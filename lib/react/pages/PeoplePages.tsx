@@ -210,7 +210,7 @@ const CardList = ({
             {
               key: "balance",
               label: kind === "customer" ? "Borcu" : "Hesap",
-              isMoney: true,
+              isNumeric: true,
               isAlwaysVisible: true,
               render: ({ balance }) => owedText(balance),
             },

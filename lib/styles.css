@@ -156,7 +156,7 @@
 .restaurant-register__products {
   display: flex;
   flex-direction: column;
-  gap: var(--hd-space-3);
+  gap: var(--hd-space-4);
   min-width: 0;
   min-height: 0;
 }
@@ -220,9 +220,9 @@
 .restaurant-order {
   display: flex;
   flex-direction: column;
-  gap: var(--hd-space-3);
+  gap: var(--hd-space-4);
   min-height: 0;
-  padding: var(--hd-space-4);
+  padding: var(--hd-space-5);
   background: var(--hd-bg-surface);
   border: 1px solid var(--hd-border);
   border-radius: var(--hd-radius-lg);
@@ -289,7 +289,7 @@
 .restaurant-order__foot {
   display: flex;
   flex-direction: column;
-  gap: var(--hd-space-3);
+  gap: var(--hd-space-4);
 }
 .restaurant-order__foot > .restaurant-actions {
   justify-content: end;
@@ -311,7 +311,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--hd-space-3);
-  padding: var(--hd-space-4);
+  padding: var(--hd-space-5);
   background: var(--hd-bg-surface);
   border: 1px solid var(--hd-border);
   border-top: 4px solid var(--restaurant-tone);
@@ -402,7 +402,7 @@
   align-items: start;
   justify-content: space-between;
   gap: var(--hd-space-3);
-  padding: var(--hd-space-3) var(--hd-space-4);
+  padding: var(--hd-space-4) var(--hd-space-5);
   background: var(--hd-bg-surface);
   border: 1px solid var(--hd-border);
   border-radius: var(--hd-radius-lg);

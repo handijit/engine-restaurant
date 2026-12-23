@@ -94,7 +94,7 @@ const Card = ({
       </ul>
       <WriteButton
         type="button"
-        variant={UIVariant.PRIMARY}
+        variant={UIVariant.SECONDARY}
         onClick={() =>
           cooking.length === 0
             ? onMark(
