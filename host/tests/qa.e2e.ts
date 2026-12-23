@@ -23,7 +23,11 @@ const asPage = (page: QaPage): Page => page as unknown as Page;
 
 const section = (name: string) => ({
   name: `Ayarlar: ${name}`,
-  open: (page: QaPage) => settings(asPage(page), name),
+  // An earlier press may have changed the form: the program asks before the section is reached.
+  open: async (page: QaPage): Promise<void> => {
+    await leaveTo(asPage(page), "Ayarlar");
+    await settings(asPage(page), name);
+  },
 });
 
 const click = (page: Page, name: string | RegExp) =>
