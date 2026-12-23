@@ -46,6 +46,8 @@ import type { Page } from "../kit";
 import type { Route, StockTab } from "../routes";
 import { MATERIAL_FIELDS } from "../stock/fields";
 import type { MaterialRow } from "../stock/fields";
+import { PlaceField, PlacesPanel, usePlaces } from "../stock/places";
+import type { Place } from "../stock/places";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
 
@@ -459,7 +461,8 @@ const Counts = (): ReactElement => {
                 key: "at",
                 label: "Başlangıç",
                 isAlwaysVisible: true,
-                render: ({ startedAt }) => formatDateTime(startedAt),
+                render: ({ place, startedAt }) =>
+                  [formatDateTime(startedAt), place].filter(Boolean).join(", "),
               },
               {
                 key: "counted",
@@ -503,11 +506,47 @@ const Counts = (): ReactElement => {
   );
 };
 
+/** Which depot is counted: each has a count of its own. */
+const CountDialog = ({
+  onClose,
+  onStart,
+  places,
+}: {
+  readonly places: readonly Place[];
+  readonly onStart: (warehouse: string | null) => void;
+  readonly onClose: () => void;
+}): ReactElement => {
+  const [place, setPlace] = useState(places[0]?.id ?? null);
+  return (
+    <WriteFormDialog
+      isOpen
+      title="Sayım başlat"
+      submitLabel="Sayımı başlat"
+      onClose={onClose}
+      onSubmit={() => {
+        onClose();
+        onStart(place);
+      }}
+    >
+      <FormGrid>
+        <PlaceField
+          label="Sayılacak depo"
+          options={places.map(({ id, name }) => ({ id, label: name }))}
+          value={place}
+          onChange={setPlace}
+        />
+      </FormGrid>
+    </WriteFormDialog>
+  );
+};
+
 /** Stok: what there is, what to buy, what came and what was counted. */
 const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
   const run = useRun();
+  const places = usePlaces();
+  const [isAsking, setAsking] = useState(false);
   const states = useLoad(() => call<States>("inventory.states"), [tab]);
   const low =
     states.data === null ? null : states.data.out + states.data.critical;
@@ -523,8 +562,17 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
         { id: "buy", label: "Alınacaklar", count: low },
         { id: "goods", label: "Mal kabul" },
         { id: "counts", label: "Sayım" },
+        { id: "places", label: "Depolar" },
       ],
     },
+  };
+  const count = (warehouse: string | null): void => {
+    void run<{ id: string }>("inventory.count.start", { warehouse }).then(
+      (started) => {
+        if (started !== undefined)
+          navigation.navigate({ view: "count", id: started.id });
+      }
+    );
   };
   switch (tab) {
     case "materials":
@@ -545,23 +593,28 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
       return <GoodsList frame={frame} />;
     case "counts":
       return (
-        <ListPage
-          {...frame}
-          primaryAction={{
-            label: "Sayım başlat",
-            isWrite: true,
-            onClick: () => {
-              void run<{ id: string }>("inventory.count.start").then(
-                (count) => {
-                  if (count !== undefined)
-                    navigation.navigate({ view: "count", id: count.id });
-                }
-              );
-            },
-          }}
-          panel={<Counts />}
-        />
+        <>
+          <ListPage
+            {...frame}
+            primaryAction={{
+              label: "Sayım başlat",
+              isWrite: true,
+              onClick: () =>
+                places.length > 1 ? setAsking(true) : count(null),
+            }}
+            panel={<Counts />}
+          />
+          {isAsking && (
+            <CountDialog
+              places={places}
+              onClose={() => setAsking(false)}
+              onStart={count}
+            />
+          )}
+        </>
       );
+    case "places":
+      return <ListPage {...frame} panel={<PlacesPanel />} />;
   }
 };
 

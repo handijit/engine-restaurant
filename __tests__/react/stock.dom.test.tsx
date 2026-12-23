@@ -243,3 +243,53 @@ it("writes a dish's recipe and its options' materials, and shows what it costs",
   await click("Olduğu gibi satılıyor, stoktan say");
   await screen.findByText("1 adet");
 });
+
+it("keeps a material in two depots, carries it over and counts one of them", async () => {
+  const place = larder();
+  place.at(`${today()}T12:00`);
+  const flour = place.material("Un");
+  await openProgram("Stok", { venue: place });
+  await tab(/^Depolar/);
+  await screen.findByText("Ana depo");
+  await click("Yeni depo");
+  await fill(/^Ad/, "Bodrum");
+  await submit("Kaydet");
+  await screen.findByText("Bodrum");
+
+  await tab(/^Mal kabul/);
+  await click("Yeni mal kabul");
+  await choose(/^Malzeme/, "Un");
+  await fill(/^Gelen miktar/, "10");
+  await fill(/^Birim fiyat/, "20");
+  await click("Listeye ekle");
+  await choose(/^Konulacağı yer/, "Depo");
+  await click("Kaydet");
+  await screen.findByRole("heading", { name: "Mal kabul" });
+  await click("Un");
+  await screen.findByRole("heading", { name: "Un" });
+  await click("Depolar arası aktar");
+  await fill(/^Miktar/, "4");
+  await submit("Aktar");
+  const places = () =>
+    place.detail(flour).places.map(({ name, qty }) => [name, qty / KG]);
+  await waitFor(() =>
+    expect(places()).toEqual([
+      ["Depo", 6],
+      ["Bodrum", 4],
+    ])
+  );
+  await click("Stok düzelt");
+  await choose(/^Hangi depoda/, /^Bodrum/);
+  await fill(/^Eldeki miktar/, "3");
+  await submit("Düzelt");
+  await tab("Hareketler");
+  await screen.findAllByText(/^Bodrum/);
+
+  fireEvent.click(screen.getByRole("link", { name: "Stok" }));
+  await tab(/^Sayım/);
+  await click("Sayım başlat");
+  await choose(/^Sayılacak depo/, "Bodrum");
+  await submit("Sayımı başlat");
+  await screen.findByRole("heading", { name: /^Bodrum, / });
+  await screen.findByText("0 / 1 malzeme sayıldı");
+}, 20_000);

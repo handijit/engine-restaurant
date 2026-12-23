@@ -35,6 +35,8 @@ const CARDS: Readonly<Record<string, SampleCards>> = {
   fast_food: FAST_FOOD_CARDS,
 };
 const HISTORY_DAYS = 7;
+/** The first of the restaurant's materials are its meats. */
+const COLD_MATERIALS = 10;
 const SUPPLIER = "Örnek Gıda Toptan";
 const FIRST_NAMES =
   "Ayşe Mehmet Zeynep Mustafa Elif Ahmet Fatma Emre Merve Burak".split(" ");
@@ -200,6 +202,11 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
     phone: phone(9_000),
   });
   const received: Values[] = [];
+  // A restaurant keeps its meat apart.
+  const cold =
+    kind === "restaurant"
+      ? add("inventory.warehouse", { name: "Soğuk oda" })
+      : null;
   for (const [place, line] of cards.materials.entries()) {
     const [rest, critical] = nameAndNumber(line);
     const [named, price] = nameAndNumber(rest);
@@ -209,6 +216,7 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
       unit,
       critical: amount(critical),
       vat_rate: 100,
+      ...(cold !== null && place < COLD_MATERIALS ? { warehouse: cold } : {}),
     });
     received.push({
       material: id,

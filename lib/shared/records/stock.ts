@@ -3,6 +3,48 @@ import { defineRecord } from "@handijitcom/engine-kit";
 
 import { MATERIAL_UNITS, STOCK_STATES } from "../stock";
 
+/** Depo (`inventory.warehouse`): where materials stand; a place has one from the start. */
+const WAREHOUSE = defineRecord({
+  id: "warehouse",
+  module: "inventory",
+  class: "main",
+  channel: "inventory.warehouse",
+  terms: { one: "warehouse", many: "warehouse.plural" },
+  fields: {
+    name: {
+      kind: "text",
+      label: "Ad",
+      required: true,
+      maxLength: 60,
+      search: true,
+    },
+    active: {
+      kind: "boolean",
+      label: "Kullanımda",
+      default: true,
+      help: "Artık kullanılmayan deponun işaretini kaldırın; geçmişi kalır.",
+    },
+    is_main: { kind: "boolean", label: "Ana depo", readOnly: true },
+    value: {
+      kind: "number",
+      label: "Stok değeri",
+      scale: "kurus",
+      readOnly: true,
+    },
+  },
+  title: "name",
+  list: {
+    columns: [{ field: "name" }, { field: "value", sortable: false }],
+    defaultSort: { field: "name", direction: "asc" },
+    filters: [
+      { id: "active", label: "Kullanımda", field: "active", kind: "boolean" },
+    ],
+  },
+  import: false,
+  export: { columns: ["name", "active", "value"] },
+  print: false,
+});
+
 /** Malzeme (`inventory.material`): what is bought, counted and used in a dish. */
 const MATERIAL = defineRecord({
   id: "material",
@@ -89,6 +131,22 @@ const MATERIAL = defineRecord({
       ...PRODUCT_FIELDS.barcode,
       visibleWhen: { field: "is_made", is: false },
     },
+    warehouse: {
+      kind: "ref",
+      label: "Deposu",
+      record: "warehouse",
+      display: "name",
+      visibleWhen: { field: "is_made", is: false },
+      help: "Satışta bu depodan düşer. Değiştirmek eldekini taşımaz; onun için “Depolar arası aktar” deyin.",
+    },
+    opening: {
+      kind: "number",
+      label: "Açılış stoğu",
+      scale: "qty4",
+      min: 0,
+      visibleWhen: { field: "is_made", is: false },
+      help: "Programa başlarken elinizde olan miktar. Yalnız yeni malzemede yazılır.",
+    },
     active: { ...PRODUCT_FIELDS.active, label: "Kullanımda" },
     stock: {
       kind: "number",
@@ -132,6 +190,8 @@ const MATERIAL = defineRecord({
       purchase_price: ["alış fiyatı", "maliyet"],
       vat_rate: ["kdv", "alış kdv"],
       barcode: ["barkod"],
+      warehouse: ["depo"],
+      opening: ["açılış stoğu", "stok", "eldeki", "miktar"],
     },
   },
   export: {
@@ -144,6 +204,7 @@ const MATERIAL = defineRecord({
       "purchase_price",
       "vat_rate",
       "barcode",
+      "warehouse",
       "active",
     ],
   },
@@ -211,4 +272,4 @@ const RECIPE = defineRecord({
   print: false,
 });
 
-export { MATERIAL, RECIPE };
+export { MATERIAL, RECIPE, WAREHOUSE };

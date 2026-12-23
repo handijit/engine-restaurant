@@ -89,6 +89,8 @@ const createRestaurantDataHost = ({
       engine.context.transaction(() => {
         world.services.invoices.ensureSeries();
         world.goods.installSeries();
+        // The depot every place has from the start.
+        world.stockroom.main();
         const kind = world.settings.read(SETTING.kind) as string | null;
         program.become(kind);
         // A program with a choice of kind gets its lists when the kind is chosen.

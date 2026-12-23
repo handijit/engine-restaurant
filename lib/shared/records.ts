@@ -14,7 +14,7 @@ import { HALL, TABLE } from "./records/floor";
 import { STATION } from "./records/kitchen";
 import { ZONE } from "./records/delivery";
 import { ADDRESS, CONTACT } from "./records/party";
-import { MATERIAL, RECIPE } from "./records/stock";
+import { MATERIAL, RECIPE, WAREHOUSE } from "./records/stock";
 import { EMPLOYEE } from "./records/staff";
 
 /** The records engine-kit keeps itself (their tables come from the definition). */
@@ -29,6 +29,7 @@ const SERVICE_RECORDS: readonly RecordDefinition[] = Object.freeze([
   MENU,
   NOTE_PRESET,
   CAMPAIGN,
+  WAREHOUSE,
   MATERIAL,
   RECIPE,
   STAMP_RULE,

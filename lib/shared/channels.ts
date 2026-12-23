@@ -118,6 +118,7 @@ const RESTAURANT_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "inventory.reasons": "read",
     "inventory.waste": "write",
     "inventory.adjust": "write",
+    "inventory.transfer": "write",
     "inventory.entry.reverse": "write",
     "inventory.receive": "write",
     "inventory.goods": "read",

@@ -148,7 +148,7 @@ export {
   unitOf,
 } from "./shared/stock";
 export type { CountStatus, MaterialUnit, StockState } from "./shared/stock";
-export { MATERIAL, RECIPE } from "./shared/records/stock";
+export { MATERIAL, RECIPE, WAREHOUSE } from "./shared/records/stock";
 export type {
   CampaignResult,
   CountDetail,

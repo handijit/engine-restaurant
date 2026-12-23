@@ -10,6 +10,8 @@ type StockMovement = {
   /** Below zero on what left. */
   readonly qty: number;
   readonly expiresOn: string | null;
+  /** The depot it left or came to. */
+  readonly place: string;
   readonly note: string;
   /** Written by hand: it is taken back by itself. */
   readonly canReverse: boolean;
@@ -35,6 +37,15 @@ type MaterialDetail = {
     readonly expiresOn: string | null;
     readonly qty: number;
     readonly isExpired: boolean;
+    /** The depot it stands in. */
+    readonly place: string;
+    readonly placeId: string;
+  }[];
+  /** The depots and how much stands in each, its own first; one is not told apart. */
+  readonly places: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly qty: number;
   }[];
   /** The dishes and what is made here with it. */
   readonly usedIn: readonly {
@@ -85,6 +96,8 @@ type GoodsDetail = {
     readonly vatRate: number;
     readonly total: number;
     readonly expiresOn: string | null;
+    /** The depot it was put in. */
+    readonly place: string;
     /** How much of it may still be sent back. */
     readonly returnable: number;
   }[];
@@ -109,6 +122,8 @@ type ToBuy = {
 type CountDetail = {
   readonly id: string;
   readonly status: CountStatus;
+  /** The depot counted; null where there is only one. */
+  readonly place: string | null;
   readonly startedAt: string;
   readonly postedAt: string | null;
   readonly counted: number;

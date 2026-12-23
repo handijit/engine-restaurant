@@ -23,6 +23,9 @@ All notable changes to this package are documented here. The format follows
   what a customer ordered last added again at today's prices, without what is not sold today.
 - The kitchen's slip on each place's printer with a backup printer, the slips no printer took, and
   Mutfak ekranı with what waits at each place.
+- Depots: a material is kept in one, goods are put in one, carried between them lot by lot, and each
+  depot is counted for itself; with a single depot nobody is asked which. A new material may be
+  written with what there is of it at the start, by hand or from a spreadsheet.
 - Mutfak ekranı in a window of its own for a second monitor: what the till sends stands there at once,
   and what is ready there is ready at the till.
 - Payment: the whole order or a part of it, divided by person, dish or amount, in cash, by card, meal

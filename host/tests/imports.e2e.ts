@@ -58,8 +58,16 @@ const KINDS: readonly Kind[] = [
   },
   {
     name: "Malzemeler",
-    header: ["Malzeme", "Birim", "Kritik seviye", "Alış fiyatı", "KDV"],
-    row: ["Arnavut biberi", "kg", "2", "45,50", "1"],
+    header: [
+      "Malzeme",
+      "Birim",
+      "Kritik seviye",
+      "Alış fiyatı",
+      "KDV",
+      "Depo",
+      "Açılış stoğu",
+    ],
+    row: ["Arnavut biberi", "kg", "2", "45,50", "1", "Soğuk oda", "3,5"],
     at: ["Stok"],
     seen: "Arnavut biberi",
   },

@@ -50,9 +50,12 @@ import { useTenders } from "../parts/tender";
 import type { Route } from "../routes";
 import { MaterialField, QtyInput } from "../stock/fields";
 import type { MaterialRow } from "../stock/fields";
+import { PlaceField, usePlaces } from "../stock/places";
 
 /** The material's own unit, in a list where "" marks an empty box. */
 const OWN_UNIT = "own";
+/** Each material goes to the depot it is kept in. */
+const OWN_PLACE = "own";
 /** Not paid now. */
 const LATER = "later";
 
@@ -265,6 +268,8 @@ const ReceivePage: FC = () => {
   const [docNo, setDocNo] = useState("");
   const [note, setNote] = useState("");
   const [hasVat, setHasVat] = useState(false);
+  const places = usePlaces();
+  const [place, setPlace] = useState(OWN_PLACE);
   const [paid, setPaid] = useState(LATER);
   const [lines, setLines] = useState<readonly Came[]>([]);
   const [draft, setDraft] = useState(EMPTY);
@@ -305,6 +310,7 @@ const ReceivePage: FC = () => {
           docNo,
           note,
           pricesIncludeVat: hasVat,
+          warehouse: place === OWN_PLACE ? null : place,
           tender: paid === LATER ? null : paid,
           lines: lines.map(({ material, ...line }) => ({
             ...omit(line, "key"),
@@ -410,6 +416,18 @@ const ReceivePage: FC = () => {
                 )}
               </Field>
             </FormGridItem>
+            {places.length > 1 && (
+              <PlaceField
+                span={6}
+                label="Konulacağı yer"
+                options={[
+                  { id: OWN_PLACE, label: "Her malzeme kendi deposuna" },
+                  ...places.map(({ id, name }) => ({ id, label: name })),
+                ]}
+                value={place}
+                onChange={setPlace}
+              />
+            )}
             <FormGridItem span={12}>
               <Checkbox
                 label="Fiyatlar KDV dahil"

@@ -541,6 +541,8 @@ const TABLES = {
       product_id: ref("product_product"),
       // Made here from other materials: what it is made of leaves the stock, not itself.
       is_made: flag(),
+      // Where a dish takes it from and what comes of it goes; empty: the first depot.
+      warehouse_id: optionalRef("stock_warehouse"),
     },
     unique: [["product_id"]],
   },
@@ -592,6 +594,7 @@ const TABLES = {
       // What one of the material's own unit cost, without VAT.
       unit_cost: scaled("price4"),
       lot_id: optionalRef("stock_lot"),
+      warehouse_id: ref("stock_warehouse"),
       return_of_id: optionalRef("restaurant_goods_line"),
     },
     index: [["goods_id"], ["material_id"]],
@@ -599,13 +602,15 @@ const TABLES = {
   },
   count: {
     columns: {
+      warehouse_id: ref("stock_warehouse"),
       status: choice(["open", "posted", "reversed", "cancelled"], "open"),
       started_at: instant,
       posted_at: optionalInstant,
     },
     index: [["started_at"]],
+    // A depot is counted once at a time.
     raw: [
-      "CREATE UNIQUE INDEX $_open_idx ON $ (status) WHERE status = 'open' AND deleted_at IS NULL",
+      "CREATE UNIQUE INDEX $_open_idx ON $ (warehouse_id) WHERE status = 'open' AND deleted_at IS NULL",
     ],
   },
   count_line: {
@@ -662,6 +667,8 @@ const TABLES = {
       order_line_id: ref("restaurant_order_line"),
       material_id: ref("product_product"),
       lot_id: optionalRef("stock_lot"),
+      // The depot it was taken from: what goes back goes back there.
+      warehouse_id: ref("stock_warehouse"),
       kind: choice(["sale", "split", "return", "waste"]),
       // Below zero on what goes back, or goes to another line.
       qty: signed("qty4"),

@@ -72,7 +72,7 @@ const CountPage: FC<{ readonly id: string }> = ({ id }) => {
         tabs={[]}
       />
     );
-  const { counted, lines, over, short, startedAt, status } = count;
+  const { counted, lines, over, place, short, startedAt, status } = count;
   const isOpen = status === "open";
   const wanted = folded(search.trim());
   const shown = lines.filter(
@@ -96,7 +96,7 @@ const CountPage: FC<{ readonly id: string }> = ({ id }) => {
     <>
       <RecordPage
         testId="count"
-        title={`Sayım, ${formatDateTime(startedAt)}`}
+        title={[place ?? "Sayım", formatDateTime(startedAt)].join(", ")}
         status={{ label: said?.label ?? "", tone: said?.tone ?? "neutral" }}
         meta={
           isOpen

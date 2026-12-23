@@ -1,5 +1,6 @@
 import { createStore } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
+import type { WarehouseId } from "@handijitcom/domain-stock";
 import { ONE, restaurantError } from "@handijitcom/engine-restaurant";
 
 import type { BusinessDays } from "./business-day";
@@ -49,6 +50,7 @@ type ConsumptionRow = {
   readonly id: string;
   readonly material_id: string;
   readonly lot_id: string | null;
+  readonly warehouse_id: WarehouseId;
   readonly qty: number;
   readonly cost: number;
   readonly is_recorded: number;
@@ -179,9 +181,10 @@ const createRecipes = (
   const takenBy = (line: string): readonly ConsumptionRow[] =>
     db
       .prepare(
-        `SELECT material_id, lot_id, is_recorded, SUM(qty) AS qty, SUM(cost) AS cost
+        `SELECT material_id, lot_id, warehouse_id, is_recorded, SUM(qty) AS qty, SUM(cost) AS cost
           FROM restaurant_consumption WHERE order_line_id = ? AND kind IN ('sale','split')
-          GROUP BY material_id, lot_id, is_recorded HAVING SUM(qty) > 0 ORDER BY material_id, lot_id`
+          GROUP BY material_id, lot_id, warehouse_id, is_recorded HAVING SUM(qty) > 0
+          ORDER BY material_id, lot_id, warehouse_id`
       )
       .all(line) as ConsumptionRow[];
 
@@ -199,9 +202,10 @@ const createRecipes = (
     for (const [material, one] of needs) {
       const whole = Math.round((one * qty) / ONE);
       if (whole === 0) continue;
+      const used = stockroom.material(material);
       const parts = stockroom.use({
         source: { type: DISH_SOURCE, id },
-        material: stockroom.material(material),
+        material: used,
         qty: whole,
         date,
       });
@@ -209,6 +213,7 @@ const createRecipes = (
         write(id, "sale", {
           material_id: material,
           lot_id: lotId,
+          warehouse_id: used.warehouse,
           qty: part,
           cost,
           movementId,
@@ -243,6 +248,7 @@ const createRecipes = (
         material: stockroom.material(row.material_id),
         qty: back,
         date,
+        warehouse: row.warehouse_id,
       };
       const isRecorded = row.is_recorded === 1;
       const movementId = isRecorded
@@ -253,6 +259,7 @@ const createRecipes = (
       write(lineId, stockEffect, {
         material_id: row.material_id,
         lot_id: row.lot_id,
+        warehouse_id: row.warehouse_id,
         qty: -back,
         cost: 0 - share(row.cost),
         movementId,
@@ -273,6 +280,7 @@ const createRecipes = (
       const same = {
         material_id: row.material_id,
         lot_id: row.lot_id,
+        warehouse_id: row.warehouse_id,
         movementId: null,
         isRecorded: row.is_recorded === 1,
       };

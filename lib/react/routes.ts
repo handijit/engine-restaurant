@@ -31,7 +31,7 @@ type MenuTab =
   | "stations"
   | "notes"
   | "rules";
-type StockTab = "materials" | "buy" | "goods" | "counts";
+type StockTab = "materials" | "buy" | "goods" | "counts" | "places";
 type CampaignTab = "campaigns" | "stamps" | "holders";
 
 /** Every screen of the program: one route per screen, a record's page carries its id. */

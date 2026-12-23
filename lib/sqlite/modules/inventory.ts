@@ -1,7 +1,9 @@
 import { newId, uniqueKey } from "@handijitcom/data";
-import type { Qty4 } from "@handijitcom/decimal";
+import type { Price4, Qty4 } from "@handijitcom/decimal";
 import { addDays } from "@handijitcom/date";
 import type { UnitId } from "@handijitcom/domain-product";
+import type { Warehouse, WarehouseId } from "@handijitcom/domain-stock";
+import { STOCK_MODULE } from "@handijitcom/domain-stock/sqlite";
 import {
   PRODUCT_MODULE,
   productRecord,
@@ -18,11 +20,13 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
   buyable,
   MATERIAL,
+  omit,
   ONE,
   qtyText,
   restaurantError,
   STOCK_STATES,
   stockStateSql,
+  WAREHOUSE,
 } from "@handijitcom/engine-restaurant";
 import type {
   GoodsRowView,
@@ -40,6 +44,7 @@ import { distinct } from "../names";
 import { BACK_SOURCE, DISH_SOURCE } from "../recipes";
 import { RESTAURANT_TABLE } from "../schema";
 import { needBought, worthOf } from "../stockroom";
+import type { Material } from "../stockroom";
 import type { RestaurantWorld } from "../world";
 
 /** What is written on the stock by hand. */
@@ -54,6 +59,9 @@ const LABELS: Readonly<Record<string, string>> = {
 const KIND_LABELS: Readonly<Record<string, string>> = {
   scrap: "Fire",
   purchase_return: "Tedarikçiye iade",
+  transfer_out: "Depodan çıkış",
+  transfer_in: "Depoya giriş",
+  opening: "Açılış stoğu",
 };
 
 type Pack = { readonly name: string; readonly factor: number };
@@ -64,8 +72,93 @@ const page = {
 };
 const qty = z.number().int().positive("Miktarı yazın.").max(100_000_000_000);
 const note = z.string().trim().max(300).default("");
+/** A depot; none is the material's own, or the first one. */
+const warehouse = id.nullable().default(null);
 
 /** The material's card: domain-product's, with what it is bought in and when it runs low. */
+/** `inventory.warehouse` over domain-stock's depots: the first one stays. */
+const warehouseRecord = ({
+  data,
+  services: { stock },
+  stockroom,
+}: RestaurantWorld): RecordService => {
+  const { get, list } = tableView(data, {
+    table: STOCK_MODULE.tables.find(
+      ({ name }) => name === "stock_warehouse"
+    ) as never,
+    where: "t.virtual_kind IS NULL",
+    select:
+      () => `t.name AS name, t.status = 'active' AS active, t.sort = 0 AS is_main,
+      COALESCE((SELECT SUM(value) FROM stock_summary WHERE warehouse_id = t.id), 0) AS value`,
+    name: "t.sort, t.name_sort",
+    search: "t.name_sort",
+    sorts: { name: "t.name_sort" },
+    filters: { active: "(t.status = 'active')" },
+    read: ({ active, is_main }) => ({
+      active: active === 1,
+      is_main: is_main === 1,
+    }),
+  });
+  const isKept = data.db.prepare(
+    `SELECT 1 FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
+      WHERE f.warehouse_id = ? AND f.deleted_at IS NULL AND p.deleted_at IS NULL`
+  );
+  const needFree = (warehouse: string): void => {
+    if (warehouse === stockroom.main())
+      throw restaurantError(
+        "CONFLICT",
+        "Ana depo kaldırılmaz; adını değiştirebilirsiniz."
+      );
+    if (isKept.get(warehouse) !== undefined)
+      throw restaurantError(
+        "CONFLICT",
+        "Bu depoda tutulan malzeme var; önce malzemelerin deposunu değiştirin."
+      );
+  };
+  const holds = data.db.prepare(
+    "SELECT 1 FROM stock_summary WHERE warehouse_id = ? AND quantity <> 0"
+  );
+  return {
+    get,
+    list,
+    save: ({ id: warehouse, values }, previous) => {
+      const name = String(values["name"] ?? previous?.["name"]);
+      const taken = stock.warehouses
+        .list()
+        .some(
+          (one) =>
+            one.id !== warehouse && uniqueKey(one.name) === uniqueKey(name)
+        );
+      if (taken)
+        throw restaurantError("CONFLICT", "Bu adla bir depo var.", "name");
+      const active = values["active"] ?? previous?.["active"] ?? true;
+      if (warehouse !== null && active === false) {
+        needFree(warehouse);
+        if (holds.get(warehouse) !== undefined)
+          throw restaurantError(
+            "CONFLICT",
+            "Depoda malzeme var; önce başka depoya aktarın."
+          );
+      }
+      const saved = stock.warehouses.save({
+        id: warehouse as WarehouseId | null,
+        code:
+          warehouse === null
+            ? newId()
+            : (stock.warehouses.get(warehouse as WarehouseId) as Warehouse)
+                .code,
+        name,
+        status: active === false ? "passive" : "active",
+      });
+      return saved;
+    },
+    remove: ({ id: warehouse }) => {
+      needFree(warehouse);
+      stock.warehouses.remove(warehouse as WarehouseId);
+    },
+  };
+};
+
 const materialRecord = ({
   clock,
   data,
@@ -95,6 +188,11 @@ const materialRecord = ({
       JOIN restaurant_option o ON o.id = d.option_id AND o.deleted_at IS NULL
       WHERE d.material_id = ?1 AND d.deleted_at IS NULL LIMIT 1`
   );
+  const openings = db.prepare(
+    `SELECT m.source_id AS source FROM stock_movement m
+      WHERE m.variant_id = ? AND m.kind = 'opening' AND m.reverses_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM stock_movement b WHERE b.reverses_id = m.id)`
+  );
   const useOf = (material: string): string | undefined =>
     (usedIn.get(material) as { name: string } | undefined)?.name;
   const state = (): string => stockStateSql(clock.today());
@@ -109,7 +207,7 @@ const materialRecord = ({
       LEFT JOIN stock_item_policy o ON o.variant_id = v.id AND o.deleted_at IS NULL`,
     select:
       () => `t.name AS name, u.symbol AS unit, f.is_made AS is_made, o.min_qty AS critical,
-      v.purchase_price AS purchase_price, t.vat_rate AS vat_rate, t.tracking = 'lot' AS expires,
+      f.warehouse_id AS warehouse, NULL AS opening, v.purchase_price AS purchase_price, t.vat_rate AS vat_rate, t.tracking = 'lot' AS expires,
       t.status = 'active' AS active, COALESCE(s.quantity, 0) AS stock, COALESCE(s.value, 0) AS value,
       v.id AS variant, ${state()} AS state`,
     booleans: ["is_made", "expires", "active"],
@@ -186,14 +284,21 @@ const materialRecord = ({
           issueRule: "fefo",
         };
       },
-      save: (material, { value }) => {
+      save: (material, { card: before, value }) => {
         const isMade = value("is_made") === true;
+        const kept = (value("warehouse") ?? null) as string | null;
         replaceChildren(
           data,
           RESTAURANT_TABLE.material_profile,
           { product_id: material },
           [],
-          [{ is_made: isMade }]
+          [
+            {
+              is_made: isMade,
+              warehouse_id:
+                isMade || kept === null ? null : stockroom.place(kept),
+            },
+          ]
         );
         replaceChildren(
           data,
@@ -213,8 +318,35 @@ const materialRecord = ({
                 sort,
               }))
         );
-        const { variant } = stockroom.material(material);
-        const warehouseId = stockroom.warehouse();
+        const item = stockroom.material(material);
+        const { variant } = item;
+        const opening = (value("opening") ?? 0) as number;
+        if (opening > 0) {
+          if (before !== null || isMade)
+            throw restaurantError(
+              "INVALID",
+              "Açılış stoğu yalnız yeni malzemede yazılır; bu malzemenin stoğunu “Stok düzelt” ile yazın.",
+              "opening"
+            );
+          if (item.expires)
+            throw restaurantError(
+              "INVALID",
+              "Son kullanma tarihi izlenen malzemenin eldeki miktarını mal kabul ile, tarihiyle yazın.",
+              "opening"
+            );
+          stock.post({ type: HAND_SOURCE, id: newId() }, [
+            {
+              variantId: variant,
+              warehouseId: item.warehouse,
+              quantity: opening as Qty4,
+              date: clock.today(),
+              direction: 1,
+              kind: "opening",
+              unitCost: item.cost as Price4,
+            },
+          ]);
+        }
+        const warehouseId = stockroom.main();
         const critical = (
           isMade ? null : (value("critical") ?? null)
         ) as Qty4 | null;
@@ -227,6 +359,11 @@ const materialRecord = ({
             warehouseId,
             minQty: critical,
           });
+      },
+      undoInsert: (material) => {
+        const { variant } = stockroom.material(material);
+        for (const { source } of openings.all(variant) as { source: string }[])
+          stock.reverse({ type: HAND_SOURCE, id: source });
       },
     },
   });
@@ -313,6 +450,17 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
     services: { stock },
     stockroom,
   } = world;
+  const placeName = (warehouse: string): string =>
+    (
+      db
+        .prepare("SELECT name FROM stock_warehouse WHERE id = ?")
+        .get(warehouse) as {
+        name: string;
+      }
+    ).name;
+  /** The depot asked for, or the material's own. */
+  const at = (item: Material, asked: string | null): WarehouseId =>
+    asked === null ? item.warehouse : stockroom.place(asked);
   const byHand = () => ({ type: HAND_SOURCE, id: newId() });
 
   const detail = (material: string): MaterialDetail => {
@@ -330,7 +478,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
       stock: held,
       value: worthOf(Math.max(held, 0), cost),
       critical:
-        stock.policies.get(item.variant, stockroom.warehouse())?.minQty ?? null,
+        stock.policies.get(item.variant, stockroom.main())?.minQty ?? null,
       cost,
       packs: (
         db
@@ -345,7 +493,26 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
         expiresOn: lot.expiresOn,
         qty: lot.quantity,
         isExpired: lot.expiresOn !== null && lot.expiresOn < today,
+        place: placeName(lot.warehouseId),
+        placeId: lot.warehouseId,
       })),
+      places: item.isMade
+        ? []
+        : stock.warehouses
+            .list()
+            .map(({ id: place, name, status }) => ({
+              id: place,
+              name,
+              isActive: status === "active",
+              qty: stockroom.onHand(item, place),
+            }))
+            .filter(({ isActive, qty: there }) => isActive || there !== 0)
+            .map((row) => omit(row, "isActive"))
+            .toSorted(
+              (one, other) =>
+                Number(other.id === item.warehouse) -
+                Number(one.id === item.warehouse)
+            ),
       usedIn: (
         db
           .prepare(
@@ -362,6 +529,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
   };
 
   return {
+    ...bridge(WAREHOUSE, warehouseRecord(world)),
     ...bridge(MATERIAL, materialRecord(world)),
     ...operationTable(operations, "inventory", {
       "inventory.detail": operation({
@@ -399,16 +567,17 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
           const rows = db
             .prepare(
               `SELECT m.id AS id, m.date AS date, m.created_at AS at, m.kind AS kind,
-                  m.source_type AS source, m.direction * m.quantity AS qty, l.expires_on AS expiresOn,
+                  m.source_type AS source, m.direction * m.quantity AS qty, l.expires_on AS expiresOn, w.name AS place,
                   COALESCE(NULLIF(m.note, ''), r.name, '') AS note, m.reverses_id IS NOT NULL AS isReversal,
                   EXISTS (SELECT 1 FROM stock_movement b WHERE b.reverses_id = m.id) AS isReversed
-                FROM stock_movement m LEFT JOIN stock_lot l ON l.id = m.lot_id
+                FROM stock_movement m JOIN stock_warehouse w ON w.id = m.warehouse_id
+                LEFT JOIN stock_lot l ON l.id = m.lot_id
                 LEFT JOIN stock_reason r ON r.id = m.reason_id
                 WHERE m.variant_id = ? ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?`
             )
             .all(variant, limit, offset) as (Pick<
             StockMovement,
-            "at" | "date" | "expiresOn" | "id" | "note" | "qty"
+            "at" | "date" | "expiresOn" | "id" | "note" | "place" | "qty"
           > & {
             kind: string;
             source: string;
@@ -455,10 +624,11 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
           reason: id,
           /** The lot it is of; default what goes out of date first. */
           lot: id.nullable().default(null),
+          warehouse,
           note,
         }),
         write: true,
-        run: ({ lot, material, note: said, qty: gone, reason }) => {
+        run: ({ lot, material, note: said, qty: gone, reason, ...asked }) => {
           const item = stockroom.material(material);
           needBought(item);
           stockroom.takeOut({
@@ -467,6 +637,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
             qty: gone,
             date: clock.today(),
             kind: "scrap",
+            warehouse: at(item, asked.warehouse),
             lotId: lot,
             reasonId: reason,
             note: said,
@@ -479,13 +650,15 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
           material: id,
           /** How much there is. */
           stock: z.number().int().min(0).max(100_000_000_000),
+          warehouse,
           note,
         }),
         write: true,
-        run: ({ material, note: said, stock: there }) => {
+        run: ({ material, note: said, stock: there, ...asked }) => {
           const item = stockroom.material(material);
           needBought(item);
-          const difference = there - stockroom.onHand(item);
+          const place = at(item, asked.warehouse);
+          const difference = there - stockroom.onHand(item, place);
           if (difference === 0)
             throw restaurantError(
               "CONFLICT",
@@ -497,6 +670,41 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
             material: item,
             qty: difference,
             date: clock.today(),
+            warehouse: place,
+            note: said,
+          });
+          return {};
+        },
+      }),
+      "inventory.transfer": operation({
+        input: z.object({
+          material: id,
+          from: id,
+          to: id,
+          qty,
+          /** The lot that is carried; default what goes out of date first. */
+          lot: id.nullable().default(null),
+          note,
+        }),
+        write: true,
+        run: ({ from, lot, material, note: said, qty: carried, to }) => {
+          const item = stockroom.material(material);
+          needBought(item);
+          const into = stockroom.place(to, "to");
+          if (stockroom.place(from, "from") === into)
+            throw restaurantError(
+              "INVALID",
+              "Çıkış ve giriş deposu aynı olamaz.",
+              "to"
+            );
+          stockroom.move({
+            source: byHand(),
+            material: item,
+            qty: carried,
+            date: clock.today(),
+            warehouse: from as WarehouseId,
+            to: into,
+            lotId: lot,
             note: said,
           });
           return {};
@@ -527,6 +735,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
           date: day.optional(),
           note,
           pricesIncludeVat: z.boolean().default(false),
+          warehouse,
           tender: id.nullable().default(null),
           lines: z
             .array(
@@ -622,9 +831,9 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
         run: () => whatToBuy(world),
       }),
       "inventory.count.start": operation({
-        input: nothing,
+        input: z.object({ warehouse }).optional(),
         write: true,
-        run: () => ({ id: counts.start() }),
+        run: (asked) => ({ id: counts.start(asked?.warehouse ?? null) }),
       }),
       "inventory.count.set": operation({
         input: z.object({

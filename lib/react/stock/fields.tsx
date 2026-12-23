@@ -32,6 +32,8 @@ type MaterialRow = {
   readonly vat_rate: number;
   readonly expires: boolean;
   readonly barcode: string | null;
+  /** Its own depot; null is the first one. */
+  readonly warehouse: string | null;
   readonly active: boolean;
   readonly stock: number;
   readonly value: number;

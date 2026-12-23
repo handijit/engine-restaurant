@@ -384,6 +384,12 @@ const HELP: readonly HelpArticle<Route>[] = [
           nedeniyle yazın. Stok yetmese de satış durmaz; malzeme eksiye düşer ve
           sayımda düzeltilir.
         </p>
+        <p>
+          Malzemeleriniz ayrı yerlerde duruyorsa (kiler, soğuk oda) Stok &gt;
+          Depolar’da her birini ekleyin. Mal kabulde nereye konduğunu seçer,
+          malzemenin sayfasında “Depolar arası aktar” ile yerini değiştirir, her
+          depoyu ayrı sayarsınız. Tek depoda bunların hiçbiri sorulmaz.
+        </p>
       </>
     ),
     keywords: [
@@ -395,6 +401,8 @@ const HELP: readonly HelpArticle<Route>[] = [
       "kritik seviye",
       "son kullanma",
       "tedarikçi",
+      "depo",
+      "aktarma",
     ],
     screens: ["stock", "material", "receive", "goods"],
     route: { view: "stock" },

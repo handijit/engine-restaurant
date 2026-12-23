@@ -3,6 +3,7 @@ import { createStore } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import type { Kurus, Pct2, Price4, Qty4 } from "@handijitcom/decimal";
 import type { CommercialDocument } from "@handijitcom/domain-commercial-document";
+import type { WarehouseId } from "@handijitcom/domain-stock";
 import type { MovementId } from "@handijitcom/domain-treasury";
 import type { CompanyClock } from "@handijitcom/engine-kit/sqlite";
 import {
@@ -52,6 +53,7 @@ type LineRow = {
   readonly total: number;
   readonly unit_cost: number;
   readonly lot_id: string | null;
+  readonly warehouse_id: WarehouseId;
 };
 /** What came, as the supplier's paper says it. */
 type Received = {
@@ -60,6 +62,8 @@ type Received = {
   readonly date: string;
   readonly note: string;
   readonly pricesIncludeVat: boolean;
+  /** The depot it is put in; null: each material in its own. */
+  readonly warehouse: string | null;
   /** How it was paid at once; null: it is owed, or nobody asks. */
   readonly tender: string | null;
   readonly lines: readonly {
@@ -154,8 +158,11 @@ const createGoods = (
   const priced = ({
     lines: asked,
     pricesIncludeVat,
-  }: Pick<Received, "lines" | "pricesIncludeVat">): readonly Priced[] =>
-    asked.map(({ expiresOn, material: id, pack, qty, unitPrice, vatRate }) => {
+    warehouse,
+  }: Received): readonly Priced[] => {
+    const into = warehouse === null ? null : stockroom.place(warehouse);
+    return asked.map((line) => {
+      const { expiresOn, material: id, pack, qty, unitPrice, vatRate } = line;
       const material = stockroom.material(id, "lines");
       needBought(material, "lines");
       if (material.expires && expiresOn === null)
@@ -179,8 +186,10 @@ const createGoods = (
         total: goodsLineTotal({ pricesIncludeVat, qty, unitPrice, vatRate }),
         unit_cost: Math.round((net * ONE) / factor),
         expiresOn: material.expires ? expiresOn : null,
+        warehouse_id: into ?? material.warehouse,
       };
     });
+  };
   /** The supplier's paper, made final: what is owed to them is written by it. */
   const post = (
     type: "purchase_invoice" | "purchase_return",
@@ -206,15 +215,15 @@ const createGoods = (
       externalRef: docNo === "" ? null : docNo,
       note: note === "" ? null : note,
       pricesIncludeVat,
-      lines: rows.map(({ material, pack, qty, unit_price, vat_rate }) => ({
-        item: { type: "product.variant", id: material.variant },
-        description: [material.name, pack].filter(Boolean).join(", "),
-        quantity: qty as Qty4,
-        unitPrice: unit_price as Price4,
-        vatRate: vat_rate as Pct2,
-        exemptionCode: vat_rate === 0 ? NO_VAT_REASON : null,
+      lines: rows.map((row) => ({
+        item: { type: "product.variant", id: row.material.variant },
+        description: [row.material.name, row.pack].filter(Boolean).join(", "),
+        quantity: row.qty as Qty4,
+        unitPrice: row.unit_price as Price4,
+        vatRate: row.vat_rate as Pct2,
+        exemptionCode: row.vat_rate === 0 ? NO_VAT_REASON : null,
         tracksStock: true,
-        warehouse: { type: "stock.warehouse", id: stockroom.warehouse() },
+        warehouse: { type: "stock.warehouse", id: row.warehouse_id },
       })),
     });
     return documents.finalize(draft.id, draft.version);
@@ -339,11 +348,11 @@ const createGoods = (
       stock.goods.receive({
         source: { type: GOODS_SOURCE, id },
         date,
-        lines: rows.map(({ expiresOn, factor, material, qty, unit_cost }) => ({
+        lines: rows.map(({ expiresOn, factor, material, qty, ...row }) => ({
           variantId: material.variant,
-          warehouseId: stockroom.warehouse(),
+          warehouseId: row.warehouse_id,
           quantity: Math.round((qty * factor) / ONE) as Qty4,
-          unitCost: unit_cost as Price4,
+          unitCost: row.unit_cost as Price4,
           // The day is what tells one lot from another here.
           ...(expiresOn === null ? {} : { lot: expiresOn, expiresOn }),
         })),
@@ -428,6 +437,7 @@ const createGoods = (
           total: Math.round((sold.total * qty) / sold.qty),
           unit_cost: sold.unit_cost,
           lot_id: sold.lot_id,
+          warehouse_id: sold.warehouse_id,
           return_of_id: line,
         };
       });
@@ -451,7 +461,7 @@ const createGoods = (
         document_id: document.id,
         return_of_id: receipt,
       });
-      for (const { factor, lot_id, material, qty } of rows)
+      for (const { factor, lot_id, material, qty, warehouse_id } of rows)
         stockroom.takeOut({
           source: { type: GOODS_SOURCE, id },
           material,
@@ -459,6 +469,7 @@ const createGoods = (
           date,
           kind: "purchase_return",
           lotId: lot_id,
+          warehouse: warehouse_id,
           note,
         });
       addLines(id, rows);
@@ -490,15 +501,17 @@ const createGoods = (
           )
           .all(id) as GoodsDetail["returns"][number][],
         lines: lineRows(id).map((row) => {
-          const { expiresOn, name, unit } = db
+          const { expiresOn, name, place, unit } = db
             .prepare(
               `SELECT p.name AS name, u.symbol AS unit,
-                  (SELECT t.expires_on FROM stock_lot t WHERE t.id = ?2) AS expiresOn
+                  (SELECT t.expires_on FROM stock_lot t WHERE t.id = ?2) AS expiresOn,
+                  (SELECT w.name FROM stock_warehouse w WHERE w.id = ?3) AS place
                 FROM product_product p JOIN product_unit u ON u.id = p.base_unit_id WHERE p.id = ?1`
             )
-            .get(row.material_id, row.lot_id) as {
+            .get(row.material_id, row.lot_id, row.warehouse_id) as {
             expiresOn: string | null;
             name: string;
+            place: string;
             unit: string;
           };
           return {
@@ -511,6 +524,7 @@ const createGoods = (
             vatRate: row.vat_rate,
             total: row.total,
             expiresOn,
+            place,
             returnable: head.kind === "return" ? 0 : row.qty - sentBack(row.id),
           };
         }),

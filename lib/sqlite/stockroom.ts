@@ -23,6 +23,8 @@ type Material = {
   readonly expires: boolean;
   /** What one of its unit costs, without VAT (`Price4`). */
   readonly cost: number;
+  /** The depot it is kept in. */
+  readonly warehouse: WarehouseId;
 };
 /** What left the stock at one go: how much, of which lot and what it was worth. */
 type Part = {
@@ -37,12 +39,21 @@ type Leaving = {
   readonly material: Material;
   readonly qty: number;
   readonly date: string;
+  /** The depot it leaves or comes to; default the material's own. */
+  readonly warehouse?: WarehouseId;
 };
+type Taken = { readonly lotId: string | null; readonly quantity: number };
 
 type Stockroom = {
-  readonly warehouse: () => WarehouseId;
+  /** The first depot: a place has it from the start. */
+  readonly main: () => WarehouseId;
+  /** A depot by its id, refused when there is none. */
+  readonly place: (id: string, field?: string) => WarehouseId;
+  /** How many depots there are: with one, nobody is asked which. */
+  readonly hasPlaces: () => boolean;
   readonly material: (id: string, field?: string) => Material;
-  readonly onHand: (material: Material) => number;
+  /** How much there is of it, in one depot or in all. */
+  readonly onHand: (material: Material, warehouse?: WarehouseId) => number;
   /** What a quantity of it is worth, in kuruş. */
   readonly worth: (material: Material, qty: number) => number;
   /** What a dish takes: nobody waits for the records, but nothing past its day is used. */
@@ -58,10 +69,19 @@ type Stockroom = {
   /** What is thrown away or sent back: only what is there. */
   readonly takeOut: (
     leaving: Leaving & {
-      readonly kind: "count_shortage" | "purchase_return" | "scrap";
+      readonly kind:
+        "count_shortage" | "purchase_return" | "scrap" | "transfer_out";
       readonly lotId?: string | null;
       readonly reasonId?: string | null;
       readonly note?: string;
+    }
+  ) => readonly Taken[];
+  /** Carries a quantity from one depot to another, lot by lot. */
+  readonly move: (
+    leaving: Leaving & {
+      readonly to: WarehouseId;
+      readonly lotId: string | null;
+      readonly note: string;
     }
   ) => void;
   /** Sets what the records say to what is there, by its difference. */
@@ -79,12 +99,19 @@ const createStockroom = (
     services: { stock },
   }: { readonly clock: CompanyClock; readonly services: RestaurantServices }
 ): Stockroom => {
-  const warehouse = (): WarehouseId =>
+  const main = (): WarehouseId =>
     stock.warehouses.list()[0]?.id ??
     stock.warehouses.save({ id: null, code: "DEPO", name: "Depo" });
+  const place: Stockroom["place"] = (id, field = "warehouse") => {
+    const found = stock.warehouses.get(id as WarehouseId);
+    if (found === null || found.virtualKind !== null)
+      throw restaurantError("NOT_FOUND", "Depo bulunamadı.", field);
+    return found.id;
+  };
   const row = db.prepare(
     `SELECT p.id AS id, v.id AS variant, p.name AS name, u.symbol AS unit, f.is_made AS isMade,
-        p.tracking = 'lot' AS expires, v.purchase_price AS price
+        p.tracking = 'lot' AS expires, v.purchase_price AS price,
+        f.warehouse_id AS warehouse
       FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
       JOIN product_unit u ON u.id = p.base_unit_id
       JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
@@ -92,39 +119,52 @@ const createStockroom = (
   );
   const material: Stockroom["material"] = (id, field = "material") => {
     const found = row.get(id) as
-      | (Omit<Material, "cost" | "expires" | "isMade"> & {
+      | (Omit<Material, "cost" | "expires" | "isMade" | "warehouse"> & {
           expires: number;
           isMade: number;
           price: number | null;
+          warehouse: WarehouseId | null;
         })
       | undefined;
     if (found === undefined)
       throw restaurantError("NOT_FOUND", "Malzeme bulunamadı.", field);
-    const { expires, isMade, price, ...rest } = found;
+    const { expires, isMade, price, warehouse, ...rest } = found;
     return {
       ...rest,
       expires: expires === 1,
       isMade: isMade === 1,
       // What was bought says what it costs; before that the card does.
       cost: stock.averageCost(rest.variant) || (price ?? 0),
+      warehouse: warehouse ?? main(),
     };
   };
-  const onHand = ({ variant }: Material): number => stock.onHand(variant);
+  const onHand: Stockroom["onHand"] = ({ variant }, warehouse) =>
+    warehouse === undefined
+      ? stock.onHand(variant)
+      : stock.available(variant, warehouse);
   const allocate = (
-    { variant }: Material,
-    qty: number,
+    {
+      material: { variant, warehouse: own },
+      qty,
+      warehouse = own,
+    }: Pick<Leaving, "material" | "qty" | "warehouse">,
     how: { readonly returning?: boolean; readonly lotId?: string | null }
   ) =>
     stock.allocate({
       variantId: variant,
-      warehouseId: warehouse(),
+      warehouseId: warehouse,
       quantity: qty as Qty4,
       today: clock.today(),
       ...(how as { returning?: boolean; lotId?: LotId | null }),
     });
-  const base = ({ date, material: { variant }, qty }: Leaving) => ({
+  const base = ({
+    date,
+    material: { variant, warehouse: own },
+    qty,
+    warehouse = own,
+  }: Leaving) => ({
     variantId: variant,
-    warehouseId: warehouse(),
+    warehouseId: warehouse,
     quantity: qty as Qty4,
     date,
   });
@@ -135,8 +175,8 @@ const createStockroom = (
     reasonId = null,
     ...leaving
   }) => {
-    const { material: item, qty, source } = leaving;
-    const held = allocate(item, qty, { returning: true, lotId });
+    const { material: item, source } = leaving;
+    const held = allocate(leaving, { returning: true, lotId });
     if (held.missing > 0)
       throw restaurantError(
         "INVALID",
@@ -154,16 +194,19 @@ const createStockroom = (
         reasonId: reasonId as ReasonId | null,
       }))
     );
+    return held.parts;
   };
   return {
-    warehouse,
+    main,
+    place,
+    hasPlaces: () => stock.warehouses.list().length > 1,
     material,
     onHand,
     worth: ({ cost }, qty) => worthOf(qty, cost),
     use: (leaving) => {
       const { material: item, qty, source } = leaving;
       const parts = item.expires
-        ? allocate(item, qty, {})
+        ? allocate(leaving, {})
         : { parts: [{ lotId: null, quantity: qty }], missing: 0 };
       const ids = stock.post(
         source,
@@ -213,6 +256,20 @@ const createStockroom = (
       ]);
     },
     takeOut,
+    move: ({ note, to, ...leaving }) => {
+      const parts = takeOut({ ...leaving, kind: "transfer_out", note });
+      stock.post(
+        leaving.source,
+        parts.map(({ lotId, quantity }) => ({
+          ...base({ ...leaving, qty: quantity, warehouse: to }),
+          lotId: lotId as LotId | null,
+          direction: 1,
+          kind: "transfer_in",
+          unitCost: leaving.material.cost as Price4,
+          note,
+        }))
+      );
+    },
     correct: ({ note = "", ...leaving }) => {
       const { material: item, qty: difference, source } = leaving;
       if (difference === 0) return;

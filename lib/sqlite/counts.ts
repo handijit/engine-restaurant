@@ -1,5 +1,6 @@
 import { createStore } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
+import type { WarehouseId } from "@handijitcom/domain-stock";
 import type { CompanyClock } from "@handijitcom/engine-kit/sqlite";
 import { omit, restaurantError } from "@handijitcom/engine-restaurant";
 import type {
@@ -18,6 +19,7 @@ const COUNT_SOURCE = "restaurant.count";
 type CountRow = {
   readonly id: string;
   readonly version: number;
+  readonly warehouse_id: WarehouseId;
   readonly status: CountStatus;
   readonly started_at: string;
   readonly posted_at: string | null;
@@ -32,8 +34,8 @@ type LineRow = {
 };
 
 type Counts = {
-  /** Starts a count, or goes on with the one that is open. */
-  readonly start: () => string;
+  /** Starts a depot's count, or goes on with the one that is open there. */
+  readonly start: (warehouse: string | null) => string;
   /** Writes how much there is of a material now; null takes it out of the count. */
   readonly set: (
     count: string,
@@ -87,20 +89,22 @@ const createCounts = (
     const counted = new Map(
       linesOf(id).map((line) => [line.material_id, line])
     );
-    // An open count asks for every material in use; a finished one shows what was counted.
+    // An open count asks for every material kept there; a finished one shows what was counted.
     const materials = db
       .prepare(
         `SELECT p.id AS id, p.name AS name, u.symbol AS unit, p.status AS status,
+            COALESCE(f.warehouse_id, ?2) = ?1 AS isKept,
             (SELECT b.code FROM product_barcode b WHERE b.variant_id = v.id AND b.deleted_at IS NULL
               ORDER BY b.created_at, b.id LIMIT 1) AS barcode, COALESCE(t.quantity, 0) AS stock
           FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
           JOIN product_unit u ON u.id = p.base_unit_id
           JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
-          LEFT JOIN stock_item_total t ON t.variant_id = v.id
+          LEFT JOIN stock_summary t ON t.variant_id = v.id AND t.warehouse_id = ?1
           WHERE f.is_made = 0 AND f.deleted_at IS NULL AND p.deleted_at IS NULL ORDER BY p.name_sort, p.id`
       )
-      .all() as {
+      .all(count.warehouse_id, stockroom.main()) as {
       id: string;
+      isKept: number;
       name: string;
       unit: string;
       status: string;
@@ -108,10 +112,10 @@ const createCounts = (
       stock: number;
     }[];
     const rows = materials.flatMap(
-      ({ status, stock: held, ...material }): CountDetail["lines"] => {
+      ({ isKept, status, stock: held, ...material }): CountDetail["lines"] => {
         const line = counted.get(material.id);
         if (line === undefined)
-          return isOpen && status === "active"
+          return isOpen && status === "active" && (isKept === 1 || held !== 0)
             ? [
                 {
                   ...material,
@@ -142,6 +146,13 @@ const createCounts = (
     return {
       id,
       status: count.status,
+      place: stockroom.hasPlaces()
+        ? (
+            db
+              .prepare("SELECT name FROM stock_warehouse WHERE id = ?")
+              .get(count.warehouse_id) as { name: string }
+          ).name
+        : null,
       startedAt: count.started_at,
       postedAt: count.posted_at,
       counted: counted.size,
@@ -152,11 +163,18 @@ const createCounts = (
   };
   return {
     detail,
-    start: () =>
-      store.list({ where: "status = 'open'", params: [] })[0]?.id ??
-      store.insert({ started_at: clock.now() }).id,
+    start: (asked) => {
+      const warehouse_id =
+        asked === null ? stockroom.main() : stockroom.place(asked);
+      return (
+        store.list({
+          where: "status = 'open' AND warehouse_id = ?",
+          params: [warehouse_id],
+        })[0]?.id ?? store.insert({ warehouse_id, started_at: clock.now() }).id
+      );
+    },
     set: (count, id, counted) => {
-      openOne(count);
+      const { warehouse_id } = openOne(count);
       const [line] = lines.list({
         where: "count_id = ? AND material_id = ?",
         params: [count, id],
@@ -168,7 +186,7 @@ const createCounts = (
       const material = stockroom.material(id);
       needBought(material);
       const values = {
-        expected: stockroom.onHand(material),
+        expected: stockroom.onHand(material, warehouse_id),
         counted,
         unit_cost: material.cost,
         at: clock.now(),
@@ -178,7 +196,7 @@ const createCounts = (
       else lines.update(line.id, line.version, values);
     },
     post: (id) => {
-      const { version } = openOne(id);
+      const { version, warehouse_id } = openOne(id);
       const rows = linesOf(id);
       if (rows.length === 0)
         throw restaurantError("CONFLICT", "Önce en az bir malzeme sayın.");
@@ -188,6 +206,7 @@ const createCounts = (
           material: stockroom.material(material_id),
           qty: counted - expected,
           date: clock.today(),
+          warehouse: warehouse_id,
         });
       store.update(id, version, {
         status: "posted",

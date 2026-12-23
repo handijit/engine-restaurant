@@ -27,6 +27,7 @@ import {
   FormGrid,
   FormGridItem,
   Input,
+  Select,
   StatusBadge,
   UISize,
   UIVariant,
@@ -47,6 +48,7 @@ import type { Page } from "../kit";
 import type { Route } from "../routes";
 import { QtyInput } from "../stock/fields";
 import type { MaterialRow } from "../stock/fields";
+import { PlaceField } from "../stock/places";
 import { RecipeTab } from "../stock/recipe-tab";
 
 /** The two cards of a material's page, each with the dialog that changes it. */
@@ -59,6 +61,7 @@ const CARDS = {
       "is_made",
       "critical",
       "expires",
+      "warehouse",
       "barcode",
       "active",
     ],
@@ -75,6 +78,13 @@ type DialogProps = {
   readonly onDone: () => void;
   readonly onClose: () => void;
 };
+
+/** The depots of a material, each with what stands there. */
+const placeOptions = ({ places, unit }: MaterialDetail) =>
+  places.map(({ id, name, qty }) => ({
+    id,
+    label: `${name}, ${qtyText(qty, unit)}`,
+  }));
 
 const NoteField = ({
   onChange,
@@ -99,10 +109,11 @@ const NoteField = ({
 
 /** Fire yaz: what is thrown away, why, and of which date when it has some. */
 const WasteDialog = ({
-  material: { id, lots, name, stock, unit },
+  material,
   onClose,
   onDone,
 }: DialogProps): ReactElement => {
+  const { id, lots: all, name, places, stock, unit } = material;
   const { call } = useEngine();
   const write = useWrite();
   const reasons = useLoad(
@@ -112,7 +123,12 @@ const WasteDialog = ({
   const [qty, setQty] = useState<number | null>(null);
   const [reason, setReason] = useState<string | null>(null);
   // What is out of date is what is thrown away most.
-  const [lot, setLot] = useState(lots[0]?.id ?? null);
+  const [place, setPlace] = useState(all[0]?.placeId ?? places[0]?.id ?? null);
+  const [picked, setLot] = useState(all[0]?.id ?? null);
+  const lots = all.filter(({ placeId }) => placeId === place);
+  const lot = lots.some((one) => one.id === picked)
+    ? picked
+    : (lots[0]?.id ?? null);
   const [note, setNote] = useState("");
   return (
     <ActionDialog
@@ -132,7 +148,7 @@ const WasteDialog = ({
       onSubmit={async () => {
         await write(
           "inventory.waste",
-          { material: id, qty, reason, lot, note },
+          { material: id, qty, reason, lot, warehouse: place, note },
           { done: "Fire yazıldı." }
         );
         onDone();
@@ -152,6 +168,12 @@ const WasteDialog = ({
               )}
             </Field>
           </FormGridItem>
+          <PlaceField
+            label="Hangi depodan"
+            options={placeOptions(material)}
+            value={place}
+            onChange={setPlace}
+          />
           {lots.length > 0 && (
             <FormGridItem span={12}>
               <Field label="Son kullanma tarihi">
@@ -195,17 +217,20 @@ const WasteDialog = ({
 
 /** Stok düzelt: how much there really is of one material. */
 const AdjustDialog = ({
-  material: { id, name, stock, unit },
+  material,
   onClose,
   onDone,
 }: DialogProps): ReactElement => {
+  const { id, name, places, stock, unit } = material;
   const write = useWrite();
+  const [place, setPlace] = useState(places[0]?.id ?? null);
+  const held = places.find((one) => one.id === place)?.qty ?? stock;
   const [there, setThere] = useState<number | null>(null);
   const [note, setNote] = useState("");
   return (
     <ActionDialog
       title="Stok düzelt"
-      description={`${name}, kayıtlı stok ${qtyText(stock, unit)}`}
+      description={`${name}, kayıtlı stok ${qtyText(held, unit)}`}
       submitLabel="Düzelt"
       fields={["stock"]}
       isDirty={there !== null || note !== ""}
@@ -214,7 +239,7 @@ const AdjustDialog = ({
       onSubmit={async () => {
         await write(
           "inventory.adjust",
-          { material: id, stock: there, note },
+          { material: id, stock: there, warehouse: place, note },
           { done: "Stok düzeltildi." }
         );
         onDone();
@@ -222,6 +247,12 @@ const AdjustDialog = ({
     >
       {(problem) => (
         <>
+          <PlaceField
+            label="Hangi depoda"
+            options={placeOptions(material)}
+            value={place}
+            onChange={setPlace}
+          />
           <FormGridItem span={12}>
             <Field
               label="Eldeki miktar"
@@ -246,13 +277,94 @@ const AdjustDialog = ({
   );
 };
 
+/** Depolar arası aktar: a quantity carried from one depot to another. */
+const TransferDialog = ({
+  material,
+  onClose,
+  onDone,
+}: DialogProps): ReactElement => {
+  const { id, name, places, unit } = material;
+  const write = useWrite();
+  const full = places.toSorted((one, other) => other.qty - one.qty);
+  const [from, setFrom] = useState(full[0]?.id ?? "");
+  const [asked, setTo] = useState<string | null>(null);
+  const targets = places.filter((one) => one.id !== from);
+  const to = targets.some((one) => one.id === asked)
+    ? asked
+    : (targets[0]?.id ?? null);
+  const [qty, setQty] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  return (
+    <ActionDialog
+      title="Depolar arası aktar"
+      description={name}
+      submitLabel="Aktar"
+      fields={["qty", "from", "to"]}
+      isDirty={qty !== null || note !== ""}
+      missing={(qty ?? 0) === 0 ? "Aktarılan miktarı yazın." : undefined}
+      onClose={onClose}
+      onSubmit={async () => {
+        await write(
+          "inventory.transfer",
+          { material: id, from, to, qty, note },
+          { done: "Malzeme aktarıldı." }
+        );
+        onDone();
+      }}
+    >
+      {(problem) => (
+        <>
+          <PlaceField
+            label="Nereden"
+            options={placeOptions(material)}
+            value={from}
+            onChange={setFrom}
+            error={problem("from")}
+          />
+          <FormGridItem span={12}>
+            <Field label="Nereye" isRequired error={problem("to")}>
+              {(control) => (
+                <Select
+                  {...control}
+                  label="Nereye"
+                  options={targets.map((one) => ({
+                    value: one.id,
+                    label: one.name,
+                  }))}
+                  value={to ?? ""}
+                  onChange={setTo}
+                />
+              )}
+            </Field>
+          </FormGridItem>
+          <FormGridItem span={12}>
+            <Field label="Miktar" isRequired error={problem("qty")}>
+              {(control) => (
+                <QtyInput
+                  {...control}
+                  unit={unit}
+                  value={qty}
+                  onChange={setQty}
+                />
+              )}
+            </Field>
+          </FormGridItem>
+          <NoteField value={note} onChange={setNote} />
+        </>
+      )}
+    </ActionDialog>
+  );
+};
+
 const Movements = ({
+  hasPlaces,
   material,
   onChanged,
   unit,
 }: {
   readonly material: string;
   readonly unit: string;
+  readonly hasPlaces: boolean;
   readonly onChanged: () => void;
 }): ReactElement => {
   const { call } = useEngine();
@@ -295,12 +407,13 @@ const Movements = ({
             key: "label",
             label: "Hareket",
             isAlwaysVisible: true,
-            render: ({ expiresOn, label, note }) => (
+            render: ({ expiresOn, label, note, place }) => (
               <div className="restaurant-cell">
                 <span>{label}</span>
-                {(note !== "" || expiresOn !== null) && (
+                {(note !== "" || expiresOn !== null || hasPlaces) && (
                   <span>
                     {[
+                      hasPlaces ? place : "",
                       note,
                       expiresOn === null
                         ? ""
@@ -354,7 +467,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
   const navigation = useNavigation<Route>();
   const run = useRun();
   const [dialog, setDialog] = useState<
-    Card | "adjust" | "remove" | "waste" | null
+    Card | "adjust" | "remove" | "transfer" | "waste" | null
   >(null);
   const load = useLoad(async () => {
     const [card, detail] = await Promise.all([
@@ -380,7 +493,8 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
       />
     );
   const { card, detail } = load.data;
-  const { isMade, lots, unit, usedIn } = detail;
+  const { isMade, lots, places, unit, usedIn } = detail;
+  const hasPlaces = places.length > 1;
   const state = STOCK_STATES.find(({ value }) => value === card.state);
   const editOf = (name: Card): ReactElement => (
     <WriteButton
@@ -436,6 +550,16 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                   onSelect: () => setDialog("waste"),
                 },
               ]),
+          ...(hasPlaces
+            ? [
+                {
+                  id: "transfer",
+                  label: "Depolar arası aktar",
+                  isWrite: true,
+                  onSelect: () => setDialog("transfer"),
+                },
+              ]
+            : []),
           {
             id: "remove",
             label: "Sil",
@@ -508,19 +632,48 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                     </FormGrid>
                   </ContentCard>
                 )}
+                {hasPlaces && (
+                  <TableCard title="Depolar">
+                    <DataTable<MaterialDetail["places"][number]>
+                      label="Depolar"
+                      rows={[...places]}
+                      getRowKey={(place) => place.id}
+                      columns={[
+                        {
+                          key: "name",
+                          label: "Depo",
+                          isAlwaysVisible: true,
+                          render: ({ name }) => name,
+                        },
+                        {
+                          key: "qty",
+                          label: "Miktar",
+                          isNumeric: true,
+                          isAlwaysVisible: true,
+                          render: ({ qty }) => qtyText(qty, unit),
+                        },
+                      ]}
+                    />
+                  </TableCard>
+                )}
                 {lots.length > 0 && (
                   <TableCard title="Son kullanma tarihleri">
                     <DataTable<Lot>
                       label="Son kullanma tarihleri"
                       rows={[...lots]}
-                      getRowKey={(lot) => String(lot.id)}
+                      getRowKey={(lot) => `${lot.id}:${lot.placeId}`}
                       columns={[
                         {
                           key: "day",
                           label: "Son kullanma tarihi",
                           isAlwaysVisible: true,
-                          render: ({ expiresOn }) =>
-                            formatDate(expiresOn as string),
+                          render: ({ expiresOn, place }) =>
+                            [
+                              formatDate(expiresOn as string),
+                              hasPlaces ? place : "",
+                            ]
+                              .filter(Boolean)
+                              .join(", "),
                         },
                         {
                           key: "qty",
@@ -589,9 +742,10 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                 content: (
                   <Movements
                     // A correction written from here is a movement too.
-                    key={detail.stock / ONE}
+                    key={places.map(({ qty }) => qty / ONE).join()}
                     material={id}
                     unit={unit}
+                    hasPlaces={hasPlaces}
                     onChanged={load.reload}
                   />
                 ),
@@ -603,13 +757,22 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
           record="material"
           title={CARDS[dialog].title}
           row={card}
-          fields={CARDS[dialog].fields}
+          fields={CARDS[dialog].fields.filter(
+            (field) => field !== "warehouse" || hasPlaces
+          )}
           onClose={close}
           onSaved={changed}
         />
       )}
       {dialog === "waste" && (
         <WasteDialog material={detail} onClose={close} onDone={load.reload} />
+      )}
+      {dialog === "transfer" && (
+        <TransferDialog
+          material={detail}
+          onClose={close}
+          onDone={load.reload}
+        />
       )}
       {dialog === "adjust" && (
         <AdjustDialog material={detail} onClose={close} onDone={load.reload} />
