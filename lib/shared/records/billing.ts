@@ -36,7 +36,7 @@ const TENDER = defineRecord({
       min: 0,
       max: 10_000,
       default: 0,
-      help: "Bankanın ya da kart firmasının kestiği oran.",
+      help: "Bankanın ya da ödeme firmasının kestiği oran.",
     },
     opens_drawer: {
       kind: "boolean",

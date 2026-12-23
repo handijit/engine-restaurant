@@ -245,7 +245,7 @@ describe("the money's edges", () => {
         payment: payment?.id,
         reason: "x",
       })
-    ).toMatch(/Hesap kapanmış/);
+    ).toMatch(/Sipariş kapanmış/);
     expect(
       said(venue, "billing.payment.correct", {
         payment: payment?.id,
@@ -397,7 +397,7 @@ describe("the money's edges", () => {
         id: supplier.id,
         version: venue.rows("party.contact")[0]?.version,
       })
-    ).toMatch(/hesap hareketi var/);
+    ).toMatch(/borç hareketi var/);
     const tenders = venue.rows("treasury.tender");
     const drop = (kind: string) => {
       const row = tenders.find((each) => each["kind"] === kind);
@@ -495,7 +495,7 @@ describe("the money's edges", () => {
       name: "Yıldız İnşaat",
       moves: [
         { label: "Sipariş", count: 1 },
-        { label: "Hesap hareketi", count: 1 },
+        { label: "Borç hareketi", count: 1 },
       ],
       balance: 100 * TL,
       after: 400 * TL,
@@ -506,7 +506,7 @@ describe("the money's edges", () => {
       version: twin.version,
     });
     expect(said(venue, "party.duplicates.merge", merge(twin.id, twin.id))).toBe(
-      "İki ayrı kart seçin."
+      "İki ayrı kayıt seçin."
     );
     expect(said(venue, "party.duplicates.merge", merge(twin.id, "yok"))).toBe(
       "Müşteri bulunamadı."

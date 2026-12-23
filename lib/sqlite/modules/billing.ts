@@ -375,7 +375,10 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
               "contact"
             );
           if (invoiceOf(order, SALES_INVOICE) !== null)
-            throw restaurantError("CONFLICT", "Bu hesabın faturası zaten var.");
+            throw restaurantError(
+              "CONFLICT",
+              "Bu siparişin faturası zaten var."
+            );
           const lines = invoiceLines(view);
           if (lines.length === 0)
             throw restaurantError(
@@ -410,7 +413,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
           if (invoice === null || invoice.finalizedAt === null)
             throw restaurantError(
               "WRONG_STATUS",
-              "İade edilen hesabın kesilmiş faturası yok."
+              "İade edilen siparişin kesilmiş faturası yok."
             );
           if ((closedAt as string) < invoice.createdAt)
             throw restaurantError(

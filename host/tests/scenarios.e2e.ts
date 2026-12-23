@@ -367,7 +367,7 @@ scenario(
     await button(page, "Ödeme al").click();
     expect(await slowDown(app)).toBeGreaterThan(0);
     await button(dialog(page), "Ödemeyi al").click();
-    await said(page, "Ödeme alındı, hesap kapandı.");
+    await said(page, "Ödeme alındı, sipariş kapandı.");
     await menu(page, "Stok");
     await at(page, "Stok");
     await page.waitForTimeout(1_200);
@@ -387,7 +387,7 @@ scenario(
     await said(page, "Mutfağa gönderildi.");
     await button(page, "Ödeme al").click();
     await button(dialog(page), "Ödemeyi al").dblclick({ delay: 40 });
-    await said(page, "Ödeme alındı, hesap kapandı.");
+    await said(page, "Ödeme alındı, sipariş kapandı.");
     await menu(page, "Kasa");
     await tab(page, /^Kasa hareketleri/);
     await expect(

@@ -60,7 +60,7 @@ describe("a stamp card", () => {
     place.call("orders.update", { order: next.id, contactId: place.guest.id });
     expect(
       place.refused("loyalty.redeem", redeem({ product: place.cake.id }))
-    ).toBe("Bu kartın ödülü Filtre kahve.");
+    ).toBe("Bu damgaların ödülü Filtre kahve.");
     const { order } = place.call<OrderAnswer>("loyalty.redeem", redeem());
     expect(order.lines[1]).toMatchObject({
       name: "Filtre kahve",
@@ -77,7 +77,7 @@ describe("a stamp card", () => {
       ],
     });
     expect(place.refused("loyalty.redeem", redeem())).toBe(
-      "Kart henüz dolmadı."
+      "Damgalar henüz tamamlanmadı."
     );
     // The gift is taken off the order: the card is full again.
     place.call("orders.line.drop", { line: order.lines[1]?.id });

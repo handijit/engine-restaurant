@@ -30,9 +30,9 @@ const orderPanel = first(".restaurant-order");
 /** What each menu item is for, as the general tour tells it. */
 const ABOUT: Readonly<Record<MenuItemId, string>> = {
   today:
-    "Açık hesaplar, bekleyen işler ve günün satışı burada. Bir kutuya basınca listesi açılır.",
+    "Açık siparişler, bekleyen işler ve günün satışı burada. Bir kutuya basınca listesi açılır.",
   tables:
-    "Salonunuzun planı. Masaya basınca hesabı açılır; rengi yemeğin hazır olduğunu ya da hesap istendiğini gösterir.",
+    "Salonunuzun planı. Masaya basınca siparişi açılır; rengi yemeğin hazır olduğunu ya da ödeme istendiğini gösterir.",
   sale: "Masasız sipariş buradan alınır. Mutfak ekranı da buradadır.",
   delivery:
     "Adrese giden ve müşterinin gelip aldığı siparişler, kuryeler ve kuryedeki para.",
@@ -64,7 +64,7 @@ const toursOf = ({
         target: firstTable,
         title: "Masayı seçin",
         content:
-          "Masaya basın; hesabı açılır. Boş masanın hesabı ilk ürünle birlikte başlar.",
+          "Masaya basın; siparişi açılır. Boş masanın siparişi ilk ürünle birlikte başlar.",
         route: { view: "tables" },
         animation: CLICK,
       }
@@ -130,8 +130,8 @@ const toursOf = ({
     },
     {
       id: "pay",
-      title: "Ödeme alın, hesabı bölün",
-      summary: "Nakit, kart, veresiye ve bahşiş.",
+      title: "Ödeme alın ve bölün",
+      summary: "Nakit, kredi kartı, veresiye ve bahşiş.",
       steps: [
         {
           id: "pay",
@@ -145,9 +145,9 @@ const toursOf = ({
         {
           id: "split",
           target: orderPanel,
-          title: "Hesabı bölün",
+          title: "Ödemeyi bölün",
           content:
-            "Ödeme penceresinde Kişiye göre tutarı eşit böler, Ürüne göre yalnız seçtiklerinizi alır. Kalan varsa hesap açık kalır. Bahşişi kendi kutusuna yazın.",
+            "Ödeme penceresinde Kişiye göre tutarı eşit böler, Ürüne göre yalnız seçtiklerinizi alır. Kalan varsa sipariş açık kalır. Bahşişi kendi kutusuna yazın.",
           route: { view: "sale" },
           animation: TYPE,
         },
@@ -202,7 +202,7 @@ const toursOf = ({
         {
           id: "rule",
           target: tab("Damga kartları"),
-          title: "Kartı tanımlayın",
+          title: "Damgayı tanımlayın",
           content:
             "Kaç damgada hangi ürünün hediye olduğunu buraya yazın: 9 kahveye 1 kahve gibi.",
           route: { view: "campaigns", tab: "stamps" },
@@ -213,7 +213,7 @@ const toursOf = ({
           target: orderPanel,
           title: "Müşteriyi seçin",
           content:
-            "Siparişin üstündeki üç noktadan müşteriyi seçin; ödeme alınınca damgası işlenir. Kart dolunca Ödülü ekle düğmesi çıkar.",
+            "Siparişin üstündeki üç noktadan müşteriyi seçin; ödeme alınınca damgası işlenir. Damgalar tamamlanınca Ödülü ekle düğmesi çıkar.",
           route: { view: "sale" },
           animation: CLICK,
         },
@@ -285,7 +285,7 @@ const toursOf = ({
           target: tab("Gün"),
           title: "Geldiler, masayı aç",
           content:
-            "Geldiklerinde satırın İşlemler düğmesinden ya da masanın ekranından hesabı açarsınız.",
+            "Geldiklerinde satırın İşlemler düğmesinden ya da masanın ekranından siparişi açarsınız.",
           route: { view: "reservations" },
           animation: CLICK,
         },
@@ -388,7 +388,7 @@ const toursOf = ({
           target: action("Gün sonu yap"),
           title: "Gün sonu",
           content:
-            "Açık hesap ve teslim edilmemiş paket kalmışken gün kapanmaz; önce onları gösterir. Sonra kasadaki parayı sayıp yazın.",
+            "Açık sipariş ve teslim edilmemiş paket kalmışken gün kapanmaz; önce onları gösterir. Sonra kasadaki parayı sayıp yazın.",
           route: { view: "cash", tab: "day-end" },
           animation: TYPE,
         },

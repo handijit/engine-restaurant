@@ -166,7 +166,7 @@ const FEE_SORT = 100_000;
 const NO_OFF = Object.freeze({ discount: 0, campaign_amount: 0 });
 const NOT_FOUND = "Adisyon bulunamadı.";
 const CLOSED = "Adisyon kapanmış; değiştirilemez.";
-const LEAVES = "Paket sipariş masaya ya da başka hesaba taşınmaz.";
+const LEAVES = "Paket sipariş masaya ya da başka siparişe taşınmaz.";
 
 /** The order's money and its way: every change of an order and its lines is made here. */
 const createOrders = (
@@ -404,7 +404,7 @@ const createOrders = (
     if (openOn(table) !== null)
       throw restaurantError(
         "CONFLICT",
-        "Bu masada açık adisyon var. İkisini tek hesap yapmak için “Birleştir”i kullanın.",
+        "Bu masada açık adisyon var. İkisini bir yapmak için “Birleştir”i kullanın.",
         "table"
       );
     seats.insert({ order_id: order, table_id: table, joined_at: now() });
@@ -812,7 +812,7 @@ const createOrders = (
     if (view(fromId).paid !== 0)
       throw restaurantError(
         "CONFLICT",
-        "Ödeme alınmış hesap başka hesaba eklenmez. Ötekini bu hesaba ekleyin ya da ödemeyi geri alın."
+        "Ödeme alınmış sipariş başka siparişe eklenmez. Ötekini bu siparişe ekleyin ya da ödemeyi geri alın."
       );
     const before = headOf(fromId);
     const at = now();
@@ -1290,7 +1290,7 @@ const createOrders = (
       if (order.status !== "paid" || order.refund_of_id !== null)
         throw restaurantError(
           "WRONG_STATUS",
-          "Yalnız ödenmiş hesap iade edilir."
+          "Yalnız ödenmiş sipariş iade edilir."
         );
       const reason = audit.reasonOf("refund", given);
       const at = now();

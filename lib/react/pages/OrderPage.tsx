@@ -475,7 +475,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
       {dialog?.kind === "reverse" && (
         <ReasonDialog
           title="Ödemeyi geri al"
-          description={`${dialog.payment.tender}, ${moneyText(dialog.payment.amount)}. Tutar yeniden hesaba yazılır.`}
+          description={`${dialog.payment.tender}, ${moneyText(dialog.payment.amount)}. Tutar yeniden ödenecek olur.`}
           submitLabel="Geri al"
           onClose={close}
           onSubmit={async (reason) => {

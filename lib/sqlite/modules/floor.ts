@@ -41,7 +41,7 @@ const refuseWhileTaken = (
   if (open !== undefined)
     throw restaurantError(
       "CONFLICT",
-      `${open.name}: açık adisyon var; önce hesabı kapatın.`
+      `${open.name}: açık adisyon var; önce ödemesini alın.`
     );
   // A guest who is late today is still expected.
   const kept = data.db

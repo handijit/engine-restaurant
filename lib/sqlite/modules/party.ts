@@ -43,7 +43,7 @@ import type { RestaurantWorld } from "../world";
 /** What keeps the card it names, by what the user knows it as. */
 const PAPERS = [
   {
-    name: "hesap hareketi",
+    name: "borç hareketi",
     sql: `SELECT 1 FROM party_movement m JOIN party_account a ON a.id = m.account_id
       WHERE a.contact_id = ?`,
   },
@@ -84,7 +84,7 @@ const MOVED = [
     sql: "SELECT COUNT(*) AS count FROM restaurant_reservation WHERE contact_id = ? AND deleted_at IS NULL",
   },
   {
-    label: "Hesap hareketi",
+    label: "Borç hareketi",
     sql: `SELECT COUNT(*) AS count FROM party_movement m JOIN party_account a ON a.id = m.account_id
       WHERE a.contact_id = ?`,
   },
@@ -179,7 +179,7 @@ const contactService = ({
       if (used !== undefined)
         throw restaurantError(
           "WRONG_STATUS",
-          `Bu kart silinemez: üzerinde ${used.name} var.`
+          `Bu kayıt silinemez: üzerinde ${used.name} var.`
         );
       cards.remove(row, previous);
     },
@@ -380,7 +380,7 @@ const partyModule = (
         write: true,
         run: ({ keep, merge, version }) => {
           if (keep === merge)
-            throw restaurantError("INVALID", "İki ayrı kart seçin.", "merge");
+            throw restaurantError("INVALID", "İki ayrı kayıt seçin.", "merge");
           need(keep);
           need(merge);
           cards.merge({

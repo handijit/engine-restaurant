@@ -60,7 +60,7 @@ const helpOf = (
         </p>
         <p>
           Klavyeden: F2 satış, F3 paket servis, F6 masalar, F5 siparişi gönder,
-          F8 hesap yazdır, F4 ödeme al, F9 kasa. Ctrl+K müşteriyi, ürünü, masayı
+          F8 Hesap dökümü, F4 ödeme al, F9 kasa. Ctrl+K müşteriyi, ürünü, masayı
           ve sipariş numarasını bulur.
         </p>
         <p>
@@ -94,15 +94,16 @@ const helpOf = (
   },
   {
     id: "pay",
-    title: "Ödeme almak ve hesabı bölmek",
-    summary: "Nakit, kart, veresiye, para üstü, bahşiş ve bölünmüş hesap.",
+    title: "Ödeme almak ve bölmek",
+    summary:
+      "Nakit, kredi kartı, veresiye, para üstü, bahşiş ve bölünen ödeme.",
     body: (
       <>
         <p>
           Siparişin altındaki “Ödeme al” kalan tutarın tamamını ilk ödeme
           türüyle önerir. Müşteri 200 TL verdiyse 200 yazın; para üstünü program
           söyler. “Kişiye göre” tutarı eşit böler, “Ürüne göre” yalnız
-          seçtiğiniz ürünleri alır. Kalan varsa hesap açık kalır.
+          seçtiğiniz ürünleri alır. Kalan varsa sipariş açık kalır.
         </p>
         <p>
           Bahşişi ödemenin altındaki kutuya yazın. Bahşiş ciroya girmez; Kasa
@@ -114,7 +115,7 @@ const helpOf = (
           müşterinin sayfasında durur, “Tahsil et” ile kapanır.
         </p>
         <p>
-          Programın bastığı hesap dökümü ve ödeme fişi mali belge değildir;
+          Programın bastığı “Hesap dökümü” ve ödeme fişi mali belge değildir;
           satışın fişini yazar kasanızdan verin.
         </p>
       </>
@@ -138,7 +139,7 @@ const helpOf = (
     body: (
       <>
         <p>
-          Kasa’da siparişe tıklayın. Kart yerine nakit yazıldıysa Ödemeler
+          Kasa’da siparişe tıklayın. Ödeme türü yanlış yazıldıysa Ödemeler
           sekmesinde “Türünü düzelt” deyin; bu, günün sonu alınana kadar
           yapılabilir.
         </p>
@@ -205,7 +206,7 @@ const helpOf = (
   {
     id: "claims",
     title: "Kartla alınan paranın bankaya yatması",
-    summary: "Bekleyen kart ve yemek kartı alacakları, kesilen komisyon.",
+    summary: "Bekleyen banka ve Yemek kartı alacakları, kesilen komisyon.",
     body: (
       <p>
         Kartla alınan ödeme bankaya yatana kadar Kasa &gt; Kart alacakları’nda
@@ -220,7 +221,7 @@ const helpOf = (
   {
     id: "people",
     title: "Müşteri borçlarını izlemek",
-    summary: "Borçlular, hesap dökümü, tahsilat ve ödeme tarihi.",
+    summary: "Borçlular, Hesap dökümü, tahsilat ve ödeme tarihi.",
     body: (
       <p>
         Müşteriler &gt; Borçlular borcu olanları gösterir. Kişiye tıklayınca
@@ -546,8 +547,8 @@ const helpOf = (
       <p>
         Kampanyalar &gt; Yeni kampanya’da indirimi, ürünleri, günleri ve
         saatleri yazın. Siparişte kendiliğinden uygulanır; bir ürüne en çok
-        indirim sağlayan tek kampanya işler. Saati içinde eklenen ürün, hesap
-        sonra ödense de kampanyalı kalır. İkram edilen ve fiyatı elle değişen
+        indirim sağlayan tek kampanya işler. Saati içinde eklenen ürün, ödeme
+        sonra alınsa da kampanyalı kalır. İkram edilen ve fiyatı elle değişen
         ürün ile alkollü içecek kampanyaya girmez.
       </p>
     ),
@@ -558,13 +559,13 @@ const helpOf = (
   {
     id: "stamps",
     title: "Damga kartı kullanmak",
-    summary: "9 kahveye 1 kahve gibi kartlar ve ödülleri.",
+    summary: "9 kahveye 1 kahve gibi damgalar ve ödülleri.",
     body: (
       <p>
-        Kampanyalar &gt; Damga kartları’nda kaç damgada hangi ürünün hediye
-        olduğunu yazın. Siparişe müşteri seçin; ödeme alınınca damgalar kartına
-        işlenir. Kart dolunca siparişin üstünde “Ödülü ekle” düğmesi çıkar ve
-        hediye ücretsiz eklenir.
+        Kampanyalar bölümünün damga sekmesinde kaç damgada hangi ürünün hediye
+        olduğunu yazın. Siparişe müşteri seçin; ödeme alınınca damgaları
+        işlenir. Damgalar tamamlanınca siparişin üstünde “Ödülü ekle” düğmesi
+        çıkar ve hediye ücretsiz eklenir.
       </p>
     ),
     keywords: ["damga", "sadakat", "hediye", "kart", "müşteri"],

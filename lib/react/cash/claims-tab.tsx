@@ -156,7 +156,7 @@ const ClaimsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
             >
               {rows.length === 0 ? (
                 <EmptyState
-                  title="Bekleyen kart alacağı yok."
+                  title="Bekleyen alacak yok."
                   description="Kartla ve yemek kartıyla alınan ödemeler bankaya yatana kadar burada durur."
                 />
               ) : (

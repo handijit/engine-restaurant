@@ -353,7 +353,7 @@ const createPayments = (
     pay: (id, { payments, ...terms }) => {
       const order = orders.view(id);
       if (order.status !== "open" && order.status !== "bill_requested")
-        throw restaurantError("WRONG_STATUS", "Bu hesap kapanmış.");
+        throw restaurantError("WRONG_STATUS", "Bu sipariş kapanmış.");
       if (!hasDishes(order))
         throw restaurantError("CONFLICT", "Önce ürün ekleyin.");
       const paid = sum(payments.map(({ amount }) => amount));
@@ -390,7 +390,7 @@ const createPayments = (
       if (status !== "open" && status !== "bill_requested")
         throw restaurantError(
           "WRONG_STATUS",
-          "Hesap kapanmış. Ödeme türünü düzeltin ya da iade yapın."
+          "Sipariş kapanmış. Ödeme türünü düzeltin ya da iade yapın."
         );
       tipsLeft(row.tip);
       giveBack(row, reason);

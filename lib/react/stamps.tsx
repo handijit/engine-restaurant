@@ -137,7 +137,7 @@ const PersonStamps = ({
           label="Damga kartları"
           rows={[...cards]}
           getRowKey={({ rule }) => rule}
-          emptyMessage="Henüz damga kartı yok. Kampanyalar bölümünde ekleyin."
+          emptyMessage="Henüz damga tanımı yok. Kampanyalar bölümünde ekleyin."
           columns={[
             {
               key: "name",

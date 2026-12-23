@@ -117,7 +117,7 @@ task({
       .last()
       .fill("50");
     await button(dialog(page), "Ödemeyi al").click();
-    await said(page, "Ödeme alındı, hesap kapandı.");
+    await said(page, "Ödeme alındı, sipariş kapandı.");
     await at(page, "Masalar");
   },
 });
@@ -134,7 +134,7 @@ task({
     await contact(page, "Ayşe Yılmaz", /^Damga kartı/);
     await page.keyboard.press("F4");
     await button(dialog(page), "Ödemeyi al").click();
-    await said(page, /^Ödeme alındı, hesap kapandı/);
+    await said(page, /^Ödeme alındı, sipariş kapandı/);
   },
 });
 
@@ -150,7 +150,7 @@ task({
     await closed(page);
     await page.keyboard.press("F4");
     await button(dialog(page), "Ödemeyi al").click();
-    await said(page, /^Ödeme alındı, hesap kapandı/);
+    await said(page, /^Ödeme alındı, sipariş kapandı/);
   },
 });
 

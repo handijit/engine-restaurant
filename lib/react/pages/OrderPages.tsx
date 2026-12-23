@@ -107,7 +107,7 @@ const Register = ({
     toast.success(
       [
         isClosed
-          ? "Ödeme alındı, hesap kapandı."
+          ? "Ödeme alındı, sipariş kapandı."
           : `Ödeme alındı. Kalan ${moneyText(now.due)}.`,
         ...(change > 0 ? [`Para üstü ${moneyText(change)}.`] : []),
       ].join(" "),

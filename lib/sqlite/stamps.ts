@@ -158,11 +158,11 @@ const createStamps = (
         );
       const card = cards(contactId).find((each) => each.rule === rule);
       if (card === undefined || card.rewards === 0)
-        throw restaurantError("CONFLICT", "Kart henüz dolmadı.");
+        throw restaurantError("CONFLICT", "Damgalar henüz tamamlanmadı.");
       if (gift.product !== card.rewardId)
         throw restaurantError(
           "INVALID",
-          `Bu kartın ödülü ${card.reward}.`,
+          `Bu damgaların ödülü ${card.reward}.`,
           "line"
         );
       const line = orders.gift(

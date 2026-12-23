@@ -417,11 +417,27 @@ const readOnly = RESTAURANT.filter(({ name }) => !WRITING.includes(name)).map(
   (route) => ({ ...route, dialogs: [] })
 );
 
-/** Where a tile of Bugün lands: the list its number counts. */
-const TARGETS = {
+/** Where a tile or a row of Bugün lands: the list its number counts, by how its label begins. */
+const LANDINGS: readonly (readonly [RegExp, string])[] = [
   // The question before a changed page is left: what was under it stays.
-  "Kaydetmeden devam et": "Masalar",
-};
+  [/^Kaydetmeden devam et$/u, "Masalar"],
+  [/^Açık (?:adisyon|sipariş)\b/u, "Masalar"],
+  [/^Teslim edilecek paket\b/u, "Paket servis"],
+  [/^Beklenen rezervasyon\b/u, "Rezervasyonlar"],
+  [/^Vadesi geçen borçlu\b/u, "Müşteriler"],
+  [/^Azalan malzeme\b/u, "Stok"],
+  [/^KDV oranlarını kontrol edin$/u, "Menü"],
+  // The guest awaited in the sample.
+  [/^Ayşe Yılmaz$/u, "Rezervasyonlar"],
+];
+/** The labels hold numbers that change with the hour, so they are looked up by their beginning. */
+const TARGETS = new Proxy<Record<string, string>>(
+  {},
+  {
+    get: (_, label) =>
+      LANDINGS.find(([begins]) => begins.test(String(label)))?.[1],
+  }
+);
 
 /** "Kart" is a way to pay beside the word it stands with, as it is alone (qa's own exception). */
 const allow = [

@@ -238,7 +238,7 @@ const PayForm = ({
       {(problem) =>
         due === 0 ? (
           <FormGridItem span={12}>
-            <Text>Ödenecek tutar yok; hesap ödemesiz kapanır.</Text>
+            <Text>Ödenecek tutar yok; sipariş ödemesiz kapanır.</Text>
           </FormGridItem>
         ) : (
           <>

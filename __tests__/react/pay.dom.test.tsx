@@ -78,7 +78,7 @@ it("divides a table's bill between two, one in cash and one by card with a tip, 
   fireEvent.change(tip as HTMLElement, { target: { value: "50" } });
   expect(screen.getByText(/Bahşiş ciroya girmez/)).toBeTruthy();
   await submit("Ödemeyi al");
-  await screen.findByText("Ödeme alındı, hesap kapandı.");
+  await screen.findByText("Ödeme alındı, sipariş kapandı.");
   await screen.findByRole("heading", { name: "Masalar" });
   expect(ordersOf(venue)[0]).toMatchObject({
     status: "paid",

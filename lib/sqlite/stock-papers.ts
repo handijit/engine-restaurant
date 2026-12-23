@@ -30,7 +30,7 @@ const COUNT_SOURCE = `{{> letterhead}}
 <tr><td>Fazla çıkan</td><td>{{over | money}}</td></tr>
 </table>{{/if}}`;
 
-/** Reçete kartı: what the kitchen weighs, without what it costs. */
+/** Reçete: what the kitchen weighs, without what it costs. */
 const RECIPE_SOURCE = `{{> letterhead}}
 <h1 class="hd-title">{{name}}</h1>
 {{#each recipes as recipe}}<p class="hd-muted">{{recipe.title}}</p>

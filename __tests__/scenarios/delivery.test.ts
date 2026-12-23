@@ -169,7 +169,7 @@ describe("An order that is brought", () => {
     const order = place.bring(contact, { address, fee: 25 * TL });
     const [dish, fee] = order.lines.map(({ id }) => id);
     const { id: table } = place.table("Masa 1");
-    const leaves = "Paket sipariş masaya ya da başka hesaba taşınmaz.";
+    const leaves = "Paket sipariş masaya ya da başka siparişe taşınmaz.";
     expect(place.refused("orders.move-table", { order: order.id, table })).toBe(
       leaves
     );

@@ -56,7 +56,7 @@ it("closes the day after what is in its way is done, and prints its paper", asyn
   await waitFor(() =>
     expect(till).toHaveBeenCalledWith("cash-close", expect.any(String))
   );
-  await screen.findByText("Eksik 1,00 TL");
+  await screen.findByText("-1,00 TL");
   await click("Tutanağı yazdır: 22.12.2026");
   await waitFor(() => expect(till).toHaveBeenCalledTimes(2));
   await click("Gün sonu yap");
@@ -90,7 +90,7 @@ it("writes what the card's company paid into the bank", async () => {
         .every(({ rows }) => rows.length === 0)
     ).toBe(true)
   );
-  await screen.findByText("Bekleyen kart alacağı yok.");
+  await screen.findByText("Bekleyen alacak yok.");
 });
 
 it("shows on Bugün how the day goes, what is late and what is left to set up", async () => {
