@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 
+import { openVenue } from "../support/restaurant";
 import { click, fill, openProgram, takeBack } from "../support/screen";
 
 const submit = async (name: string): Promise<void> => {
@@ -27,4 +28,19 @@ it("sets a hall up: the tables at once, then one moved and the move taken back",
   await waitFor(() => expect(place()).toEqual([{ x: 0, y: 1 }]));
   await takeBack("Masa 1 taşındı.");
   await waitFor(() => expect(place()).toEqual([{ x: 0, y: 0 }]));
+});
+
+it("asks the menu's address once, then prints the tables' codes", async () => {
+  const venue = openVenue();
+  venue.table("Masa 1");
+  await openProgram("Masalar", { venue });
+  screen.getByRole("tab", { name: "Salon düzeni" }).click();
+  await click("Masa karekodları");
+  await fill(/internet adresi/, "menu.ornek.example");
+  await click("Yazdır");
+  await waitFor(() =>
+    expect(
+      venue.call("core.settings.get", { keys: ["menu.link"] })
+    ).toMatchObject({ "menu.link": { value: "https://menu.ornek.example" } })
+  );
 });

@@ -20,6 +20,7 @@ import type {
   TableShape,
 } from "@handijitcom/engine-restaurant";
 import {
+  Button,
   ChipGroup,
   EmptyState,
   Field,
@@ -39,6 +40,7 @@ import { useState } from "react";
 import { minutesText, moneyText, useRun } from "../kit";
 import { FloorPlan } from "../parts/floor-plan";
 import { RemoveButton } from "../parts/remove-button";
+import { TableCodesDialog } from "../parts/table-codes";
 import type { Route } from "../routes";
 import { useRepeat } from "../use-repeat";
 
@@ -52,7 +54,8 @@ type Hall = Plan["halls"][number];
 type Dialog =
   | { readonly kind: "hall"; readonly row: Hall | null }
   | { readonly kind: "table"; readonly row: PlanTable | null }
-  | { readonly kind: "many"; readonly hall: Hall };
+  | { readonly kind: "many"; readonly hall: Hall }
+  | { readonly kind: "codes"; readonly hall: Hall };
 
 const FIRST_TABLES = {
   prefix: "Masa",
@@ -242,6 +245,16 @@ const Layout = ({
         >
           Salonu düzenle
         </WriteButton>
+        {tables.length > 0 && (
+          <Button
+            type="button"
+            size={UISize.SMALL}
+            variant={UIVariant.GHOST}
+            onClick={() => onDialog({ kind: "codes", hall })}
+          >
+            Masa karekodları
+          </Button>
+        )}
         {tables.length === 0 && (
           <RemoveButton
             channel="floor.hall"
@@ -497,6 +510,9 @@ const TablesPage: FC<{ readonly tab?: string }> = ({ tab }) => {
           onClose={() => setDialog(null)}
           onSaved={done}
         />
+      )}
+      {dialog?.kind === "codes" && (
+        <TableCodesDialog hall={dialog.hall} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === "many" && (
         <ManyTablesDialog

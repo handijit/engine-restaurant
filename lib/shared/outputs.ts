@@ -13,6 +13,9 @@ const OUTPUT = Object.freeze({
   recipeCard: "recipe-card",
   toBuy: "to-buy",
   dayEnd: "cash-close",
+  priceList: "menu-list",
+  cupLabel: "cup-label",
+  tableCode: "table-qr",
 } as const);
 
 /** Each output's name, on screen and as a file, by the code a page asks for it with. */
@@ -30,6 +33,9 @@ const OUTPUT_NAMES: Readonly<Record<string, string>> = Object.freeze({
   [OUTPUT.recipeCard]: "Reçete kartı",
   [OUTPUT.toBuy]: "Alınacaklar listesi",
   [OUTPUT.dayEnd]: "Gün sonu tutanağı",
+  [OUTPUT.priceList]: "Fiyat listesi",
+  [OUTPUT.cupLabel]: "Bardak etiketi",
+  [OUTPUT.tableCode]: "Masa karekodu",
 });
 
 export { OUTPUT, OUTPUT_NAMES };

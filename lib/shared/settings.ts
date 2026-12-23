@@ -17,6 +17,8 @@ const SETTING = Object.freeze({
   drawer: "devices.drawer",
   /** A table open longer than this many minutes is shown red. */
   longOpen: "floor.long_open_min",
+  /** Where the guests read the menu: the address the tables' codes open. */
+  menuLink: "menu.link",
   /** What is done with an address no zone has (`OutOfZoneRule`). */
   outOfZone: "delivery.out_of_zone",
   /** How long before its hour a table shows its reservation, and how long it is kept. */
@@ -34,6 +36,7 @@ const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   [SETTING.printers]: NO_PRINTERS as unknown as JsonValue,
   [SETTING.drawer]: { host: "", port: 9_100 },
   [SETTING.longOpen]: 120,
+  [SETTING.menuLink]: "",
   [SETTING.outOfZone]: "warn",
   [SETTING.reservedBefore]: 30,
   [SETTING.reservedFor]: 120,

@@ -1,5 +1,6 @@
 import {
   ProgramRecordDialog,
+  useEngine,
   useNumberSettings,
 } from "@handijitcom/app-kit/program-react";
 import {
@@ -7,7 +8,8 @@ import {
   useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
-import { SETTING } from "@handijitcom/engine-restaurant";
+import { today } from "@handijitcom/date";
+import { OUTPUT, SETTING } from "@handijitcom/engine-restaurant";
 import { formatPercent, StatusBadge, UISize, UIVariant } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
@@ -275,6 +277,7 @@ const PANELS = [
 /** Menü: what is sold, how it is wanted and where it is made. */
 const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
   const navigation = useNavigation<Route>();
+  const { print } = useEngine();
   const [dialog, setDialog] = useState<"product" | "menu" | null>(null);
   const isMenus = tab === "menus";
   const open = (id: string, isMenu: boolean): void =>
@@ -320,6 +323,14 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
           },
         ]}
         panels={PANELS}
+        moreActions={[
+          {
+            id: "prices",
+            label: "Fiyat listesini yazdır",
+            onSelect: () =>
+              void print({ output: OUTPUT.priceList, record: today() }),
+          },
+        ]}
         primaryAction={isMenus ? addMenu : addProduct}
         columns={CARD_COLUMNS}
         onOpen={({ id }) => open(id, isMenus)}

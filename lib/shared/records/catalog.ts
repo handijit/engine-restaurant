@@ -63,7 +63,14 @@ const PRODUCT_GROUP = defineRecord({
     columns: [{ field: "name" }, { field: "station", sortable: false }],
     defaultSort: { field: "name", direction: "asc" },
   },
-  import: false,
+  import: {
+    key: "name",
+    headers: {
+      name: ["grup", "grup adı", "kategori", "ad"],
+      station: ["hazırlandığı yer", "yazıcı", "istasyon"],
+      sort: ["sıra"],
+    },
+  },
   export: { columns: ["name", "station", "sort", "visible"] },
   print: false,
 });

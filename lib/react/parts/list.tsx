@@ -57,7 +57,7 @@ const TabbedList = <Row extends AnyRow>({
     readonly label: string;
     readonly content: ReactNode;
   }[];
-} & Pick<ListPageProps, "primaryAction">): ReactElement => {
+} & Pick<ListPageProps, "moreActions" | "primaryAction">): ReactElement => {
   const { call } = useEngine();
   const [search, setSearch] = useState("");
   const panel = panels.find(({ id }) => id === tab);

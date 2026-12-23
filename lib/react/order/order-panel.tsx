@@ -4,6 +4,7 @@ import {
   courseName,
   ONE,
   ORDER_STATUSES,
+  OUTPUT,
   PREP_STATUSES,
 } from "@handijitcom/engine-restaurant";
 import type { OrderLine, OrderView } from "@handijitcom/engine-restaurant";
@@ -47,7 +48,8 @@ const lineActions = (
   line: OrderLine,
   order: OrderView,
   work: OrderWork,
-  onDialog: (dialog: OrderDialogOf) => void
+  onDialog: (dialog: OrderDialogOf) => void,
+  onLabel: (line: string) => void
 ): MenuItem[] => {
   const ask = (of: Exception) => (): void =>
     onDialog({ kind: "exception", of });
@@ -71,6 +73,11 @@ const lineActions = (
           },
         ]
       : []),
+    {
+      id: "label",
+      label: "Etiketini yazdır",
+      onSelect: () => onLabel(line.id),
+    },
     line.isComp
       ? {
           id: "comp",
@@ -147,6 +154,7 @@ const lineActions = (
 const Line = ({
   line,
   onDialog,
+  onLabel,
   order,
   work,
 }: {
@@ -154,6 +162,7 @@ const Line = ({
   readonly order: OrderView;
   readonly work: OrderWork;
   readonly onDialog: (dialog: OrderDialogOf) => void;
+  readonly onLabel: (line: string) => void;
 }): ReactElement => {
   const isGone = line.qty === 0;
   const prep = PREP_STATUSES.find(({ value }) => value === line.status);
@@ -237,7 +246,7 @@ const Line = ({
               size="sm"
             />
           }
-          items={lineActions(line, order, work, onDialog)}
+          items={lineActions(line, order, work, onDialog, onLabel)}
         />
       )}
     </li>
@@ -260,8 +269,11 @@ const OrderPanel = ({
   readonly hasTables: boolean;
   readonly onDialog: (dialog: OrderDialogOf) => void;
 }): ReactElement => {
-  const { has, term } = useEngine();
+  const { has, print, term } = useEngine();
   const { order } = work;
+  /** The labels of an order's cups and boxes, or of one line's. */
+  const printLabels = (record: string): void =>
+    void print({ output: OUTPUT.cupLabel, record });
   if (order === null)
     return (
       <aside className="restaurant-order" aria-label={term("order")}>
@@ -325,6 +337,11 @@ const OrderPanel = ({
                   of: { act: "discount", line: null },
                 }),
             },
+            {
+              id: "labels",
+              label: "Etiketleri yazdır",
+              onSelect: () => printLabels(order.id),
+            },
             ...(hasTables && !leaves
               ? [
                   {
@@ -380,6 +397,7 @@ const OrderPanel = ({
             order={order}
             work={work}
             onDialog={onDialog}
+            onLabel={printLabels}
           />
         ))}
       </ul>
