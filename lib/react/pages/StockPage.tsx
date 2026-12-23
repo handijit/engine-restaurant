@@ -15,12 +15,14 @@ import { today } from "@handijitcom/date";
 import {
   COUNT_STATUSES,
   OUTPUT,
+  PURCHASE_STATUSES,
   qtyText,
   STOCK_STATES,
 } from "@handijitcom/engine-restaurant";
 import type {
   CountRowView,
   GoodsRowView,
+  PurchaseOrderRow,
   StockState,
   ToBuy,
 } from "@handijitcom/engine-restaurant";
@@ -41,10 +43,12 @@ import {
 import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
-import { countText, LIST_LIMIT, moneyText, useRun } from "../kit";
+import { ActionDialog } from "../action-dialog";
+import { countText, LIST_LIMIT, moneyText, useRun, useWrite } from "../kit";
 import type { Page } from "../kit";
+import { PersonField } from "../parts/picker";
 import type { Route, StockTab } from "../routes";
-import { MATERIAL_FIELDS } from "../stock/fields";
+import { MATERIAL_FIELDS, QtyInput } from "../stock/fields";
 import type { MaterialRow } from "../stock/fields";
 import { PlaceField, PlacesPanel, usePlaces } from "../stock/places";
 import type { Place } from "../stock/places";
@@ -243,13 +247,105 @@ const Materials = ({
   );
 };
 
+/** Sipariş hazırla: the list as orders, a draft for each supplier. */
+const OrderDialog = ({
+  onClose,
+  onDone,
+  rows,
+}: {
+  readonly rows: readonly ToBuy[];
+  readonly onClose: () => void;
+  readonly onDone: (orders: readonly string[]) => void;
+}): ReactElement => {
+  const write = useWrite();
+  const wanted = rows.filter(({ suggested }) => suggested > 0);
+  const [parts, setParts] = useState<Readonly<Record<string, number | null>>>(
+    Object.fromEntries(wanted.map(({ id, suggested }) => [id, suggested]))
+  );
+  const [isDirty, setDirty] = useState(false);
+  const [other, setOther] = useState<string | null>(null);
+  const asked = wanted.filter(({ id }) => (parts[id] ?? 0) > 0);
+  const isUnknown = asked.some(({ supplierId }) => supplierId === null);
+  return (
+    <ActionDialog
+      title="Sipariş hazırla"
+      size="standard"
+      description="Her tedarikçi için ayrı bir taslak hazırlanır. İstemediğiniz malzemenin miktarını silin."
+      submitLabel="Taslakları hazırla"
+      isDirty={isDirty}
+      missing={
+        asked.length === 0
+          ? "Sipariş edilecek miktarı yazın."
+          : isUnknown && other === null
+            ? "Daha önce alınmamış malzemeler için tedarikçiyi seçin."
+            : undefined
+      }
+      onClose={onClose}
+      onSubmit={async () => {
+        const { orders } = await write<{ orders: readonly string[] }>(
+          "inventory.order.fromList",
+          {
+            rows: asked.map(({ id, supplierId }) => ({
+              material: id,
+              supplier: supplierId ?? other,
+              qty: parts[id],
+            })),
+          },
+          { done: "Sipariş taslakları hazırlandı." }
+        );
+        onDone(orders);
+      }}
+    >
+      {() => (
+        <>
+          <FormGridItem span={12}>
+            <ul className="restaurant-shares">
+              {wanted.map(({ id, name, supplier, unit }) => (
+                <li key={id}>
+                  <span>{`${name}, ${supplier ?? "daha önce alınmadı"}`}</span>
+                  <QtyInput
+                    aria-label={`Sipariş: ${name}`}
+                    className="restaurant-number"
+                    unit={unit}
+                    value={parts[id] ?? null}
+                    onChange={(qty) => {
+                      setDirty(true);
+                      setParts({ ...parts, [id]: qty });
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          </FormGridItem>
+          {isUnknown && (
+            <FormGridItem span={12}>
+              <PersonField
+                isRequired
+                kind="supplier"
+                label="Daha önce alınmayanların tedarikçisi"
+                value={other}
+                onChange={(id) => {
+                  setDirty(true);
+                  setOther(id);
+                }}
+              />
+            </FormGridItem>
+          )}
+        </>
+      )}
+    </ActionDialog>
+  );
+};
+
 /** Alınacaklar: what ran low, from whom it came last and how much is used in a week. */
-const Buying = (): ReactElement => {
+const Buying = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const { call, print } = useEngine();
   const navigation = useNavigation<Route>();
   const load = useLoad(() => call<readonly ToBuy[]>("inventory.toBuy"), []);
+  const [isOrdering, setOrdering] = useState(false);
   const rows = load.data ?? [];
-  return (
+  const hasWanted = rows.some(({ suggested }) => suggested > 0);
+  const panel = (
     <PatternState
       isLoading={load.data === null}
       error={load.error}
@@ -318,13 +414,23 @@ const Buying = (): ReactElement => {
                 render: ({ unit, weekly }) => qtyText(weekly, unit),
               },
               {
+                key: "ordered",
+                label: "Siparişte",
+                isNumeric: true,
+                render: ({ ordered, unit }) =>
+                  ordered === 0 ? "–" : qtyText(ordered, unit),
+              },
+              {
                 key: "suggested",
                 label: "Alınacak",
                 isNumeric: true,
                 isAlwaysVisible: true,
-                render: ({ suggested, unit }) => (
-                  <strong>{qtyText(suggested, unit)}</strong>
-                ),
+                render: ({ suggested, unit }) =>
+                  suggested === 0 ? (
+                    "–"
+                  ) : (
+                    <strong>{qtyText(suggested, unit)}</strong>
+                  ),
               },
               {
                 key: "amount",
@@ -338,6 +444,118 @@ const Buying = (): ReactElement => {
         )}
       </TableCard>
     </PatternState>
+  );
+  return (
+    <>
+      <ListPage
+        {...frame}
+        primaryAction={{
+          label: hasWanted ? "Sipariş hazırla" : "Yeni sipariş",
+          isWrite: true,
+          onClick: () =>
+            hasWanted
+              ? setOrdering(true)
+              : navigation.navigate({ view: "purchase-order-edit" }),
+        }}
+        panel={panel}
+      />
+      {isOrdering && (
+        <OrderDialog
+          rows={rows}
+          onClose={() => setOrdering(false)}
+          onDone={([first, ...others]) =>
+            navigation.navigate(
+              first !== undefined && others.length === 0
+                ? { view: "purchase-order", id: first }
+                : { view: "stock", tab: "orders" }
+            )
+          }
+        />
+      )}
+    </>
+  );
+};
+
+/** Siparişler: what is asked of the suppliers and how far it has come. */
+const OrderList = ({ frame }: { readonly frame: Frame }): ReactElement => {
+  const navigation = useNavigation<Route>();
+  const list = useListed<PurchaseOrderRow>("inventory.orders", {
+    noun: "sipariş",
+    placeholder: "Tedarikçi ya da sipariş no ara",
+  });
+  const add = {
+    label: "Yeni sipariş",
+    isWrite: true,
+    onClick: () => navigation.navigate({ view: "purchase-order-edit" }),
+  };
+  return (
+    <ListPage
+      {...frame}
+      {...list.page}
+      primaryAction={add}
+      empty={{
+        title: "Henüz sipariş yok.",
+        description:
+          "Alınacaklar’dan hazırlayın ya da kendiniz yazın; mal gelince siparişten mal kabul yaparsınız.",
+        action: add,
+      }}
+    >
+      <DataTable<PurchaseOrderRow>
+        label="Siparişler"
+        rows={[...list.rows]}
+        getRowKey={({ id }) => id}
+        onRowActivate={({ id }) =>
+          navigation.navigate({ view: "purchase-order", id })
+        }
+        columns={[
+          {
+            key: "date",
+            label: "Tarih",
+            isAlwaysVisible: true,
+            render: ({ date }) => formatDate(date),
+          },
+          {
+            key: "supplier",
+            label: "Tedarikçi",
+            isAlwaysVisible: true,
+            render: ({ supplier }) => supplier,
+          },
+          {
+            key: "no",
+            label: "Sipariş no",
+            render: ({ number }) => number ?? "–",
+          },
+          {
+            key: "delivery",
+            label: "Teslim tarihi",
+            render: ({ deliveryDate }) =>
+              deliveryDate === null ? "–" : formatDate(deliveryDate),
+          },
+          {
+            key: "status",
+            label: "Durum",
+            isAlwaysVisible: true,
+            render: ({ status }) => {
+              const said = PURCHASE_STATUSES.find(
+                ({ value }) => value === status
+              );
+              return (
+                <StatusBadge tone={said?.tone ?? "neutral"}>
+                  {said?.label}
+                </StatusBadge>
+              );
+            },
+          },
+          {
+            key: "total",
+            label: "Tutar",
+            isMoney: true,
+            isAlwaysVisible: true,
+            render: ({ total }) => moneyText(total),
+          },
+        ]}
+      />
+    </ListPage>
   );
 };
 
@@ -560,6 +778,7 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
       items: [
         { id: "materials", label: "Malzemeler" },
         { id: "buy", label: "Alınacaklar", count: low },
+        { id: "orders", label: "Siparişler" },
         { id: "goods", label: "Mal kabul" },
         { id: "counts", label: "Sayım" },
         { id: "places", label: "Depolar" },
@@ -578,17 +797,9 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
     case "materials":
       return <Materials frame={frame} states={states.data} />;
     case "buy":
-      return (
-        <ListPage
-          {...frame}
-          primaryAction={{
-            label: "Yeni mal kabul",
-            isWrite: true,
-            onClick: () => navigation.navigate({ view: "receive" }),
-          }}
-          panel={<Buying />}
-        />
-      );
+      return <Buying frame={frame} />;
+    case "orders":
+      return <OrderList frame={frame} />;
     case "goods":
       return <GoodsList frame={frame} />;
     case "counts":

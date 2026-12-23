@@ -1,5 +1,5 @@
 // What the stock's operations answer the screens with.
-import type { CountStatus } from "./stock";
+import type { CountStatus, PurchaseStatus } from "./stock";
 
 type StockMovement = {
   readonly id: string;
@@ -81,6 +81,9 @@ type GoodsDetail = {
   readonly reversedAt: string | null;
   readonly reverseReason: string;
   readonly returnOf: string | null;
+  /** The order it came of. */
+  readonly orderId: string | null;
+  readonly orderNo: string | null;
   readonly returns: readonly {
     readonly id: string;
     readonly date: string;
@@ -103,6 +106,49 @@ type GoodsDetail = {
   }[];
 };
 
+/** A row of the orders to the suppliers. */
+type PurchaseOrderRow = {
+  readonly id: string;
+  /** Null while it is a draft. */
+  readonly number: string | null;
+  readonly date: string;
+  readonly deliveryDate: string | null;
+  readonly supplier: string;
+  readonly total: number;
+  readonly status: PurchaseStatus;
+};
+
+/** An order to a supplier, with its lines and what came of it. */
+type PurchaseOrderDetail = PurchaseOrderRow & {
+  readonly version: number;
+  readonly supplierId: string;
+  readonly note: string;
+  readonly subtotal: number;
+  readonly vat: number;
+  readonly cancelReason: string | null;
+  readonly lines: readonly {
+    readonly id: string;
+    readonly materialId: string;
+    readonly name: string;
+    /** What it is counted in: its pack, or the material's own unit. */
+    readonly unit: string;
+    readonly pack: string | null;
+    readonly qty: number;
+    /** What has not come of it. */
+    readonly waiting: number;
+    readonly unitPrice: number;
+    readonly vatRate: number;
+    /** Without VAT. */
+    readonly amount: number;
+  }[];
+  readonly goods: readonly {
+    readonly id: string;
+    readonly date: string;
+    readonly docNo: string;
+    readonly total: number;
+  }[];
+};
+
 /** What is to be bought, and from whom it came last. */
 type ToBuy = {
   readonly id: string;
@@ -112,6 +158,8 @@ type ToBuy = {
   readonly critical: number;
   /** What was used in the last seven days. */
   readonly weekly: number;
+  /** What is ordered of it and has not come. */
+  readonly ordered: number;
   readonly suggested: number;
   readonly supplierId: string | null;
   readonly supplier: string | null;
@@ -246,6 +294,8 @@ export type {
   GoodsRowView,
   MaterialDetail,
   OptionRecipe,
+  PurchaseOrderDetail,
+  PurchaseOrderRow,
   RecipeRowView,
   RecipeView,
   StampCard,

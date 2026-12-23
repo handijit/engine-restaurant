@@ -55,7 +55,9 @@ import { createRecipes } from "./recipes";
 import type { Recipes } from "./recipes";
 import { createStamps } from "./stamps";
 import type { Stamps } from "./stamps";
-import { createStockroom } from "./stockroom";
+import { createPurchaseOrders } from "./purchase-orders";
+import type { PurchaseOrders } from "./purchase-orders";
+import { createStockroom, packFactor } from "./stockroom";
 import type { Stockroom } from "./stockroom";
 import { createTickets } from "./tickets";
 import { createTill } from "./till";
@@ -110,6 +112,7 @@ type RestaurantWorld = EngineWorld & {
   readonly stockroom: Stockroom;
   readonly recipes: Recipes;
   readonly goods: Goods;
+  readonly purchases: PurchaseOrders;
   readonly counts: Counts;
   readonly stamps: Stamps;
   readonly dayEnd: DayEnd;
@@ -180,6 +183,14 @@ const createWorld = (
   const money = { ...work, deliveries };
   const payments = createPayments(data, money);
   const stockroom = createStockroom(data, { clock, services });
+  const packOf = packFactor(data);
+  const purchases = createPurchaseOrders(data, {
+    clock,
+    packOf,
+    payments,
+    services,
+    stockroom,
+  });
   const recipes = createRecipes(data, { days, now: clock.now, stockroom });
   const stamps = createStamps(data, { now: clock.now, orders });
   followers.push(["recipes", recipes.follow], ["loyalty", stamps.follow]);
@@ -202,10 +213,13 @@ const createWorld = (
     payments,
     stockroom,
     recipes,
+    purchases,
     goods: createGoods(data, {
       clock,
       days,
+      packOf,
       payments,
+      purchases,
       services,
       stockroom,
       till,

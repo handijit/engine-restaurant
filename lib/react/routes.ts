@@ -31,7 +31,7 @@ type MenuTab =
   | "stations"
   | "notes"
   | "rules";
-type StockTab = "materials" | "buy" | "goods" | "counts" | "places";
+type StockTab = "materials" | "buy" | "orders" | "goods" | "counts" | "places";
 type CampaignTab = "campaigns" | "stamps" | "holders";
 
 /** Every screen of the program: one route per screen, a record's page carries its id. */
@@ -67,8 +67,11 @@ type Route =
     }
   | { readonly view: "stock"; readonly tab?: StockTab }
   | { readonly view: "material"; readonly id: string }
-  /** What came from a supplier, being written. */
-  | { readonly view: "receive" }
+  /** An order to a supplier, being written; `id`: a draft of one. */
+  | { readonly view: "purchase-order-edit"; readonly id?: string }
+  | { readonly view: "purchase-order"; readonly id: string }
+  /** What came from a supplier, being written; `order`: the order it comes of. */
+  | { readonly view: "receive"; readonly order?: string }
   /** What came or was sent back, as it was written. */
   | { readonly view: "goods"; readonly id: string }
   | { readonly view: "count"; readonly id: string }

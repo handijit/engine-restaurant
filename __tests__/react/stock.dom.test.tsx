@@ -4,21 +4,17 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 
 import { KG, larder } from "../support/larder";
-import { click, fill, openProgram, takeBack } from "../support/screen";
+import {
+  choose,
+  click,
+  fill,
+  openProgram,
+  submit,
+  tab,
+  takeBack,
+} from "../support/screen";
 import { TL } from "../support/shop";
 
-const inDialog = async () => within(await screen.findByRole("dialog"));
-const submit = async (name: string): Promise<void> => {
-  fireEvent.click(await (await inDialog()).findByRole("button", { name }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-};
-const choose = async (box: string | RegExp, option: string | RegExp) => {
-  fireEvent.click(await screen.findByRole("combobox", { name: box }));
-  fireEvent.click(await screen.findByRole("option", { name: option }));
-};
-const tab = async (name: string | RegExp): Promise<void> => {
-  fireEvent.click(await screen.findByRole("tab", { name }));
-};
 const chip = async (name: string | RegExp): Promise<void> => {
   fireEvent.click(await screen.findByRole("radio", { name }));
 };
@@ -73,7 +69,7 @@ it("adds a material, takes a delivery of it, sends a part back and takes it all 
   await screen.findByText("Bu mal kabulden iadeler");
   await click("Geri al");
   await fill(/^Neden/, "Yanlış girildi");
-  const ask = await inDialog();
+  const ask = within(await screen.findByRole("dialog"));
   fireEvent.click(ask.getByRole("button", { name: "Geri al" }));
   await ask.findByText(/önce iadeyi geri alın/);
   const [back] = place.call<{ rows: GoodsRowView[] }>("inventory.goods", {})

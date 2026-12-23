@@ -142,12 +142,18 @@ export {
   COUNT_STATUSES,
   goodsLineTotal,
   MATERIAL_UNITS,
+  PURCHASE_STATUSES,
   qtyText,
   smallText,
   STOCK_STATES,
   unitOf,
 } from "./shared/stock";
-export type { CountStatus, MaterialUnit, StockState } from "./shared/stock";
+export type {
+  CountStatus,
+  MaterialUnit,
+  PurchaseStatus,
+  StockState,
+} from "./shared/stock";
 export { MATERIAL, RECIPE, WAREHOUSE } from "./shared/records/stock";
 export type {
   CampaignResult,
@@ -156,6 +162,8 @@ export type {
   DishRecipe,
   GoodsDetail,
   GoodsRowView,
+  PurchaseOrderDetail,
+  PurchaseOrderRow,
   MaterialDetail,
   OptionRecipe,
   RecipeRowView,

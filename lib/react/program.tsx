@@ -31,6 +31,10 @@ import { CountPage } from "./pages/CountPage";
 import { DayEndPage } from "./pages/DayEndPage";
 import { DeliveryPage } from "./pages/DeliveryPage";
 import { GoodsPage, ReceivePage } from "./pages/GoodsPages";
+import {
+  PurchaseOrderEditPage,
+  PurchaseOrderPage,
+} from "./pages/PurchaseOrderPages";
 import { KitchenPage } from "./pages/KitchenPage";
 import { InvoicePage } from "./pages/InvoicePage";
 import { MaterialPage } from "./pages/MaterialPage";
@@ -239,7 +243,21 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
       case "material":
         return <MaterialPage key={route.id} id={route.id} />;
       case "receive":
-        return <ReceivePage />;
+        return (
+          <ReceivePage
+            key={route.order}
+            {...(route.order === undefined ? {} : { order: route.order })}
+          />
+        );
+      case "purchase-order":
+        return <PurchaseOrderPage key={route.id} id={route.id} />;
+      case "purchase-order-edit":
+        return (
+          <PurchaseOrderEditPage
+            key={route.id}
+            {...(route.id === undefined ? {} : { id: route.id })}
+          />
+        );
       case "goods":
         return <GoodsPage key={route.id} id={route.id} />;
       case "count":

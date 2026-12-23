@@ -19,6 +19,7 @@ import type { BusinessDays } from "./business-day";
 import type { Payments } from "./payments";
 import { RESTAURANT_TABLE } from "./schema";
 import type { RestaurantServices } from "./services";
+import type { PurchaseOrders } from "./purchase-orders";
 import { needBought } from "./stockroom";
 import type { Material, Stockroom } from "./stockroom";
 import type { Till } from "./till";
@@ -28,6 +29,7 @@ const GOODS_SOURCE = "restaurant.goods";
 const NO_VAT_REASON = "351";
 const SERIES = [
   { prefix: "ALS", name: "Alış faturası", documentType: "purchase_invoice" },
+  { prefix: "SIP", name: "Tedarikçi siparişi", documentType: "purchase_order" },
   { prefix: "IAD", name: "Alış iadesi", documentType: "purchase_return" },
 ] as const;
 
@@ -64,6 +66,8 @@ type Received = {
   readonly pricesIncludeVat: boolean;
   /** The depot it is put in; null: each material in its own. */
   readonly warehouse: string | null;
+  /** The order it came of; null: none was given. */
+  readonly order: string | null;
   /** How it was paid at once; null: it is owed, or nobody asks. */
   readonly tender: string | null;
   readonly lines: readonly {
@@ -75,6 +79,8 @@ type Received = {
     readonly unitPrice: number;
     readonly vatRate: number;
     readonly expiresOn: string | null;
+    /** The order's line it came of. */
+    readonly orderLine: string | null;
   }[];
 };
 
@@ -99,14 +105,18 @@ const createGoods = (
   {
     clock,
     days,
+    packOf,
     payments,
+    purchases,
     services: { documents, party, products, stock, treasury },
     stockroom,
     till,
   }: {
     readonly clock: CompanyClock;
     readonly days: BusinessDays;
+    readonly packOf: (material: Material, pack: string | null) => number;
     readonly payments: Pick<Payments, "accountOf">;
+    readonly purchases: Pick<PurchaseOrders, "share">;
     readonly services: RestaurantServices;
     readonly stockroom: Stockroom;
     readonly till: Till;
@@ -120,22 +130,6 @@ const createGoods = (
     if (row === undefined)
       throw restaurantError("NOT_FOUND", "Mal kabul bulunamadı.");
     return row;
-  };
-  const packOf = (material: Material, pack: string | null): number => {
-    if (pack === null) return ONE;
-    const row = db
-      .prepare(
-        `SELECT factor FROM restaurant_material_pack
-          WHERE material_id = ? AND name_key = ? AND deleted_at IS NULL`
-      )
-      .get(material.id, uniqueKey(pack)) as { factor: number } | undefined;
-    if (row === undefined)
-      throw restaurantError(
-        "INVALID",
-        `${material.name} için “${pack}” birimi yok.`,
-        "lines"
-      );
-    return row.factor;
   };
   /** The card says what the last delivery that stands cost. */
   const rememberPrice = (material: Material): void => {
@@ -205,7 +199,10 @@ const createGoods = (
       readonly docNo: string;
       readonly note: string;
       readonly pricesIncludeVat: boolean;
-      readonly rows: readonly Omit<Priced, "expiresOn">[];
+      readonly rows: readonly (Omit<Priced, "expiresOn"> & {
+        /** The order's line this much of it came of. */
+        readonly source?: string | null;
+      })[];
     }
   ) => {
     const draft = documents.createDraft({
@@ -223,6 +220,7 @@ const createGoods = (
         vatRate: row.vat_rate as Pct2,
         exemptionCode: row.vat_rate === 0 ? NO_VAT_REASON : null,
         tracksStock: true,
+        sourceLineId: row.source ?? null,
         warehouse: { type: "stock.warehouse", id: row.warehouse_id },
       })),
     });
@@ -328,7 +326,18 @@ const createGoods = (
               docNo,
               note,
               pricesIncludeVat,
-              rows,
+              rows:
+                received.order === null
+                  ? rows
+                  : purchases
+                      .share(received.order, supplier, received.lines)
+                      .flatMap((shares, at) =>
+                        shares.map(({ line, qty }) => ({
+                          ...(rows[at] as Priced),
+                          qty,
+                          source: line,
+                        }))
+                      ),
             });
       const total =
         document === null
@@ -337,6 +346,7 @@ const createGoods = (
       const { id } = store.insert({
         kind: "receipt",
         contact_id: supplier,
+        order_id: received.order,
         doc_no: docNo,
         doc_key: uniqueKey(docNo),
         date,
@@ -481,7 +491,8 @@ const createGoods = (
           `SELECT g.id AS id, g.kind AS kind, g.contact_id AS contactId, c.name AS supplier,
               g.doc_no AS docNo, g.date AS date, g.note AS note, g.total AS total,
               g.reversed_at AS reversedAt, g.reverse_reason AS reverseReason,
-              g.return_of_id AS returnOf, g.payment_movement_id IS NOT NULL AS isPaid
+              g.return_of_id AS returnOf, g.order_id AS orderId,
+              (SELECT d.number FROM commercialdocument_document d WHERE d.id = g.order_id) AS orderNo, g.payment_movement_id IS NOT NULL AS isPaid
             FROM restaurant_goods g LEFT JOIN party_contact c ON c.id = g.contact_id WHERE g.id = ?`
         )
         .get(id) as

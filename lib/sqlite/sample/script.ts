@@ -1,5 +1,6 @@
 import type { SampleScript } from "@handijitcom/engine-kit/sqlite";
 import { addDays } from "@handijitcom/date";
+import type { PurchaseOrderDetail } from "@handijitcom/engine-restaurant";
 import { buyable, ONE } from "@handijitcom/engine-restaurant";
 import type { OrderView, SaleCard } from "@handijitcom/engine-restaurant";
 
@@ -245,6 +246,33 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
       supplier,
       docNo: "A-1024",
       lines: received,
+    });
+  });
+  const orderOf = (rows: readonly Values[]): string =>
+    call<{ id: string }>("inventory.order.save", {
+      supplier,
+      lines: rows.map(({ material, qty, unitPrice, vatRate }) => ({
+        material,
+        qty,
+        unitPrice,
+        vatRate,
+      })),
+    }).id;
+  // Yesterday's order, of which the first line came this morning.
+  on(addDays(today, -1), () => {
+    const order = orderOf(received.slice(0, 3));
+    const { lines } = call<PurchaseOrderDetail>("inventory.order.give", {
+      order,
+      version: call<PurchaseOrderDetail>("inventory.order.detail", { order })
+        .version,
+    });
+    call("inventory.receive", {
+      supplier,
+      order,
+      docNo: "A-1031",
+      lines: received
+        .slice(0, 1)
+        .map((line) => ({ ...line, orderLine: lines[0]?.id })),
     });
   });
 

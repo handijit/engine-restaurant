@@ -572,11 +572,13 @@ const TABLES = {
       payment_movement_id: optionalRef("treasury_movement"),
       // What is sent back, of which receipt.
       return_of_id: optionalRef("restaurant_goods"),
+      // The order to the supplier it came of.
+      order_id: optionalId,
       reversed_at: optionalInstant,
       reverse_reason: text,
     },
     index: [["date"]],
-    raw: whenSet("contact_id", "return_of_id"),
+    raw: whenSet("contact_id", "return_of_id", "order_id"),
   },
   goods_line: {
     columns: {

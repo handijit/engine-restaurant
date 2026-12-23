@@ -41,6 +41,11 @@ const PAPERS = [
   {
     name: "fatura",
     sql: `SELECT 1 FROM commercialdocument_document d JOIN party_account a ON a.id = d.account_id
+      WHERE a.contact_id = ? AND d.deleted_at IS NULL AND d.type <> 'purchase_order'`,
+  },
+  {
+    name: "tedarikçi siparişi",
+    sql: `SELECT 1 FROM commercialdocument_document d JOIN party_account a ON a.id = d.account_id
       WHERE a.contact_id = ? AND d.deleted_at IS NULL`,
   },
   {

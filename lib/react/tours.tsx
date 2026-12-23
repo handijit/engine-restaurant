@@ -303,7 +303,7 @@ const toursOf = ({
           target: tab("Alınacaklar"),
           title: "Alınacaklar",
           content:
-            "Azalan malzemeler burada sıralanır; listeyi yazdırıp siparişinizi verirsiniz.",
+            "Azalan malzemeler burada sıralanır; “Sipariş hazırla” her tedarikçi için bir taslak yapar.",
           route: { view: "stock", tab: "buy" },
           animation: PRINT,
         },

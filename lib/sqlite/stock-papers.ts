@@ -4,6 +4,7 @@ import {
   OUTPUT,
   OUTPUT_NAMES,
   qtyText,
+  restaurantError,
   smallText,
 } from "@handijitcom/engine-restaurant";
 
@@ -51,6 +52,25 @@ const BUY_SOURCE = `{{> letterhead}}
 {{/each}}</tbody>
 </table>`;
 
+/** Tedarikçi siparişi: what is asked for, and for how much. */
+const ORDER_SOURCE = `{{> letterhead}}
+{{#if cancelled}}<p class="hd-note"><strong>{{cancelled}}</strong></p>{{/if}}
+<h1 class="hd-title">Sipariş {{number}}</h1>
+<p class="hd-muted">{{date | day}}{{#if deliveryDate}} · Teslim tarihi {{deliveryDate | day}}{{/if}}</p>
+<div class="hd-field hd-field--key"><span class="hd-field__label">Tedarikçi</span><span class="hd-field__value">{{supplier}}</span></div>
+<table class="hd-table">
+<thead><tr><th>Malzeme</th><th class="num">Miktar</th><th class="num">Birim fiyat</th><th class="num">KDV</th><th class="num">Tutar</th></tr></thead>
+<tbody>
+{{#each lines as line}}<tr><td>{{line.name}}</td><td class="num">{{line.qty}}</td><td class="num">{{line.price | amount}}</td><td class="num">{{line.vat}}</td><td class="num">{{line.amount | amount}}</td></tr>
+{{/each}}</tbody>
+</table>
+<table class="hd-totals">
+<tr><td>Ara toplam</td><td>{{subtotal | money}}</td></tr>
+<tr><td>KDV</td><td>{{vat | money}}</td></tr>
+<tr><td><strong>Toplam (KDV dahil)</strong></td><td><strong>{{total | money}}</strong></td></tr>
+</table>
+{{#if note}}<p>{{note}}</p>{{/if}}`;
+
 const onA4 = (
   output: string,
   source: string
@@ -66,7 +86,7 @@ const onA4 = (
 
 /** The papers of the store room: a count, what is to be bought, and the kitchen's recipes. */
 const registerStockPapers = (world: RestaurantWorld): void => {
-  const { clock, counts, outputs } = world;
+  const { clock, counts, outputs, purchases } = world;
   const { dish } = createDishes(world);
   outputs.register({
     code: OUTPUT.countSheet,
@@ -114,6 +134,39 @@ const registerStockPapers = (world: RestaurantWorld): void => {
           })),
         })),
       };
+    },
+  });
+  outputs.register({
+    code: OUTPUT.purchaseOrder,
+    layouts: onA4(OUTPUT.purchaseOrder, ORDER_SOURCE),
+    title: (id) => `Sipariş ${purchases.detail(id).number ?? "taslağı"}`,
+    data: (id, company) => {
+      const { lines, number, status, ...order } = purchases.detail(id);
+      if (status === "draft")
+        throw restaurantError(
+          "WRONG_STATUS",
+          "Taslak yazdırılmaz; önce “Sipariş ver” deyin."
+        );
+      return {
+        company,
+        ...order,
+        number,
+        lines: lines.map(({ amount, name, qty, unit, unitPrice, vatRate }) => ({
+          name,
+          qty: qtyText(qty, unit),
+          price: Math.round(unitPrice / 100),
+          vat: `%${String(vatRate / 100).replace(".", ",")}`,
+          amount,
+        })),
+      };
+    },
+    // Given, it never changes; only its cancellation is stamped on it.
+    frozen: () => true,
+    live: (id) => {
+      const { cancelReason, status } = purchases.detail(id);
+      return status === "cancelled"
+        ? { cancelled: `İPTAL EDİLDİ: ${cancelReason ?? ""}` }
+        : {};
     },
   });
   outputs.register({

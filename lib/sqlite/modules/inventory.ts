@@ -43,6 +43,7 @@ import { day, id, nothing, written } from "../input";
 import { distinct } from "../names";
 import { BACK_SOURCE, DISH_SOURCE } from "../recipes";
 import { RESTAURANT_TABLE } from "../schema";
+import { lessOnTheWay } from "../purchase-orders";
 import { needBought, worthOf } from "../stockroom";
 import type { Material } from "../stockroom";
 import type { RestaurantWorld } from "../world";
@@ -71,6 +72,7 @@ const page = {
   limit: z.number().int().min(1).max(500).default(100),
 };
 const qty = z.number().int().positive("Miktarı yazın.").max(100_000_000_000);
+const price4 = z.number().int().min(0).max(100_000_000_000);
 const note = z.string().trim().max(300).default("");
 /** A depot; none is the material's own, or the first one. */
 const warehouse = id.nullable().default(null);
@@ -396,6 +398,7 @@ const materialRecord = ({
 const whatToBuy = ({
   clock,
   data: { db },
+  purchases,
   stockroom,
 }: RestaurantWorld): readonly ToBuy[] => {
   const rows = db
@@ -416,17 +419,17 @@ const whatToBuy = ({
     )
     .all(`${addDays(clock.today(), -7)}T00:00:00.000Z`) as Omit<
     ToBuy,
-    "amount" | "suggested" | "supplier"
+    "amount" | "ordered" | "suggested" | "supplier"
   >[];
   const nameOf = db.prepare("SELECT name FROM party_contact WHERE id = ?");
+  const coming = purchases.onTheWay();
   return rows.map((row): ToBuy => {
+    const ordered = coming.get(row.id) ?? 0;
     // Up to the critical level again, and a week's use over it.
-    const suggested = buyable(
-      row.critical - row.stock + Math.max(row.weekly, 0),
-      row.unit
-    );
+    const suggested = buyable(lessOnTheWay(row, ordered), row.unit);
     return {
       ...row,
+      ordered,
       supplier:
         row.supplierId === null
           ? null
@@ -446,6 +449,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
     data: { db },
     goods,
     operations,
+    purchases,
     recipes,
     services: { stock },
     stockroom,
@@ -736,6 +740,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
           note,
           pricesIncludeVat: z.boolean().default(false),
           warehouse,
+          order: id.nullable().default(null),
           tender: id.nullable().default(null),
           lines: z
             .array(
@@ -743,9 +748,10 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
                 material: id,
                 pack: z.string().trim().min(1).nullable().default(null),
                 qty,
-                unitPrice: z.number().int().min(0).max(100_000_000_000),
+                unitPrice: price4,
                 vatRate: z.number().int().min(0).max(ONE),
                 expiresOn: day.nullable().default(null),
+                orderLine: id.nullable().default(null),
               })
             )
             .min(1, "En az bir malzeme ekleyin.")
@@ -825,6 +831,92 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
         run: ({ goods: one, lines, note: said }) => ({
           id: goods.sendBack(one, lines, said),
         }),
+      }),
+      "inventory.orders": operation({
+        input: z.object({ search: z.string().max(200).default(""), ...page }),
+        run: (asked) => purchases.list(asked),
+      }),
+      "inventory.order.detail": operation({
+        input: z.object({ order: id }),
+        run: ({ order }) => purchases.detail(order),
+      }),
+      "inventory.order.save": operation({
+        input: z.object({
+          /** The draft that is written over; none is a new one. */
+          draft: z
+            .object({ id, version: z.number().int() })
+            .nullable()
+            .default(null),
+          supplier: z
+            .string({ error: "Tedarikçiyi seçin." })
+            .min(1, "Tedarikçiyi seçin."),
+          deliveryDate: day.nullable().default(null),
+          note,
+          lines: z
+            .array(
+              z.object({
+                material: id,
+                pack: z.string().trim().min(1).nullable().default(null),
+                qty,
+                unitPrice: price4,
+                vatRate: z.number().int().min(0).max(ONE),
+              })
+            )
+            .min(1, "En az bir malzeme ekleyin.")
+            .max(300),
+        }),
+        write: true,
+        run: ({ draft, ...asked }) => ({ id: purchases.save(draft, asked) }),
+      }),
+      "inventory.order.fromList": operation({
+        input: z.object({
+          rows: z
+            .array(z.object({ material: id, supplier: id, qty }))
+            .min(1, "Sipariş edilecek malzemeyi seçin.")
+            .max(1_000),
+        }),
+        write: true,
+        run: ({ rows }) => ({ orders: purchases.draftFrom(rows) }),
+      }),
+      "inventory.order.remove": operation({
+        input: z.object({ order: id, version: z.number().int() }),
+        write: true,
+        run: ({ order, version }) => {
+          purchases.remove(order, version);
+          return {};
+        },
+      }),
+      "inventory.order.give": operation({
+        input: z.object({ order: id, version: z.number().int() }),
+        write: true,
+        run: ({ order, version }) => {
+          purchases.give(order, version);
+          return purchases.detail(order);
+        },
+      }),
+      "inventory.order.cancel": operation({
+        input: z.object({ order: id, reason: written }),
+        write: true,
+        run: ({ order, reason }) => {
+          purchases.cancel(order, reason);
+          return {};
+        },
+      }),
+      "inventory.order.close": operation({
+        input: z.object({ order: id }),
+        write: true,
+        run: ({ order }) => {
+          purchases.close(order);
+          return {};
+        },
+      }),
+      "inventory.order.reopen": operation({
+        input: z.object({ order: id }),
+        write: true,
+        run: ({ order }) => {
+          purchases.reopen(order);
+          return {};
+        },
       }),
       "inventory.toBuy": operation({
         input: nothing,

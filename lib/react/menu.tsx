@@ -61,7 +61,14 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
   stock: {
     label: "Stok",
     route: { view: "stock" },
-    matches: ["material", "receive", "goods", "count"],
+    matches: [
+      "material",
+      "purchase-order",
+      "purchase-order-edit",
+      "receive",
+      "goods",
+      "count",
+    ],
     icon: <BoxSeam />,
   },
   campaigns: {

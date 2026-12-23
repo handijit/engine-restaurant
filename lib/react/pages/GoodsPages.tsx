@@ -15,13 +15,11 @@ import {
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
-import {
-  goodsLineTotal,
-  omit,
-  ONE,
-  qtyText,
+import { omit, qtyText } from "@handijitcom/engine-restaurant";
+import type {
+  GoodsDetail,
+  PurchaseOrderDetail,
 } from "@handijitcom/engine-restaurant";
-import type { GoodsDetail } from "@handijitcom/engine-restaurant";
 import {
   Alert,
   Checkbox,
@@ -33,11 +31,8 @@ import {
   FormGrid,
   FormGridItem,
   Input,
-  ScaledInput,
+  ReadOnlyValue,
   SegmentedControl,
-  Select,
-  TotalsList,
-  UISize,
   UIVariant,
 } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
@@ -48,222 +43,43 @@ import { Fact, moneyText, useWrite } from "../kit";
 import { PersonField } from "../parts/picker";
 import { useTenders } from "../parts/tender";
 import type { Route } from "../routes";
-import { MaterialField, QtyInput } from "../stock/fields";
-import type { MaterialRow } from "../stock/fields";
+import {
+  BoughtLines,
+  EMPTY,
+  hasNoDay,
+  lastPrice,
+  linesOf,
+  priceText,
+  useBoughtLines,
+} from "../stock/bought-lines";
+import type { Bought, PaperWords } from "../stock/bought-lines";
+import { QtyInput } from "../stock/fields";
 import { PlaceField, usePlaces } from "../stock/places";
 
-/** The material's own unit, in a list where "" marks an empty box. */
-const OWN_UNIT = "own";
 /** Each material goes to the depot it is kept in. */
 const OWN_PLACE = "own";
+const WORDS: PaperWords = {
+  qty: "Gelen miktar",
+  list: "Gelen malzemeler",
+  empty: "Henüz malzeme eklenmedi.",
+  hasDays: true,
+};
 /** Not paid now. */
 const LATER = "later";
 
-/** What came of a material, while the delivery is written. */
-type Came = {
-  readonly key: number;
-  readonly material: MaterialRow;
-  readonly pack: string | null;
-  readonly qty: number;
-  readonly unitPrice: number;
-  readonly vatRate: number;
-  readonly expiresOn: string | null;
-};
-type Draft = {
-  readonly material: MaterialRow | null;
-  readonly pack: string | null;
-  readonly qty: number | null;
-  readonly unitPrice: number | null;
-  readonly vatRate: number | null;
-  readonly expiresOn: string;
-};
-
-const EMPTY: Draft = {
-  material: null,
-  pack: null,
-  qty: null,
-  unitPrice: null,
-  vatRate: null,
-  expiresOn: "",
-};
-
-const unitText = ({ material, pack }: Pick<Came, "material" | "pack">) =>
-  pack ?? material.unit;
-const priceText = (price4: number): string =>
-  moneyText(Math.round(price4 / 100));
-
-/** What the last delivery cost, in what it is bought in now. */
-const lastPrice = (
-  { packs, purchase_price, vat_rate }: MaterialRow,
-  pack: string | null,
-  hasVat: boolean
-): number | null => {
-  if ((purchase_price ?? 0) === 0) return null;
-  const factor = packs.find(({ name }) => name === pack)?.factor ?? ONE;
-  const net = ((purchase_price ?? 0) * factor) / ONE;
-  return Math.round(hasVat ? (net * (ONE + vat_rate)) / ONE : net);
-};
-
-const missingOf = ({
-  expiresOn,
-  material,
-  qty,
-  unitPrice,
-}: Draft): string | undefined =>
-  material === null
-    ? "Malzemeyi seçin."
-    : (qty ?? 0) === 0
-      ? "Gelen miktarı yazın."
-      : unitPrice === null
-        ? "Birim fiyatı yazın."
-        : material.expires && expiresOn === ""
-          ? "Son kullanma tarihini yazın."
-          : undefined;
-
-/** The line being written: a material, how much came and for how much. */
-const LineFields = ({
-  draft,
-  hasVat,
-  onAdd,
-  onChange,
-}: {
-  readonly draft: Draft;
-  readonly hasVat: boolean;
-  readonly onChange: (draft: Draft) => void;
-  readonly onAdd: () => void;
-}): ReactElement => {
-  const { material, pack } = draft;
-  const missing = missingOf(draft);
-  return (
-    <FormGrid>
-      <FormGridItem span={6}>
-        <MaterialField
-          isBoughtOnly
-          value={material}
-          onChange={(chosen) => {
-            // It mostly comes the way it came before: by the box.
-            const first = chosen?.packs[0]?.name ?? null;
-            onChange(
-              chosen === null
-                ? EMPTY
-                : {
-                    ...draft,
-                    material: chosen,
-                    pack: first,
-                    unitPrice: lastPrice(chosen, first, hasVat),
-                    vatRate: chosen.vat_rate,
-                    expiresOn: "",
-                  }
-            );
-          }}
-        />
-      </FormGridItem>
-      <FormGridItem span={3}>
-        <Field label="Birim">
-          {(control) => (
-            <Select
-              {...control}
-              label="Birim"
-              isDisabled={material === null}
-              options={[
-                { value: OWN_UNIT, label: material?.unit ?? "–" },
-                ...(material?.packs ?? []).map(({ factor, name }) => ({
-                  value: name,
-                  label: `${name} (${qtyText(factor, material?.unit)})`,
-                })),
-              ]}
-              value={pack ?? OWN_UNIT}
-              onChange={(value) => {
-                const chosen = value === OWN_UNIT ? null : value;
-                onChange({
-                  ...draft,
-                  pack: chosen,
-                  unitPrice:
-                    material === null
-                      ? null
-                      : lastPrice(material, chosen, hasVat),
-                });
-              }}
-            />
-          )}
-        </Field>
-      </FormGridItem>
-      <FormGridItem span={3}>
-        <Field label="Gelen miktar">
-          {(control) => (
-            <QtyInput
-              {...control}
-              unit={pack ?? material?.unit ?? ""}
-              value={draft.qty}
-              onChange={(qty) => onChange({ ...draft, qty })}
-            />
-          )}
-        </Field>
-      </FormGridItem>
-      <FormGridItem span={3}>
-        <Field label={`Birim fiyat (KDV ${hasVat ? "dahil" : "hariç"})`}>
-          {(control) => (
-            <ScaledInput
-              {...control}
-              scaleDigits={4}
-              minFractionDigits={2}
-              suffix="TL"
-              value={draft.unitPrice}
-              onChange={(unitPrice) => onChange({ ...draft, unitPrice })}
-            />
-          )}
-        </Field>
-      </FormGridItem>
-      <FormGridItem span={3}>
-        <Field label="KDV oranı">
-          {(control) => (
-            <ScaledInput
-              {...control}
-              scaleDigits={2}
-              max={ONE}
-              prefix="%"
-              value={draft.vatRate}
-              onChange={(vatRate) => onChange({ ...draft, vatRate })}
-            />
-          )}
-        </Field>
-      </FormGridItem>
-      {material?.expires === true && (
-        <FormGridItem span={3}>
-          <Field label="Son kullanma tarihi" isRequired>
-            {(control) => (
-              <DateField
-                {...control}
-                value={draft.expiresOn}
-                onChange={(event) =>
-                  onChange({ ...draft, expiresOn: event.target.value })
-                }
-              />
-            )}
-          </Field>
-        </FormGridItem>
-      )}
-      <FormGridItem span={12}>
-        <WriteButton
-          type="button"
-          variant={UIVariant.SECONDARY}
-          disabled={missing !== undefined}
-          disabledReason={missing ?? ""}
-          onClick={onAdd}
-        >
-          Listeye ekle
-        </WriteButton>
-      </FormGridItem>
-    </FormGrid>
-  );
-};
-
 /** Mal kabul: what came, from whom and for how much; the stock and the debt follow. */
-const ReceivePage: FC = () => {
+const ReceiveForm = ({
+  initial,
+  order,
+}: {
+  /** The order it comes of, and what is still waited for of it. */
+  readonly order: PurchaseOrderDetail | null;
+  readonly initial: readonly Bought[];
+}): ReactElement => {
   const navigation = useNavigation<Route>();
   const write = useWrite();
   const { tenders } = useTenders();
-  const [supplier, setSupplier] = useState<string | null>(null);
+  const [supplier, setSupplier] = useState(order?.supplierId ?? null);
   const [date, setDate] = useState(today());
   const [docNo, setDocNo] = useState("");
   const [note, setNote] = useState("");
@@ -271,35 +87,14 @@ const ReceivePage: FC = () => {
   const places = usePlaces();
   const [place, setPlace] = useState(OWN_PLACE);
   const [paid, setPaid] = useState(LATER);
-  const [lines, setLines] = useState<readonly Came[]>([]);
-  const [draft, setDraft] = useState(EMPTY);
-  const [round, setRound] = useState(0);
+  const bought = useBoughtLines(initial);
+  const { draft, lines } = bought;
   const form = useFormSave(["date", "docNo"]);
   const [saved, setSaved] = useState<string | null>(null);
   // Left only after the guard saw that nothing is unsaved any more.
   useEffect(() => {
     if (saved !== null) navigation.replace({ view: "goods", id: saved });
   }, [navigation, saved]);
-  const totalOf = (line: Came): number =>
-    goodsLineTotal({ ...line, pricesIncludeVat: hasVat });
-  const total = lines.reduce((sum, line) => sum + totalOf(line), 0);
-  const add = (): void => {
-    const { expiresOn, material, pack, qty, unitPrice, vatRate } = draft;
-    setLines([
-      ...lines,
-      {
-        key: round,
-        material: material as MaterialRow,
-        pack,
-        qty: qty as number,
-        unitPrice: unitPrice as number,
-        vatRate: vatRate ?? 0,
-        expiresOn: expiresOn === "" ? null : expiresOn,
-      },
-    ]);
-    setDraft(EMPTY);
-    setRound(round + 1);
-  };
   const save = (): Promise<boolean> =>
     form.run(async () => {
       const { id } = await write<{ id: string }>(
@@ -311,10 +106,12 @@ const ReceivePage: FC = () => {
           note,
           pricesIncludeVat: hasVat,
           warehouse: place === OWN_PLACE ? null : place,
+          order: order?.id ?? null,
           tender: paid === LATER ? null : paid,
-          lines: lines.map(({ material, ...line }) => ({
+          lines: lines.map(({ material, ordered, ...line }) => ({
             ...omit(line, "key"),
             material: material.id,
+            orderLine: ordered?.line ?? null,
           })),
         },
         { done: "Mal kabul yazıldı, stok arttı." }
@@ -326,7 +123,11 @@ const ReceivePage: FC = () => {
   );
   const isDirty =
     saved === null &&
-    (lines.length > 0 || draft !== EMPTY || docNo !== "" || supplier !== null);
+    (lines !== initial ||
+      draft !== EMPTY ||
+      docNo !== "" ||
+      supplier !== (order?.supplierId ?? null));
+  const dayless = lines.find((line) => hasNoDay(line, WORDS));
   return (
     <Page
       title="Yeni mal kabul"
@@ -337,8 +138,12 @@ const ReceivePage: FC = () => {
           type="button"
           variant={UIVariant.PRIMARY}
           isLoading={form.isSaving}
-          disabled={lines.length === 0}
-          disabledReason="Önce gelen malzemeleri listeye ekleyin."
+          disabled={lines.length === 0 || dayless !== undefined}
+          disabledReason={
+            dayless === undefined
+              ? "Önce gelen malzemeleri listeye ekleyin."
+              : `${dayless.material.name} için son kullanma tarihini yazın.`
+          }
           onClick={() => void save()}
         >
           Kaydet
@@ -351,12 +156,19 @@ const ReceivePage: FC = () => {
         <ContentCard title="Belge">
           <FormGrid>
             <FormGridItem span={6}>
-              <PersonField
-                kind="supplier"
-                value={supplier}
-                onChange={setSupplier}
-                hint="Pazardan alınanda boş bırakılabilir."
-              />
+              {order === null ? (
+                <PersonField
+                  kind="supplier"
+                  value={supplier}
+                  onChange={setSupplier}
+                  hint="Pazardan alınanda boş bırakılabilir."
+                />
+              ) : (
+                <ReadOnlyValue
+                  label="Tedarikçi"
+                  value={`${order.supplier}, sipariş ${order.number ?? ""}`}
+                />
+              )}
             </FormGridItem>
             <FormGridItem span={3}>
               <Field label="Belge no" error={form.fieldError("docNo")}>
@@ -436,7 +248,7 @@ const ReceivePage: FC = () => {
                 disabled={lines.length > 0}
                 onChange={(event) => {
                   setHasVat(event.target.checked);
-                  setDraft({
+                  bought.write({
                     ...draft,
                     unitPrice:
                       draft.material === null
@@ -452,94 +264,46 @@ const ReceivePage: FC = () => {
             </FormGridItem>
           </FormGrid>
         </ContentCard>
-        <ContentCard title="Gelen malzeme">
-          <LineFields
-            key={round}
-            draft={draft}
-            hasVat={hasVat}
-            onChange={setDraft}
-            onAdd={add}
-          />
-        </ContentCard>
-        <TableCard title="Liste">
-          <DataTable<Came>
-            label="Gelen malzemeler"
-            rows={[...lines]}
-            getRowKey={({ key }) => String(key)}
-            emptyMessage="Henüz malzeme eklenmedi."
-            columns={[
-              {
-                key: "name",
-                label: "Malzeme",
-                isAlwaysVisible: true,
-                render: ({ expiresOn, material }) => (
-                  <div className="restaurant-cell">
-                    <span>{material.name}</span>
-                    {expiresOn !== null && (
-                      <span>{`Son kullanma ${formatDate(expiresOn)}`}</span>
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: "qty",
-                label: "Miktar",
-                isNumeric: true,
-                isAlwaysVisible: true,
-                render: (line) => qtyText(line.qty, unitText(line)),
-              },
-              {
-                key: "price",
-                label: "Birim fiyat",
-                isMoney: true,
-                render: ({ unitPrice }) => priceText(unitPrice),
-              },
-              {
-                key: "vat",
-                label: "KDV",
-                isNumeric: true,
-                render: ({ vatRate }) => formatPercent(vatRate / 100),
-              },
-              {
-                key: "total",
-                label: "Tutar (KDV dahil)",
-                isMoney: true,
-                isAlwaysVisible: true,
-                render: (line) => moneyText(totalOf(line)),
-              },
-              {
-                key: "drop",
-                srLabel: "Çıkar",
-                align: "end",
-                isAlwaysVisible: true,
-                render: ({ key, material }) => (
-                  <WriteButton
-                    type="button"
-                    size={UISize.SMALL}
-                    variant={UIVariant.GHOST}
-                    aria-label={`Çıkar: ${material.name}`}
-                    onClick={() =>
-                      setLines(lines.filter((line) => line.key !== key))
-                    }
-                  >
-                    Çıkar
-                  </WriteButton>
-                ),
-              },
-            ]}
-          />
-          <TotalsList
-            items={[
-              {
-                term: "Toplam (KDV dahil)",
-                description: moneyText(total),
-                isTotal: true,
-              },
-            ]}
-          />
-        </TableCard>
+        <BoughtLines
+          {...bought}
+          title="Gelen malzeme"
+          hasVat={hasVat}
+          words={WORDS}
+        />
       </div>
     </Page>
+  );
+};
+
+/** Mal kabul, on an empty page or with what an order still waits for. */
+const ReceivePage: FC<{ readonly order?: string }> = ({ order }) => {
+  const { call } = useEngine();
+  const navigation = useNavigation<Route>();
+  const load = useLoad(async () => {
+    if (order === undefined) return { order: null, initial: [] };
+    const detail = await call<PurchaseOrderDetail>("inventory.order.detail", {
+      order,
+    });
+    return {
+      order: detail,
+      initial: await linesOf(call, detail, (line) => line.waiting),
+    };
+  }, [order]);
+  return load.data === null ? (
+    <RecordPage
+      testId="receive"
+      title="Yeni mal kabul"
+      back={{
+        label: "Mal kabul",
+        onClick: () => navigation.navigate({ view: "stock", tab: "goods" }),
+      }}
+      isLoading={load.isLoading}
+      error={load.error}
+      onRetry={load.reload}
+      tabs={[]}
+    />
+  ) : (
+    <ReceiveForm {...load.data} />
   );
 };
 
@@ -665,7 +429,7 @@ const GoodsPage: FC<{ readonly id: string }> = ({ id }) => {
     !isReversed &&
     goods.contactId !== null &&
     goods.lines.some(({ returnable }) => returnable > 0);
-  const { contactId, returnOf, supplier } = goods;
+  const { contactId, orderId, orderNo, returnOf, supplier } = goods;
   return (
     <>
       <RecordPage
@@ -742,6 +506,22 @@ const GoodsPage: FC<{ readonly id: string }> = ({ id }) => {
                             : contactId === null
                               ? "Kasaya yazılmadı"
                               : "Tedarikçinin hesabına yazıldı"
+                        }
+                      />
+                    )}
+                    {orderId !== null && (
+                      <Fact
+                        label="Sipariş"
+                        value={
+                          <Reference
+                            text={orderNo ?? "Siparişi aç"}
+                            onOpen={() =>
+                              navigation.navigate({
+                                view: "purchase-order",
+                                id: orderId,
+                              })
+                            }
+                          />
                         }
                       />
                     )}

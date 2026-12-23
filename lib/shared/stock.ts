@@ -66,14 +66,27 @@ const COUNT_STATUSES = Object.freeze([
   { value: "cancelled", label: "Vazgeçildi", tone: "neutral" },
 ] as const);
 
+/** How far an order to a supplier has come. */
+const PURCHASE_STATUSES = Object.freeze([
+  { value: "draft", label: "Taslak", tone: "neutral" },
+  { value: "given", label: "Verildi", tone: "info" },
+  { value: "partial", label: "Bir kısmı geldi", tone: "warning" },
+  { value: "done", label: "Tamamı geldi", tone: "success" },
+  { value: "closed", label: "Kalanı beklenmiyor", tone: "neutral" },
+  { value: "cancelled", label: "İptal edildi", tone: "neutral" },
+] as const);
+
+type PurchaseStatus = (typeof PURCHASE_STATUSES)[number]["value"];
+
 type CountStatus = (typeof COUNT_STATUSES)[number]["value"];
 
-export type { CountStatus, MaterialUnit, StockState };
+export type { CountStatus, MaterialUnit, PurchaseStatus, StockState };
 export {
   buyable,
   COUNT_STATUSES,
   goodsLineTotal,
   MATERIAL_UNITS,
+  PURCHASE_STATUSES,
   qtyText,
   smallText,
   STOCK_STATES,

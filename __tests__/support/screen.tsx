@@ -3,7 +3,13 @@
 import { wireRows } from "@handijitcom/data";
 import { defineRestaurantProgram } from "@handijitcom/engine-restaurant";
 import { RestaurantProgram } from "@handijitcom/engine-restaurant/react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 
 import { openVenue } from "./restaurant";
 import type { Venue } from "./restaurant";
@@ -197,4 +203,24 @@ const fill = async (label: string | RegExp, value: string): Promise<void> => {
   fireEvent.change(field, { target: { value } });
 };
 
-export { click, fill, openProgram, takeBack };
+/** Presses a button of the open dialog, which closes. */
+const submit = async (name: string): Promise<void> => {
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(await dialog.findByRole("button", { name }));
+  await waitFor(() => {
+    if (screen.queryByRole("dialog") !== null)
+      throw new Error(`“${name}” left its dialog open.`);
+  });
+};
+const choose = async (
+  box: string | RegExp,
+  option: string | RegExp
+): Promise<void> => {
+  fireEvent.click(await screen.findByRole("combobox", { name: box }));
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+};
+const tab = async (name: string | RegExp): Promise<void> => {
+  fireEvent.click(await screen.findByRole("tab", { name }));
+};
+
+export { choose, click, fill, openProgram, submit, tab, takeBack };

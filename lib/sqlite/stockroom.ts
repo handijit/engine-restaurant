@@ -1,3 +1,4 @@
+import { uniqueKey } from "@handijitcom/data";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import type { Price4, Qty4 } from "@handijitcom/decimal";
 import type { VariantId } from "@handijitcom/domain-product";
@@ -327,5 +328,25 @@ const needBought = ({ isMade, name }: Material, field = "material"): void => {
     );
 };
 
+/** How much of a material's own unit one of its packs is; its own unit is one. */
+const packFactor =
+  ({ db }: Pick<DataContext, "db">) =>
+  (material: Material, pack: string | null): number => {
+    if (pack === null) return ONE;
+    const row = db
+      .prepare(
+        `SELECT factor FROM restaurant_material_pack
+          WHERE material_id = ? AND name_key = ? AND deleted_at IS NULL`
+      )
+      .get(material.id, uniqueKey(pack)) as { factor: number } | undefined;
+    if (row === undefined)
+      throw restaurantError(
+        "INVALID",
+        `${material.name} için “${pack}” birimi yok.`,
+        "lines"
+      );
+    return row.factor;
+  };
+
 export type { Material, Part, Stockroom };
-export { createStockroom, needBought, worthOf };
+export { createStockroom, needBought, packFactor, worthOf };

@@ -610,6 +610,18 @@ describe("a material's card", () => {
     const batch = load("Nane");
     expect(place.rows("inventory.material")).toHaveLength(2);
     place.answer("inventory.material:import-undo", batch);
+    // What it was loaded with leaves the stock with it.
+    const { batchId } = place.answer<{ batchId: number }>(
+      "inventory.material:import-commit",
+      {
+        fileName: "stok.xlsx",
+        rows: [["Karabiber", "kg", "3,5"]],
+        mapping: { name: 0, unit: 1, opening: 2 },
+      }
+    );
+    const [pepper] = place.rows("inventory.material") as [AnyRow];
+    expect(place.stock(pepper)).toBe(3.5);
+    place.answer("inventory.material:import-undo", batchId);
     const [row] = place.rows("inventory.material") as [AnyRow];
     expect(row.id).toBe(salt.id);
     place.call("inventory.material:remove", {

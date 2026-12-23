@@ -408,6 +408,34 @@ const HELP: readonly HelpArticle<Route>[] = [
     route: { view: "stock" },
   },
   {
+    id: "purchase-orders",
+    title: "Tedarikçiye sipariş vermek",
+    summary: "Alınacaklar’dan sipariş hazırlamak ve gelen malı ondan yazmak.",
+    body: (
+      <>
+        <p>
+          Stok &gt; Alınacaklar’da “Sipariş hazırla” deyin. Malzemeler en son
+          alındıkları tedarikçiye göre ayrılır, her tedarikçi için bir taslak
+          hazırlanır. Siparişler sekmesinden kendiniz de yazabilirsiniz.
+        </p>
+        <p>
+          Taslağı istediğiniz kadar değiştirin; “Sipariş ver” deyince numara
+          alır ve değişmez. Yazdırabilir ya da PDF olarak kaydedip tedarikçiye
+          iletebilirsiniz.
+        </p>
+        <p>
+          Mal gelince siparişin sayfasında “Mal geldi” deyin: beklenenler hazır
+          gelir, yalnız farklı olanı düzeltirsiniz. Eksik gelenler beklenmeye
+          devam eder; gelmeyecekse “Kalanı bekleme” deyin. Siparişteki
+          malzemeler Alınacaklar’da ikinci kez istenmez.
+        </p>
+      </>
+    ),
+    keywords: ["sipariş", "tedarikçi", "alınacaklar", "satın alma", "taslak"],
+    screens: ["stock", "purchase-order", "purchase-order-edit", "receive"],
+    route: { view: "stock", tab: "orders" },
+  },
+  {
     id: "count",
     title: "Sayım yapmak",
     summary: "Raftakini saymak ve reçetelere göre eksikleri görmek.",
