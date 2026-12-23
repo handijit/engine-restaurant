@@ -23,7 +23,6 @@ type ListTab = {
   readonly empty: NonNullable<ListPageProps["empty"]>;
   /** What the tab says or reads its own way, when it lists another record. */
   readonly channel?: string;
-  readonly noun?: string;
   readonly placeholder?: string;
 };
 
@@ -34,7 +33,6 @@ const TabbedList = <Row extends AnyRow>({
   tabs,
   tab,
   onTab,
-  noun,
   placeholder,
   columns,
   onOpen,
@@ -49,8 +47,6 @@ const TabbedList = <Row extends AnyRow>({
   /** The tab on screen; none is the first. */
   readonly tab: string | undefined;
   readonly onTab: (id: string) => void;
-  /** What is counted under the table ("kişi"). */
-  readonly noun: string;
   readonly placeholder: string;
   readonly columns: readonly DataTableColumn<Row>[];
   readonly onOpen: (row: Row) => void;
@@ -116,7 +112,7 @@ const TabbedList = <Row extends AnyRow>({
         onChange: setSearch,
         placeholder: current.placeholder ?? placeholder,
       }}
-      footer={{ count: <ListCount list={list} noun={current.noun ?? noun} /> }}
+      footer={{ count: <ListCount list={list} /> }}
       isLoading={list.isLoading && list.data === null}
       error={list.error}
       onRetry={list.reload}

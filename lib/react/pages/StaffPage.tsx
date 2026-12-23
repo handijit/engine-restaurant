@@ -42,7 +42,6 @@ const StaffPage: FC<{ readonly tab?: StaffTab }> = ({ tab }) => {
         testId="staff"
         title={term("employee.plural")}
         channel="staff.employee"
-        noun="kişi"
         placeholder="Ad ya da telefon ara"
         tab={tab}
         onTab={(id) =>

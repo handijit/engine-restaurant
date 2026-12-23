@@ -37,7 +37,6 @@ const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const printPaper = usePrintPaper();
   const navigation = useNavigation<Route>();
   const list = useListed<DayEndRow>("treasury.session.list", {
-    noun: "gün",
     placeholder: "Tarih ara (22.12.2026)",
   });
   const day = useLoad(

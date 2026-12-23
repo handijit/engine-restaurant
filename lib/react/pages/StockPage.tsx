@@ -150,7 +150,6 @@ const Materials = ({
         ...(filter.states.length === 0 ? {} : { state: filter.states }),
       },
     },
-    noun: "malzeme",
     placeholder: "Malzeme adı ara",
   });
   const add = {
@@ -481,7 +480,6 @@ const Buying = ({ frame }: { readonly frame: Frame }): ReactElement => {
 const OrderList = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
   const list = useListed<PurchaseOrderRow>("inventory.orders", {
-    noun: "sipariş",
     placeholder: "Tedarikçi ya da sipariş no ara",
   });
   const add = {
@@ -563,7 +561,6 @@ const OrderList = ({ frame }: { readonly frame: Frame }): ReactElement => {
 const GoodsList = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
   const list = useListed<GoodsRowView>("inventory.goods", {
-    noun: "kayıt",
     placeholder: "Tedarikçi ya da belge no ara",
   });
   const add = {
@@ -656,10 +653,7 @@ const Counts = (): ReactElement => {
       error={load.error}
       onRetry={load.reload}
     >
-      <TableCard
-        title="Sayımlar"
-        footer={<ListCount list={load} noun="sayım" />}
-      >
+      <TableCard title="Sayımlar" footer={<ListCount list={load} />}>
         {rows.length === 0 ? (
           <EmptyState
             title="Henüz sayım yok."

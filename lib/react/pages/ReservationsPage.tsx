@@ -106,7 +106,6 @@ const Reservations = ({
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const list = useListed<ReservationView>("reservations.list", {
     input: hasDay ? { from: day, to: day } : status === null ? {} : { status },
-    noun: "rezervasyon",
     placeholder: "Müşteri ya da telefon ara",
   });
   const close = (): void => setDialog(null);

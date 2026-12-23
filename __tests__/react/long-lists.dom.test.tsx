@@ -6,8 +6,14 @@ import type { Larder } from "../support/larder";
 import { shop, TL } from "../support/shop";
 import { click, openProgram, tab } from "../support/screen";
 
-/** More than one page of a list. */
+/** Two full pages of a list, and some more. */
 const MANY = 205;
+/** Asks for the next page until there is none. */
+const readToTheEnd = async (): Promise<void> => {
+  await click("Daha fazla göster");
+  await screen.findByText(/ kayıttan ilk 200 tanesi/);
+  await click("Daha fazla göster");
+};
 
 it("reads the orders to the first one, in Kasa and on the customer's page", async () => {
   const place = shop();
@@ -20,10 +26,10 @@ it("reads the orders to the first one, in Kasa and on the customer's page", asyn
 
   await openProgram("Kasa", { venue: place });
   await tab(/Adisyonlar/);
-  await screen.findByText(/205 adisyon, ilk 200 satır/);
-  expect(await orders()).toBe(200);
-  await click("Daha fazla göster");
-  await screen.findByText(/^205 adisyon$/);
+  await screen.findByText(/205 kayıttan ilk 100 tanesi/);
+  expect(await orders()).toBe(100);
+  await readToTheEnd();
+  await screen.findByText(/^205 kayıt$/);
   expect(await orders()).toBe(MANY);
   expect(
     screen.queryByRole("button", { name: "Daha fazla göster" })
@@ -32,16 +38,15 @@ it("reads the orders to the first one, in Kasa and on the customer's page", asyn
   fireEvent.click(screen.getByRole("link", { name: "Müşteriler" }));
   fireEvent.click(await screen.findByText("Ayşe Yılmaz"));
   await tab(/Adisyonlar|Siparişler/);
-  await screen.findByText(/205 adisyon, ilk 200 satır/);
-  await click("Daha fazla göster");
-  await screen.findByText(/^205 adisyon$/);
+  await screen.findByText(/205 kayıttan ilk 100 tanesi/);
+  await readToTheEnd();
+  await screen.findByText(/^205 kayıt$/);
   expect(await orders()).toBe(MANY);
 });
 
 /** The lists that grow with the days, each filled past its first page. */
 const GROWING: readonly {
   readonly list: string;
-  readonly noun: string;
   readonly menu: string;
   readonly tabs: readonly (string | RegExp)[];
   /** The row opened on the way to the list. */
@@ -52,7 +57,6 @@ const GROWING: readonly {
 }[] = [
   {
     list: "a material's movements",
-    noun: "hareket",
     menu: "Stok",
     tabs: ["Hareketler"],
     row: "Un",
@@ -64,7 +68,6 @@ const GROWING: readonly {
   },
   {
     list: "the goods received",
-    noun: "kayıt",
     menu: "Stok",
     tabs: [/^Mal kabul/],
     table: /./,
@@ -75,7 +78,6 @@ const GROWING: readonly {
   },
   {
     list: "the counts",
-    noun: "sayım",
     menu: "Stok",
     tabs: [/^Sayım/],
     table: "Sayımlar",
@@ -86,7 +88,6 @@ const GROWING: readonly {
   },
   {
     list: "the recipes",
-    noun: "ürün",
     menu: "Menü",
     tabs: ["Reçeteler"],
     table: "Reçeteler",
@@ -96,7 +97,6 @@ const GROWING: readonly {
   },
   {
     list: "the till's movements",
-    noun: "hareket",
     menu: "Kasa",
     tabs: [/hareketleri/],
     table: /./,
@@ -123,9 +123,9 @@ it.each(GROWING)("reads $list to the last row", async (given) => {
     within(
       await screen.findByRole("table", { name: given.table })
     ).getAllByRole("row").length - 1;
-  await screen.findByText(new RegExp(`${given.noun}, ilk 200 satır`));
-  expect(await rows()).toBe(200);
-  await click("Daha fazla göster");
-  await screen.findByText(new RegExp(`^20[5-9] ${given.noun}$`));
+  await screen.findByText(/ kayıttan ilk 100 tanesi/);
+  expect(await rows()).toBe(100);
+  await readToTheEnd();
+  await screen.findByText(/^20[5-9] kayıt$/);
   expect(await rows()).toBeGreaterThanOrEqual(MANY);
 });

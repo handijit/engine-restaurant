@@ -95,7 +95,6 @@ const Campaigns = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
   const [isAdding, setAdding] = useState(false);
   const list = useListed<Campaign>("pricing.promotion:list", {
-    noun: "kampanya",
     placeholder: "Kampanya adı ara",
   });
   const add = {
@@ -228,7 +227,6 @@ type Holder = {
 const Holders = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
   const list = useListed<Holder>("loyalty.holders", {
-    noun: "damga kartı",
     placeholder: "Müşteri adı ya da telefon ara",
   });
   return (

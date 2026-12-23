@@ -16,7 +16,6 @@ const InvoicesTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
   const open = useOpen<Route>();
   const list = useListed<InvoiceRow>("billing.invoice:list", {
-    noun: "fatura",
     placeholder: "Fatura no ya da ad ara",
   });
   return (

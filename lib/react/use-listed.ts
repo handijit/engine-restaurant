@@ -28,12 +28,9 @@ const useListed = <Row>(
   channel: string,
   {
     input = {},
-    noun,
     placeholder,
   }: {
     readonly input?: Readonly<Record<string, unknown>>;
-    /** What is counted under the table ("müşteri"). */
-    readonly noun: string;
     readonly placeholder: string;
   }
 ): Listed<Row> => {
@@ -48,7 +45,7 @@ const useListed = <Row>(
     reload: load.reload,
     page: {
       search: { value: search, onChange: setSearch, placeholder },
-      footer: { count: createElement(ListCount, { list: load, noun }) },
+      footer: { count: createElement(ListCount, { list: load }) },
       isLoading: load.isLoading && load.data === null,
       error: load.error,
       onRetry: load.reload,

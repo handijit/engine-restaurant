@@ -373,10 +373,7 @@ const Movements = ({
     onChanged();
   };
   return (
-    <TableCard
-      title="Stok hareketleri"
-      footer={<ListCount list={load} noun="hareket" />}
-    >
+    <TableCard title="Stok hareketleri" footer={<ListCount list={load} />}>
       <DataTable<StockMovement>
         label="Stok hareketleri"
         rows={[...(load.data?.rows ?? [])]}

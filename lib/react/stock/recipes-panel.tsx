@@ -65,7 +65,7 @@ const RecipesPanel = (): ReactElement => {
               onChange={(event) => setSearch(event.target.value)}
             />
             <span>
-              <ListCount list={load} noun="ürün" />
+              <ListCount list={load} />
             </span>
           </div>
         }

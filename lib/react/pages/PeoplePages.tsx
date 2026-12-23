@@ -144,7 +144,6 @@ const CardList = ({
   const word = labelIn(CONTACT_KINDS, kind).toLocaleLowerCase("tr");
   const list = useListed<Person>("party.contact:list", {
     input: { filters: { kind: [kind] } },
-    noun: word,
     placeholder: "Ad, telefon ya da vergi no ara",
   });
   const add = {
@@ -241,7 +240,6 @@ const CardList = ({
 const DebtorList = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
   const list = useListed<Debtor>("party.debtors", {
-    noun: "borçlu",
     placeholder: "Ad ya da telefon ara",
   });
   return (
@@ -332,12 +330,7 @@ const PersonOrders = ({
   const navigation = useNavigation<Route>();
   const load = useMoreList<OrderRowView>("party.orders", { contact });
   return (
-    <TableCard
-      title={term("order.plural")}
-      footer={
-        <ListCount list={load} noun={term("order").toLocaleLowerCase("tr")} />
-      }
-    >
+    <TableCard title={term("order.plural")} footer={<ListCount list={load} />}>
       <OrderTable
         rows={load.data?.rows ?? []}
         hasDate

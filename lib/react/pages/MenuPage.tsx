@@ -344,7 +344,6 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
         testId="menu"
         title="Menü"
         channel="catalog.product"
-        noun="ürün"
         placeholder="Ürün adı ara"
         tab={tab}
         onTab={(id) => navigation.replace({ view: "menu", tab: id as MenuTab })}
@@ -363,7 +362,6 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
             id: "menus",
             label: "Menüler",
             channel: "catalog.menu",
-            noun: "menü",
             placeholder: "Menü adı ara",
             empty: {
               title: "Henüz menü yok.",

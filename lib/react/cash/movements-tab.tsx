@@ -221,7 +221,6 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
     "entry" | "drawer" | CashMovement | null
   >(null);
   const list = useListed<CashMovement>("treasury.movements", {
-    noun: "hareket",
     placeholder: "Açıklama, ad ya da makbuz no ara",
   });
   const state = useLoad(() => call<CashState>("treasury.state"), []);

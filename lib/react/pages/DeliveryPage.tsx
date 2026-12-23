@@ -162,7 +162,6 @@ const Packets = ({
   const navigation = useNavigation<Route>();
   const list = useListed<DeliveryView>("delivery.list", {
     input: { tab: tab.id },
-    noun: "sipariş",
     placeholder: "Müşteri, telefon ya da sipariş no ara",
   });
   const refresh = (): void => {
