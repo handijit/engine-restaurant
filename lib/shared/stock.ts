@@ -25,6 +25,10 @@ const smallText = (qty: number, unit: string): string => {
   return `${((qty * parts) / 10_000).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${small}`;
 };
 
+/** What can be bought of it: a counted material only whole, 13 bottles for 12,8. */
+const buyable = (qty: number, unit: string): number =>
+  unitOf(unit).parts === 1 ? Math.ceil(qty / 10_000) * 10_000 : qty;
+
 /** What a line of a supplier's paper comes to with its VAT, in kuruş. */
 const goodsLineTotal = ({
   pricesIncludeVat,
@@ -66,6 +70,7 @@ type CountStatus = (typeof COUNT_STATUSES)[number]["value"];
 
 export type { CountStatus, MaterialUnit, StockState };
 export {
+  buyable,
   COUNT_STATUSES,
   goodsLineTotal,
   MATERIAL_UNITS,

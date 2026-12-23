@@ -16,6 +16,7 @@ import {
 } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
+  buyable,
   MATERIAL,
   ONE,
   qtyText,
@@ -283,7 +284,10 @@ const whatToBuy = ({
   const nameOf = db.prepare("SELECT name FROM party_contact WHERE id = ?");
   return rows.map((row): ToBuy => {
     // Up to the critical level again, and a week's use over it.
-    const suggested = row.critical - row.stock + Math.max(row.weekly, 0);
+    const suggested = buyable(
+      row.critical - row.stock + Math.max(row.weekly, 0),
+      row.unit
+    );
     return {
       ...row,
       supplier:

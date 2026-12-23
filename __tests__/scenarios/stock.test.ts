@@ -796,6 +796,11 @@ describe("a count", () => {
       },
       { name: "Tuz", supplier: null, suggested: 0 },
     ]);
+    // Nobody sells half a bottle.
+    place.material("Ayran şişe", { unit: "adet", critical: 25_000 });
+    expect(place.call<readonly ToBuy[]>("inventory.toBuy")).toContainEqual(
+      expect.objectContaining({ name: "Ayran şişe", suggested: 3 * KG })
+    );
   });
 });
 

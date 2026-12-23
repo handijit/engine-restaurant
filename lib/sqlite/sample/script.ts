@@ -1,6 +1,6 @@
 import type { SampleScript } from "@handijitcom/engine-kit/sqlite";
 import { addDays } from "@handijitcom/date";
-import { ONE } from "@handijitcom/engine-restaurant";
+import { buyable, ONE } from "@handijitcom/engine-restaurant";
 import type { OrderView, SaleCard } from "@handijitcom/engine-restaurant";
 
 import { CAFE_CARDS, FAST_FOOD_CARDS, RESTAURANT_CARDS } from "./cards";
@@ -213,7 +213,10 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
     received.push({
       material: id,
       // A few run low, so that Alınacaklar has something to say.
-      qty: Math.round(amount(critical) * (place % 11 === 5 ? 0.9 : 6)),
+      qty: buyable(
+        Math.round(amount(critical) * (place % 11 === 5 ? 0.9 : 6)),
+        unit
+      ),
       unitPrice: kurus(Number(price)) * 100,
       vatRate: 100,
     });
@@ -250,14 +253,17 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
   const couriers = has("delivery")
     ? staff(["Ali Kaya", "Hakan Er", "Yusuf Bal"], "courier")
     : [];
-  const people = FIRST_NAMES.flatMap((first, row) =>
-    LAST_NAMES.map((last, column) => ({
-      name: `${first} ${last}`,
-      number: row * LAST_NAMES.length + column + 1,
-    }))
-  ).slice(0, kind === "fast_food" ? 100 : 20);
-  const customers = people.map(({ name, number }) =>
-    add("party.contact", { name, kind: "customer", phone: phone(number) })
+  // Every pair of names once, the first names taking turns.
+  const customers = Array.from(
+    { length: kind === "fast_food" ? 100 : 20 },
+    (_, index) => {
+      const round = Math.floor(index / FIRST_NAMES.length);
+      return add("party.contact", {
+        name: `${FIRST_NAMES[index % FIRST_NAMES.length] as string} ${LAST_NAMES[(index + round) % LAST_NAMES.length] as string}`,
+        kind: "customer",
+        phone: phone(index + 1),
+      });
+    }
   );
   const addresses = new Map<string, string>();
   if (kind === "fast_food") {
@@ -309,7 +315,7 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
   }
   if (has("loyalty"))
     add("loyalty.rule", {
-      name: "Kahve kartı",
+      name: kind === "cafe" ? "Kahve kartı" : "Burger kartı",
       groups: [
         found(byName("catalog.group"), cards.menu[0]?.split(" @")[0] as string),
       ],
@@ -419,18 +425,6 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
     };
   };
   const pastDay = (day: string, isShort: boolean): void => {
-    on(
-      day,
-      () => {
-        call("treasury.entry", {
-          kind: "cash_in",
-          tender: tender("cash"),
-          amount: kurus(2_000),
-          description: "Açılış parası",
-        });
-      },
-      "10:00"
-    );
     for (let index = 0; index < 18; index += 1) {
       const start = 11 * 60 + index * 34;
       const isPacket =
@@ -498,12 +492,24 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
     call<{ open: object | null }>("core.businessDay.state").open === null &&
     call<{ total: number }>("treasury.session.list", {}).total === 0;
   if (!isNew) return;
+  on(
+    addDays(today, -HISTORY_DAYS),
+    () => {
+      call("treasury.entry", {
+        kind: "cash_in",
+        tender: tender("cash"),
+        amount: kurus(2_000),
+        description: "Açılış parası",
+      });
+    },
+    "10:00"
+  );
   for (let back = HISTORY_DAYS; back > 0; back -= 1)
     pastDay(addDays(today, -back), back === 3);
 
-  // The day that goes on.
-  on(today, () => {
-    if (kind === "restaurant") {
+  // The day that goes on: what is kept for later first, then what was ordered just now.
+  if (kind === "restaurant")
+    on(today, () => {
       for (const [index, [day, hour, guests]] of (
         [
           [0, "20:30", 4],
@@ -520,28 +526,29 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
           guests,
           tables: tables.slice(-1 - index, index === 0 ? undefined : -index),
         });
-      // Lunch on account, asked for in Borçlular.
-      const { due, id } = taken({ ...place(5), contactId: customers[9] }, 2);
-      call("billing.pay", {
-        order: id,
-        payments: [{ tender: tender("credit"), amount: due }],
-      });
-    }
-    for (let index = 0; index < 4; index += 1) {
-      const order = taken(place(index), 2);
-      if (index === 0) ready(order);
-      if (index === 1 && order.tables.length > 0)
-        call("billing.bill", { order: order.id });
-    }
-    if (kind === "fast_food")
-      for (const index of [1, 2]) {
-        const order = taken(packet(index), 2);
-        if (index === 1) {
-          ready(order);
-          call("delivery.out", { orders: [order.id], courier: couriers[0] });
-        }
+    });
+  // Lunch on account, asked for in Borçlular.
+  if (kind === "restaurant") {
+    const { due, id } = taken({ ...place(5), contactId: customers[9] }, 2);
+    call("billing.pay", {
+      order: id,
+      payments: [{ tender: tender("credit"), amount: due }],
+    });
+  }
+  for (let index = 0; index < 4; index += 1) {
+    const order = taken(place(index), 2);
+    if (index === 0) ready(order);
+    if (index === 1 && order.tables.length > 0)
+      call("billing.bill", { order: order.id });
+  }
+  if (kind === "fast_food")
+    for (const index of [1, 2]) {
+      const order = taken(packet(index), 2);
+      if (index === 1) {
+        ready(order);
+        call("delivery.out", { orders: [order.id], courier: couriers[0] });
       }
-  });
+    }
 };
 
 export { RESTAURANT_SAMPLE };

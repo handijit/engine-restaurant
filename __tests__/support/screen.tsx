@@ -164,7 +164,10 @@ const click = async (name: string | RegExp): Promise<void> => {
 };
 /** Presses "Geri al" in the message that says `done`. */
 const takeBack = async (done: string): Promise<void> => {
-  const message = (await screen.findByText(done)).closest("[role=status]");
+  // Two writes may say the same: the newest message is the last write's.
+  const message = (await screen.findAllByText(done))
+    .at(-1)
+    ?.closest("[role=status]");
   fireEvent.click(
     within(message as HTMLElement).getByRole("button", { name: "Geri al" })
   );

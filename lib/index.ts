@@ -138,6 +138,7 @@ export { stockStateSql } from "./shared/reports/stock";
 export { SETTING, SETTING_DEFAULTS } from "./shared/settings";
 export { ENGINE_TERMS } from "./shared/terms";
 export {
+  buyable,
   COUNT_STATUSES,
   goodsLineTotal,
   MATERIAL_UNITS,
