@@ -17,6 +17,9 @@ it("adds a field of the place's own and fills it on a customer's card", async ()
   fireEvent.click(await screen.findByRole("tab", { name: "Ek alanlar" }));
   await click(/alan ekle|yeni alan/i);
   await fill(/^(Etiket|Ad|Alan adı)/, "Sevdiği masa");
+  // No paper and no file carries these answers, so neither is offered.
+  const editor = within(await screen.findByRole("dialog"));
+  expect(editor.queryByText(/Çıktılarda|dışa aktarımına/)).toBeNull();
   await submit();
   await screen.findByText("Sevdiği masa");
 

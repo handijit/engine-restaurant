@@ -49,6 +49,8 @@ const ContactFieldEditor = (): ReactElement => {
           entity="party.contact"
           fields={load.data?.fields ?? []}
           isReadOnly={isReadOnly}
+          // No paper and no file of the program carries these answers.
+          hiddenSwitches={["print", "export"]}
           onCreate={(field) => write("party.fields.save", { field })}
           onUpdate={(id, version, field) =>
             write("party.fields.save", { known: { id, version }, field })
