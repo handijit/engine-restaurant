@@ -306,7 +306,7 @@ const TABLES = {
       joined_at: instant,
       released_at: optionalInstant,
     },
-    index: [["order_id"]],
+    index: [["order_id"], ["table_id"]],
     // A table has one open order.
     raw: [
       "CREATE UNIQUE INDEX $_open_idx ON $ (table_id) WHERE released_at IS NULL AND deleted_at IS NULL",
@@ -606,7 +606,7 @@ const TABLES = {
       reversed_at: optionalInstant,
       reverse_reason: text,
     },
-    index: [["date"]],
+    index: [["deleted_at", "date"]],
     raw: whenSet("contact_id", "return_of_id", "order_id"),
   },
   goods_line: {
@@ -745,7 +745,7 @@ const TABLES = {
       delta: signed(),
       at: instant,
     },
-    index: [["contact_id", "rule_id"], ["order_id"]],
+    index: [["contact_id", "rule_id"], ["order_id"], ["rule_id"]],
     raw: whenSet("line_id"),
   },
 } satisfies Readonly<Record<string, SchemaTable>>;

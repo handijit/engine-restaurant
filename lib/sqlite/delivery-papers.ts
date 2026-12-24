@@ -1,3 +1,4 @@
+import { addDays } from "@handijitcom/date";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
 import {
   labelOfReservation,
@@ -152,10 +153,10 @@ const registerDeliveryPapers = ({
                 FROM restaurant_reservation_table m JOIN restaurant_table t ON t.id = m.table_id
                 WHERE m.reservation_id = r.id AND m.deleted_at IS NULL ORDER BY m.sort)), '') AS tables
             FROM restaurant_reservation r JOIN party_contact c ON c.id = r.contact_id
-            WHERE substr(r.starts_at, 1, 10) = ? AND r.status <> 'cancelled' AND r.deleted_at IS NULL
+            WHERE r.starts_at >= ? AND r.starts_at < ? AND r.status <> 'cancelled' AND r.deleted_at IS NULL
             ORDER BY r.starts_at, c.name_sort, r.id`
         )
-        .all(date) as {
+        .all(date, addDays(date, 1)) as {
         hour: string;
         name: string;
         phone: string | null;

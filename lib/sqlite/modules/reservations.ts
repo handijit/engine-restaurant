@@ -2,6 +2,7 @@ import type { TaskId } from "@handijitcom/domain-reminder";
 import { searchWords } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
 import type { SqlValue } from "@handijitcom/data/sqlite";
+import { addDays } from "@handijitcom/date";
 import { addMinutes } from "@handijitcom/domain-scheduling";
 import {
   operation,
@@ -164,8 +165,9 @@ const reservationsModule = ({
           where.push(sql);
           params.push(value);
         };
-        add("substr(r.starts_at, 1, 10) >= ?", from);
-        add("substr(r.starts_at, 1, 10) <= ?", to);
+        add("r.starts_at >= ?", from);
+        // Its hour stands after the day, so the whole of the last day is before the next one.
+        add("r.starts_at < ?", to === undefined ? to : addDays(to, 1));
         add("r.status = ?", status);
         for (const word of searchWords(search))
           add("c.search LIKE ?", `%${word}%`);

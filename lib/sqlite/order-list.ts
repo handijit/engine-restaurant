@@ -74,8 +74,8 @@ const createOrderList =
         `(CAST(o.no AS TEXT) = ? OR o.contact_id IN (SELECT id FROM party_contact WHERE search LIKE ?)
           OR o.waiter_id IN (SELECT x.id FROM employee_staff x JOIN party_contact y ON y.id = x.contact_id
             WHERE y.search LIKE ?)
-          OR o.id IN (SELECT s.order_id FROM restaurant_order_table s
-            JOIN restaurant_table t ON t.id = s.table_id WHERE t.search LIKE ?))`
+          OR o.id IN (SELECT s.order_id FROM restaurant_table t
+            CROSS JOIN restaurant_order_table s ON s.table_id = t.id WHERE t.search LIKE ?))`
       );
       params.push(word, ...Array.from({ length: 3 }, () => `%${word}%`));
     }
