@@ -7,7 +7,7 @@ import type {
 import type { MenuItemId, ProgramFace } from "@handijitcom/engine-restaurant";
 import { TourMotion } from "@handijitcom/ui";
 
-import { MENU } from "./menu";
+import { MENU, SETTINGS_ITEM } from "./menu";
 import type { Route } from "./routes";
 
 type Tour = GuidedTour<Route>;
@@ -27,36 +27,39 @@ const firstTable = first(".restaurant-table");
 const firstDish = first(".restaurant-product");
 const orderPanel = first(".restaurant-order");
 
-/** What each menu item is for, as the general tour tells it. */
-const ABOUT: Readonly<Record<MenuItemId, string>> = {
+type Face = Pick<ProgramFace, "isModuleOn" | "menu" | "term">;
+
+/** What each menu item is for, as the general tour tells it to the kind of business. */
+const aboutOf = ({
+  isModuleOn,
+  term,
+}: Face): Readonly<Record<MenuItemId, string>> => ({
   today:
     "Açık siparişler, bekleyen işler ve günün satışı burada. Bir kutuya basınca listesi açılır.",
   tables:
-    "Salonunuzun planı. Masaya basınca siparişi açılır; rengi yemeğin hazır olduğunu ya da ödeme istendiğini gösterir.",
-  sale: "Masasız sipariş buradan alınır. Mutfak ekranı da buradadır.",
+    "Salonunuzun planı. Masaya basınca siparişi açılır; rengi ürünlerin hazır olduğunu ya da ödeme istendiğini gösterir.",
+  sale: `${isModuleOn("floor") ? "Masasız sipariş" : "Sipariş"} buradan alınır. Mutfak ekranı da buradadır.`,
   delivery:
     "Adrese giden ve müşterinin gelip aldığı siparişler, kuryeler ve kuryedeki para.",
   reservations:
     "Ayırttığınız masalar. Saati yaklaşınca masanın üstünde “Rezerve” yazar.",
-  menu: "Yemekler, içecekler, fiyatlar ve seçenekler. İlk iş ürünlerinizi yazmaktır.",
+  menu: "Sattığınız ürünler, fiyatları ve seçenekleri. İlk iş ürünlerinizi yazmaktır.",
   stock:
     "Malzemeler, mal kabul, alınacaklar ve sayım. Reçetesi yazılan ürün satıldıkça malzemesi buradan düşer.",
-  campaigns: "Gününe ve saatine göre kendiliğinden uygulanan indirimler.",
+  campaigns: `Gününe ve saatine göre kendiliğinden uygulanan indirimler.${isModuleOn("loyalty") ? " Damga kartları da buradadır." : ""}`,
   people: "Veresiye verdikleriniz, borçları ve tahsilat.",
   cash: "Alınan ödemeler, kasa hareketleri, bahşiş, faturalar ve gün sonu. İade de siparişin buradaki sayfasından yapılır.",
-  staff: "Garson, kasiyer ve kuryeler. Siparişte listeden seçilirler.",
+  staff: `${term("waiter")}, kasiyer ve kuryeler. Siparişte listeden seçilirler.`,
   reports: "Satışı, ödemeleri ve maliyeti istediğiniz tarihlerle görürsünüz.",
-};
+});
 
 /**
  * The guided tours (TASARIM section 11): the general one first, which the first start offers, then
  * one for each main task of the kind of business (program-docs `ux/restaurant.md` section 4).
  */
-const toursOf = ({
-  isModuleOn,
-  menu: items,
-  term,
-}: Pick<ProgramFace, "isModuleOn" | "menu" | "term">): readonly Tour[] => {
+const toursOf = (face: Face): readonly Tour[] => {
+  const { isModuleOn, menu: items, term } = face;
+  const about = aboutOf(face);
   const hasTables = isModuleOn("floor");
   const taking: Step = hasTables
     ? {
@@ -87,10 +90,19 @@ const toursOf = ({
         id,
         target: menu(MENU[id].label),
         title: MENU[id].label,
-        content: ABOUT[id],
+        content: about[id],
         placement: "right",
         route: MENU[id].route,
       })),
+      {
+        id: "settings",
+        target: menu("Ayarlar"),
+        title: "Ayarlar",
+        content:
+          "Firma bilgileriniz, belge numaraları, yazıcılar, dosyadan aktarma, yedekleme ve lisans buradadır.",
+        placement: "right",
+        route: SETTINGS_ITEM.route,
+      },
       {
         id: "help",
         target: menu("Yardım"),
@@ -204,7 +216,7 @@ const toursOf = ({
           target: tab("Damga kartları"),
           title: "Damgayı tanımlayın",
           content:
-            "Kaç damgada hangi ürünün hediye olduğunu buraya yazın: 9 kahveye 1 kahve gibi.",
+            "Kaç damgada hangi ürünün hediye olduğunu buraya yazın: 9 alana 1 hediye gibi.",
           route: { view: "campaigns", tab: "stamps" },
           animation: TYPE,
         },

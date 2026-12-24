@@ -61,7 +61,7 @@ const PRODUCT_GROUP = defineRecord({
         label,
       })),
       default: "0",
-      help: "Masada önceki sıra servis edilmeden bu gruptan eklenen ürün bekletilir; siz “sırası geldi” deyince gönderilir.",
+      help: "Önceki sıra servis edilmeden bu gruptan eklenen ürün bekletilir; siz “sırası geldi” deyince gönderilir.",
     },
     sort: SORT,
     visible: {

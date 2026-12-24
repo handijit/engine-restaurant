@@ -158,7 +158,7 @@ const Groups = (): ReactElement => (
     nameOf={({ name }) => name}
     label="Ürün grupları"
     addLabel="Yeni grup"
-    emptyMessage="Henüz grup yok. Gruplar satış ekranının sekmeleridir: Çorbalar, Kebaplar, İçecekler."
+    emptyMessage="Henüz grup yok. Gruplar satış ekranının sekmeleridir: Yiyecekler, Tatlılar, İçecekler."
     fields={["name", "station", "course", "sort", "visible"]}
     columns={[
       {

@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { defineRestaurantProgram } from "@handijitcom/engine-restaurant";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 
 import { helpOf } from "../../lib/react/help";
+import { MENU, SETTINGS_ITEM } from "../../lib/react/menu";
 import { toursOf } from "../../lib/react/tours";
 import { openVenue } from "../support/restaurant";
 import { click, openProgram } from "../support/screen";
@@ -39,7 +41,7 @@ it("says in a café where the order is sent in its own word, in the help too", a
           id: "deneme",
           name: "Deneme",
           glyph: "program-frame",
-        }).forKind(kind).term
+        }).forKind(kind)
       ).find(({ id }) => id === "order")
     );
   expect(said("cafe")).toContain("Hazırlığa");
@@ -75,11 +77,65 @@ it("tells a kind of business only of the tours it has the screens for", () => {
   expect(ids("restaurant")).not.toContain("stamps");
   expect(ids("fast_food")).toContain("stamps");
   expect(ids("fast_food")).not.toContain("reservation");
-  for (const { menu, value } of program.kinds.map(({ value: kind }) => ({
-    value: kind,
-    menu: program.forKind(kind).menu,
-  }))) {
-    const [general] = toursOf(program.forKind(value));
-    expect(general?.steps.map(({ id }) => id)).toEqual([...menu, "help"]);
-  }
+});
+
+/** The program as each kind of business sees it, and before one is chosen. */
+const FACES = (() => {
+  const program = defineRestaurantProgram({
+    id: "deneme",
+    name: "Deneme",
+    glyph: "program-frame",
+  });
+  return [
+    ["no kind", program] as const,
+    ...program.kinds.map(
+      ({ value }) => [value, program.forKind(value)] as const
+    ),
+  ];
+})();
+
+it.each(FACES)("walks the whole sidebar in its order: %s", (_, face) => {
+  const [general] = toursOf(face);
+  expect(general?.id).toBe("general");
+  expect(general?.steps.map(({ id }) => id)).toEqual([
+    ...face.menu,
+    "settings",
+    "help",
+  ]);
+  expect(general?.steps.map(({ title }) => title)).toEqual([
+    ...face.menu.map((item) => MENU[item].label),
+    "Ayarlar",
+    "Yardım",
+  ]);
+  expect(general?.steps.slice(0, -1).map(({ route }) => route)).toEqual([
+    ...face.menu.map((item) => MENU[item].route),
+    SETTINGS_ITEM.route,
+  ]);
+});
+
+it.each(FACES)("says nothing of what the business lacks: %s", (_, face) => {
+  const said = [
+    ...toursOf(face).flatMap(({ steps, summary, title }) => [
+      title,
+      summary,
+      ...steps.flatMap((step) => [step.title, step.content]),
+    ]),
+    ...helpOf(face).flatMap(({ body, keywords = [], summary, title }) => [
+      title,
+      summary,
+      ...keywords,
+      renderToStaticMarkup(<>{body}</>),
+    ]),
+  ].join("\n");
+  // Each word with the module it belongs to, looked for at the start of a word.
+  for (const [module, word] of [
+    ["floor", "masa|salon"],
+    ["reservations", "rezerv"],
+    ["loyalty", "damga|kahve"],
+    ["delivery", "paket servis"],
+  ] as const)
+    if (!face.isModuleOn(module))
+      expect(said).not.toMatch(new RegExp(`(?<!\\p{L})(?:${word})`, "iu"));
+  if (face.term("waiter") !== "Garson") expect(said).not.toMatch(/garson/iu);
+  expect(said).not.toMatch(/kebap|undefined|false/iu);
 });

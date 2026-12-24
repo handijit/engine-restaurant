@@ -160,7 +160,7 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
     [face]
   );
   const tours = useMemo(() => toursOf(face), [face]);
-  const help = useMemo(() => helpOf(face.term), [face]);
+  const help = useMemo(() => helpOf(face), [face]);
   const [keyboard] = useState(createKeyboard);
   const shortcuts = useMemo(
     () => shortcutsOf(face.menu, keyboard, face.term),
@@ -350,7 +350,7 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
         <FirstStart
           name={program.name}
           glyph={glyph}
-          objects="menü, masalar ve adisyonlar"
+          objects="menü, siparişler ve müşteriler"
           done={done}
           {...(program.kinds.length === 0
             ? {}

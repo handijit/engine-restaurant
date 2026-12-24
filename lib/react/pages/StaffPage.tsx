@@ -54,8 +54,7 @@ const StaffPage: FC<{ readonly tab?: StaffTab }> = ({ tab }) => {
             filters: { active: true },
             empty: {
               title: "Henüz çalışan yok.",
-              description:
-                "Garson, kasiyer ve kuryeleri ekleyin; adisyonda ve pakette listeden seçilirler.",
+              description: `${term("waiter")}, kasiyer ve kuryeleri ekleyin; siparişte listeden seçilirler.`,
               action: add,
             },
           },

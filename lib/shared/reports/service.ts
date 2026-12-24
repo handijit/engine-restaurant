@@ -145,7 +145,7 @@ const channels = (term: Term): ReportDefinition =>
     group: "delivery",
     title: "Sipariş kanalları",
     description:
-      "Telefon, yemek platformu ve salon satışları; ödeme türünün komisyonu düşülünce kalan.",
+      "Telefon, yemek platformu ve yerinde satışlar; ödeme türünün komisyonu düşülünce kalan.",
     keywords: "yemeksepeti getir trendyol platform komisyon telefon",
     source: (values) => ({
       sql: `SELECT *, total - commission AS remaining FROM (

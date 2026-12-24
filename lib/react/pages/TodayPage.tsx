@@ -233,7 +233,7 @@ const TodayPage: FC = () => {
     {
       id: "staff",
       label: "Çalışanlarınızı ekleyin",
-      hint: `Garson ${order} açarken, kurye paket çıkarken seçilir.`,
+      hint: `${term("waiter")} ${order} açarken, kurye paket çıkarken seçilir.`,
       isDone: (data?.staff?.total ?? 0) > 0,
       onSelect: to({ view: "staff" }),
     },

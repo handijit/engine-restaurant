@@ -278,7 +278,7 @@ const useDeviceSettings = (): SettingsSectionState => {
                     <FormGridItem span={12}>
                       <Checkbox
                         label="Sipariş türüne göre ayrı yazıcı kullan"
-                        hint="Paketler kapının, masalar mutfağın yazıcısından çıksın diye."
+                        hint="Paketler kapının, ötekiler mutfağın yazıcısından çıksın diye."
                         checked={own.byKind !== undefined}
                         onChange={(event) =>
                           change(id, {

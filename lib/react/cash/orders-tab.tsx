@@ -1,3 +1,4 @@
+import { useEngine } from "@handijitcom/app-kit/program-react";
 import { ListPage, useNavigation } from "@handijitcom/app-kit/react";
 import type { OrderRowView } from "@handijitcom/engine-restaurant";
 import { SegmentedControl, Select } from "@handijitcom/ui";
@@ -21,6 +22,7 @@ type State = (typeof STATES)[number]["value"];
 
 /** Adisyonlar: the open day's orders, and those of the days before to give back or print again. */
 const OrdersTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
+  const { has, lower } = useEngine();
   const navigation = useNavigation<Route>();
   const [days, setDays] = useState<"today" | "all">("today");
   const [state, setState] = useState<State>("all");
@@ -29,7 +31,7 @@ const OrdersTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
       today: days === "today",
       ...(state === "all" ? {} : { status: state }),
     },
-    placeholder: "Numara, masa, müşteri ya da garson ara",
+    placeholder: `Numara, ${has("floor") ? "masa, " : ""}müşteri ya da ${lower("waiter")} ara`,
   });
   return (
     <ListPage
