@@ -56,6 +56,9 @@ const CONTACT = defineRecord({
   import: {
     duplicates: ["phone", "tax_number"],
     headers: {
+      name: ["ad", "ad soyad", "müşteri", "müşteri adı", "ünvan", "firma"],
+      phone: ["telefon", "tel", "gsm", "cep telefonu"],
+      opening_balance: ["borç", "borcu", "bakiye", "önceki borcu"],
       delivery_address: ["teslimat adresi", "sipariş adresi", "ev adresi"],
       delivery_neighborhood: ["mahalle", "teslimat mahallesi"],
       delivery_note: ["adres tarifi", "tarif"],
