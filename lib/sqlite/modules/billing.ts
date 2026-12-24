@@ -502,11 +502,9 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
               "WRONG_STATUS",
               "Bu faturanın iade faturası var; önce onu iptal edin ya da taslağını silin."
             );
-          const today = clock.today();
           const { id: cancelled, number } = documents.cancel(invoice, {
             reason: "Fatura iptal edildi",
-            // An invoice dated ahead is taken back on its own day.
-            date: document.date > today ? document.date : today,
+            date: clock.today(),
           });
           orders.unnameCustomer(document.origin?.id as string, cancelled);
           return { id: cancelled, number };
