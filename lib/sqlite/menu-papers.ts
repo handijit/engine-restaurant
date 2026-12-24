@@ -73,14 +73,14 @@ const layoutOf = (
   output: string,
   paper: "A4" | "label-40x30" | "label-60x40",
   source: string,
-  css?: string
+  css: string
 ): TemplateDefinition => ({
   key: `restaurant.${output}-${paper.toLowerCase()}`,
   name: OUTPUT_NAMES[output] as string,
   kind: paper === "A4" ? "document" : "label",
   paper,
   source,
-  ...(css === undefined ? {} : { css }),
+  css,
 });
 
 type Priced = { readonly name: string; readonly price: number };
