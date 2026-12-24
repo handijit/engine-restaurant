@@ -15,6 +15,8 @@ const NO_VAT_REASON = "351";
 type PurchaseCorrection = {
   readonly rate: number;
   readonly difference: number;
+  /** What the lines of the rate came to when it was written: once they change it no longer holds. */
+  readonly base: number;
 };
 type PurchaseLine = {
   readonly qty: number;
@@ -70,9 +72,10 @@ const purchasePaper = ({
   date,
   pricesIncludeVat,
   lines: lines.map(purchaseLine),
-  vatCorrections: vatCorrections.map(({ difference, rate }) => ({
+  vatCorrections: vatCorrections.map(({ base, difference, rate }) => ({
     rate: rate as Pct2,
     difference: difference as Kurus,
+    base: base as Kurus,
   })),
 });
 

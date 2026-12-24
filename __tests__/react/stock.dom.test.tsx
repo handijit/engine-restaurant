@@ -53,7 +53,12 @@ it("adds a material, takes a delivery of it, sends a part back and takes it all 
   await screen.findByText("606,00 TL");
   await type(/^KDV.*6,00/, "6,05");
   await screen.findByText("606,05 TL");
-  await type(/^Oran.*%1/, "%10");
+  // Over a lira apart it is asked before it stands; a changed line takes the correction with it.
+  await type(/^KDV.*6,05/, "60");
+  await screen.findByTestId("vat-doubt");
+  await click("Vazgeç");
+  await type(/^Miktar.*2 Bidon/, "3");
+  await screen.findByText("909,00 TL");
   await click("Çıkar: Süt");
   await screen.findByText("Henüz malzeme eklenmedi.");
   await choose(/^Malzeme/, "Süt");

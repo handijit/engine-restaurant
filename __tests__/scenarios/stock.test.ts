@@ -466,7 +466,9 @@ describe("goods from a supplier", () => {
       kind: "supplier",
     });
     const line = { material: oil.id, qty: 10 * KG, vatRate: 100 };
-    const beside = { vatCorrections: [{ rate: 100, difference: 5 }] };
+    const beside = {
+      vatCorrections: [{ rate: 100, difference: 5, base: 300 * TL }],
+    };
     expect(
       place.receive([{ ...line, unitPrice: 30 * LIRA4 }], {
         ...beside,

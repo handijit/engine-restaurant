@@ -4,7 +4,6 @@ import {
   TableCard,
   WriteButton,
 } from "@handijitcom/app-kit/react";
-import type { Pct2 } from "@handijitcom/decimal";
 import { VatSection } from "@handijitcom/domain-commercial-document/react";
 import {
   ONE,
@@ -367,20 +366,11 @@ const useBoughtLines = (
       );
       setCorrections(next);
     },
-    drop: ({ key }) => {
-      const left = lines.filter((line) => line.key !== key);
-      setLines(left);
-      // A rate nothing is left of has nothing to correct.
-      setCorrections(
-        corrections.filter(({ rate }) =>
-          left.some(({ vatRate }) => vatRate === rate)
-        )
-      );
-    },
+    drop: ({ key }) => setLines(lines.filter((line) => line.key !== key)),
   };
 };
 
-/** What a paper comes to: without VAT, the VAT of each rate and with it. */
+/** What a paper comes to: without VAT, its VAT, by rate when there are several, and with it. */
 const PaperTotals = ({
   subtotal,
   taxes,
@@ -389,22 +379,27 @@ const PaperTotals = ({
   readonly subtotal: number;
   readonly taxes: readonly PurchaseTax[];
   readonly total: number;
-}): ReactElement => (
-  <TotalsList
-    items={[
-      { term: "Ara toplam", description: moneyText(subtotal) },
-      ...taxes.map(({ rate, vat }) => ({
-        term: `KDV ${formatPercent(rate / 100)}`,
-        description: moneyText(vat),
-      })),
-      {
-        term: "Toplam (KDV dahil)",
-        description: moneyText(total),
-        isTotal: true,
-      },
-    ]}
-  />
-);
+}): ReactElement => {
+  const withVat = taxes.filter(({ vat }) => vat > 0);
+  return (
+    <TotalsList
+      items={[
+        { term: "Ara toplam", description: moneyText(subtotal) },
+        ...(withVat.length > 1
+          ? withVat.map(({ rate, vat }) => ({
+              term: `KDV ${formatPercent(rate / 100)}`,
+              description: moneyText(vat),
+            }))
+          : [{ term: "KDV", description: moneyText(total - subtotal) }]),
+        {
+          term: "Toplam (KDV dahil)",
+          description: moneyText(total),
+          isTotal: true,
+        },
+      ]}
+    />
+  );
+};
 
 /** What is bought, line by line: the fields of one, the list of all and the VAT at its end. */
 const BoughtLines = ({
@@ -553,7 +548,8 @@ const BoughtLines = ({
             isSupplier
             hasReasons={false}
             isCarded={EVERY_LINE}
-            defaultVatRate={0 as Pct2}
+            isInTotals
+            nameOf={(_line, index) => lines[index]?.material.name ?? ""}
             value={paper}
             onChange={(next) =>
               tax(

@@ -223,11 +223,14 @@ const createGoods = (
   ): readonly VatCorrection[] => {
     const own = purchaseSums(lines).taxes;
     return taxes
-      .map(({ rate, vat }) => ({
-        rate: rate as Pct2,
-        difference: (vat -
-          (own.find((each) => each.rate === rate) as PurchaseTax).vat) as Kurus,
-      }))
+      .map(({ rate, vat }) => {
+        const plain = own.find((each) => each.rate === rate) as PurchaseTax;
+        return {
+          rate: rate as Pct2,
+          difference: (vat - plain.vat) as Kurus,
+          base: plain.base as Kurus,
+        };
+      })
       .filter(({ difference }) => difference !== 0);
   };
   /** The supplier's paper, made final: what is owed to them is written by it. */

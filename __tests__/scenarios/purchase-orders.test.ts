@@ -327,7 +327,7 @@ describe("an order to a supplier", () => {
     const line = { material: cola.id, unitPrice: 500, vatRate: 1_000 };
     const { id } = place.call<{ id: string }>("inventory.order.save", {
       supplier: grocer.id,
-      vatCorrections: [{ rate: 1_000, difference: 2 }],
+      vatCorrections: [{ rate: 1_000, difference: 2, base: 5 }],
       lines: [{ ...line, qty: KG }],
     });
     expect(of(place, id)).toMatchObject({
