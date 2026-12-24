@@ -306,7 +306,7 @@ it("finds a card by its phone, joins two and removes one without movements", asy
   fireEvent.click(await screen.findByText("Ece Ak"));
   await menu("Birleştir");
   await choose("Birleştirilecek kayıt", "Ece Akın");
-  await screen.findByText("Bu işlem geri alınamaz");
+  await screen.findByText("Birleştirmeden önce kontrol edin");
   await screen.findByText("Kalan kayıt: Ece Ak. Kapanan kayıt: Ece Akın.");
   // Not yet said to be sure: nothing is joined, and the dialog says what is missing.
   fireEvent.click(screen.getByRole("button", { name: "Birleştir" }));
@@ -314,10 +314,36 @@ it("finds a card by its phone, joins two and removes one without movements", asy
   fireEvent.click(screen.getByRole("checkbox", { name: /Kontrol ettim/ }));
   await submit("Birleştir");
   await screen.findByText("İki kayıt birleştirildi.");
-  expect(screen.queryByRole("button", { name: "Geri al" })).toBeNull();
+  screen.getByRole("button", { name: "Geri al" });
   await waitFor(() => expect(venue.rows("party.contact")).toHaveLength(1));
   await menu("Sil");
   await press("Kaydı sil");
   await screen.findByText("Kayıt silindi.");
   await waitFor(() => expect(venue.rows("party.contact")).toHaveLength(0));
+});
+
+it("makes two cards one and takes it back from the menu of the one that stayed", async () => {
+  const venue = openVenue();
+  for (const name of ["Ayşe Yılmaz", "Ayşe Yılmz"])
+    venue.save("party.contact", { name, kind: "customer" });
+  await openProgram("Müşteriler", { venue });
+  fireEvent.click(await screen.findByText("Ayşe Yılmaz"));
+  await screen.findByText("Hesap durumu");
+  await click("Diğer işlemler");
+  await screen.findByRole("menuitem", { name: "Birleştir" });
+  expect(
+    screen.queryByRole("menuitem", { name: "Birleştirmeyi geri al" })
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Birleştir" }));
+  await choose(/^Birleştirilecek kayıt/, "Ayşe Yılmz");
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Kontrol/ }));
+  await submit("Birleştir");
+  await screen.findByText("İki kayıt birleştirildi.");
+  expect(venue.rows("party.contact")).toHaveLength(1);
+
+  await menu("Birleştirmeyi geri al");
+  await screen.findByText(/Ayşe Yılmz yeniden açılır/);
+  await press("Birleştirmeyi geri al");
+  await screen.findByText(/Birleştirme geri alındı, Ayşe Yılmz/);
+  expect(venue.rows("party.contact")).toHaveLength(2);
 });

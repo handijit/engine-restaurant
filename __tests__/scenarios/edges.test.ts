@@ -521,7 +521,7 @@ describe("the money's edges", () => {
       balance: 400 * TL,
       last_order: "2026-12-22",
     });
-    // Nothing offers to take it back.
+    // It has a way back of its own, not the undo.
     expect(venue.call("core.undo.peek")).toBeNull();
   });
 });

@@ -1,4 +1,8 @@
-import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
+import {
+  useEngine,
+  useLoad,
+  useTakenBack,
+} from "@handijitcom/app-kit/program-react";
 import {
   DuplicateNotice,
   formatBalance,
@@ -20,6 +24,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ActionDialog } from "./action-dialog";
+import { useRun } from "./kit";
 import { PersonField } from "./parts/picker";
 import type { Route } from "./routes";
 
@@ -30,6 +35,19 @@ type Card = {
   readonly kind: ContactKindId;
   readonly phone: string | null;
   readonly tax_number: string | null;
+};
+
+/** Takes a merge back: the card that closed opens again with what was its own. */
+const useUnmerge = (onDone: () => void): ((merge: string) => Promise<void>) => {
+  const run = useRun();
+  const takenBack = useTakenBack();
+  return async (merge) => {
+    const back = await run<Card>("party.duplicates.unmerge", { merge });
+    if (back === undefined) return;
+    toast.success(`Birleştirme geri alındı, ${back.name} yeniden açıldı.`);
+    onDone();
+    takenBack();
+  };
 };
 
 /** Birleştir: the same person written twice becomes one, their accounts and papers together. */
@@ -43,6 +61,7 @@ const MergeDialog = ({
   readonly onMerged: () => void;
 }): ReactElement => {
   const { call } = useEngine();
+  const unmerge = useUnmerge(onMerged);
   const navigation = useNavigation<Route>();
   const [other, setOther] = useState<string | null>(null);
   const [isSure, setSure] = useState(false);
@@ -93,7 +112,12 @@ const MergeDialog = ({
           merge: other,
           version: (plan as MergePreview).version,
         });
-        toast.success("İki kayıt birleştirildi.");
+        toast.success("İki kayıt birleştirildi.", {
+          action: {
+            label: "Geri al",
+            onClick: () => void unmerge(other as string),
+          },
+        });
         onMerged();
       }}
     >
@@ -129,9 +153,13 @@ const MergeDialog = ({
           )}
           {plan !== null && (
             <FormGridItem span={12}>
-              <Alert tone="warning" title="Bu işlem geri alınamaz">
+              <Alert tone="warning" title="Birleştirmeden önce kontrol edin">
                 <p>{`Kalan kayıt: ${person.name}. Kapanan kayıt: ${plan.name}.`}</p>
                 <p>İki kayıtta da dolu olan ek bilgide kalan kaydınki durur.</p>
+                <p>
+                  Yanlış kaydı seçtiyseniz, kalan kayda yeni bir işlem yazılana
+                  kadar “Birleştirmeyi geri al” ile dönersiniz.
+                </p>
                 <TotalsList
                   items={[
                     ...plan.moves.map(({ count, label }) => ({
@@ -169,4 +197,4 @@ const MergeDialog = ({
   );
 };
 
-export { MergeDialog };
+export { MergeDialog, useUnmerge };

@@ -355,7 +355,7 @@ const partyModule = (
               return row === null ? [] : [{ ...row, reasons }];
             }),
       }),
-      // It cannot be taken back: what goes where is said before it is done.
+      // What goes where is said before it is done.
       "party.duplicates.preview": operation({
         input: z.object({ keep: id, merge: id }),
         run: ({ keep, merge }): MergePreview => {
@@ -393,6 +393,20 @@ const partyModule = (
             mergeVersion: version,
           });
           return need(keep);
+        },
+      }),
+      /** The last card merged into this one, while it can be named: what may come back. */
+      "party.duplicates.merged": operation({
+        input: z.object({ contact: id }),
+        run: ({ contact }) => cards.lastMerged(contact as ContactId),
+      }),
+      /** Makes them two again; refused once something was written for the one that stayed. */
+      "party.duplicates.unmerge": operation({
+        input: z.object({ merge: id }),
+        write: true,
+        run: ({ merge }) => {
+          cards.unmerge({ mergeId: merge as ContactId });
+          return need(merge);
         },
       }),
       "party.fields.list": operation({

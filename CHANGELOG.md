@@ -26,7 +26,8 @@ All notable changes to this package are documented here. The format follows
   example campaigns; a café has a barista where a restaurant has a waiter.
 - A group's course: at a table a main course waits until the starter is served.
 - Two cards of one customer are made one after it is said which stays, how many records and what
-  balance move, and that it cannot be taken back. The customers' list says the last order.
+  balance move. "Birleştirmeyi geri al" makes them two again, each with what was its own, until something
+  new is written for the one that stayed. The customers' list says the last order.
 - Masalar: halls and their tables on a plan, added many at once and moved on it.
   A table or a hall no longer used is taken off the plan and put back; its name stays in the old
   orders, and one with an open check or a reservation to come stays until that is settled.

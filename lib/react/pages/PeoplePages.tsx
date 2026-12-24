@@ -42,7 +42,7 @@ import { AccountTab } from "../account-tab";
 import type { Account } from "../account-tab";
 import { OrderTable } from "../cash/order-table";
 import { Fact, labelIn, moneyText, useRun } from "../kit";
-import { MergeDialog } from "../merge-dialog";
+import { MergeDialog, useUnmerge } from "../merge-dialog";
 import { CollectFor } from "../parts/collect";
 import { ContactAnswers, ContactFieldEditor } from "../parts/contact-fields";
 import { SmallList } from "../parts/small-list";
@@ -427,15 +427,20 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
   const run = useRun();
   const [current, setCurrent] = useState<string>(tab);
   const [dialog, setDialog] = useState<
-    Card | "collect" | "merge" | "remove" | null
+    Card | "collect" | "merge" | "remove" | "unmerge" | null
   >(null);
   const load = useLoad(async () => {
-    const [person, account] = await Promise.all([
+    const [person, account, merged] = await Promise.all([
       call<Person>("party.contact:get", id),
       call<Account>("party.account.state", { contact: id }),
+      call<{ readonly id: string; readonly name: string } | null>(
+        "party.duplicates.merged",
+        { contact: id }
+      ),
     ]);
-    return { person, account };
+    return { person, account, merged };
   }, [id]);
+  const unmerge = useUnmerge(load.reload);
   const isSupplier = load.data?.person.kind === "supplier";
   const back = {
     label: term("contact.plural"),
@@ -457,7 +462,7 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
         tabs={[]}
       />
     );
-  const { account, person } = load.data;
+  const { account, merged, person } = load.data;
   const close = (): void => setDialog(null);
   const changed = (): void => {
     close();
@@ -509,6 +514,16 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
             isWrite: true,
             onSelect: () => setDialog("merge"),
           },
+          ...(merged === null
+            ? []
+            : [
+                {
+                  id: "unmerge",
+                  label: "Birleştirmeyi geri al",
+                  isWrite: true,
+                  onSelect: () => setDialog("unmerge"),
+                },
+              ]),
           {
             id: "remove",
             label: "Sil",
@@ -640,6 +655,19 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
       )}
       {dialog === "merge" && (
         <MergeDialog person={person} onClose={close} onMerged={load.reload} />
+      )}
+      {merged !== null && (
+        <ConfirmDialog
+          isOpen={dialog === "unmerge"}
+          title="Birleştirme geri alınsın mı?"
+          description={`${merged.name} yeniden açılır; kendi siparişleri, hesabı ve belgeleri ona döner.`}
+          confirmLabel="Birleştirmeyi geri al"
+          onClose={close}
+          onConfirm={async () => {
+            await unmerge(merged.id);
+            close();
+          }}
+        />
       )}
       <ConfirmDialog
         isOpen={dialog === "remove"}

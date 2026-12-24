@@ -263,8 +263,9 @@ const articlesOf = ({
           {hasReservations && "rezervasyonlarını, "}hesabını ve belgelerini açık
           olan kayda taşır, seçtiğinizi kapatır. Onaylamadan önce hangi kaydın
           kaldığı, kaç kaydın ve ne kadar bakiyenin taşındığı yazar. Ek bilgi
-          iki kayıtta da doluysa kalan kaydınki durur. Birleştirme geri
-          alınamaz.
+          iki kayıtta da doluysa kalan kaydınki durur. Yanlış kaydı
+          birleştirdiyseniz, kalan kayda yeni bir işlem yazılana kadar “Diğer
+          işlemler &gt; Birleştirmeyi geri al” ile iki kayıt eski hâline döner.
         </p>
       ),
       keywords: ["veresiye", "borç", "tahsilat", "müşteri", "birleştir"],
