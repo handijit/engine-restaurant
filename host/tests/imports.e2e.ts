@@ -17,7 +17,7 @@ type Kind = {
   readonly row: readonly string[];
   /** Where the row is seen after, and by what. */
   readonly at: readonly [item: string, listTab?: RegExp];
-  readonly seen: string;
+  readonly seen: RegExp | string;
 };
 
 const KINDS: readonly Kind[] = [
@@ -53,9 +53,11 @@ const KINDS: readonly Kind[] = [
   {
     name: "Reçeteler",
     header: ["Ürün", "Çıkan miktar", "Malzemeler"],
-    row: ["Acılı şalgam", "1", "Arnavut biberi | 0,02 | 5"],
+    // The sample's own: what the steps before brought in was taken back.
+    row: ["Atom", "1", "Yoğurt | 0,15 | 5"],
     at: ["Menü", /^Reçeteler/],
-    seen: "Acılı şalgam",
+    // Its price and, once it has a recipe, what it costs.
+    seen: /^Atom.*TL.*TL/u,
   },
   {
     name: "Masalar",
