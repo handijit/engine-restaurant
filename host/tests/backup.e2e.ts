@@ -38,8 +38,9 @@ const safeBackups = (folder: string): string[] =>
 /** What Ayarlar › Lisans says of the license. */
 const license = async (page: Page): Promise<string> => {
   await settings(page, "Lisans");
-  const section = page.getByRole("main");
-  await expect(section).toContainText(/Lisans/);
+  // Every section stands on the one page: only the license's is read.
+  const section = page.locator(".hd-license-settings").last();
+  await expect(section).toContainText("Yerel kopya");
   return section.innerText();
 };
 /** "Tüm verileri sil", confirmed twice. */
