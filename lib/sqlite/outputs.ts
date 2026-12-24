@@ -46,7 +46,6 @@ const LINES = `<table class="hd-table">
 {{#if discount}}<tr><td>İndirim</td><td>-{{discount | money}}</td></tr>{{/if}}
 {{#if comp}}<tr><td>İkram</td><td>-{{comp | money}}</td></tr>{{/if}}
 <tr><td><strong>Toplam (KDV dahil)</strong></td><td><strong>{{total | money}}</strong></td></tr>
-{{#each payments as row}}<tr><td>{{row.label}}</td><td>{{row.amount | money}}</td></tr>{{/each}}
 `;
 
 /** Hesap dökümü: what the guest is asked for. */
@@ -58,15 +57,21 @@ ${LINES}{{#if isPart}}<tr><td><strong>Kalan</strong></td><td><strong>{{due | mon
 <p class="hd-note hd-center">${NO_BILL}</p>
 {{> footer}}`;
 
-/** Ödeme dökümü and İade dökümü: the number to call out, and how it was paid. */
+/**
+ * Ödeme dökümü and İade dökümü: the number to call out, and how it was paid. The theme draws the last
+ * row of the totals as the paper's sum, so what was paid stands in a table of its own.
+ */
 const SLIP_SOURCE = `{{> letterhead}}
 {{#if corrected}}<p class="hd-note"><strong>{{corrected}}</strong></p>{{/if}}
 <div class="hd-field hd-field--key"><span class="hd-field__label">{{label}}</span><span class="hd-field__value">{{name}}</span></div>
 <p class="hd-muted">{{at | datetime}}{{#if waiter}} · {{waiter}}{{/if}}{{#if customer}} · {{customer}}{{/if}}</p>
 {{#if original}}<p>{{original}}</p>{{/if}}
-${LINES}{{#if tips}}<tr><td>Bahşiş</td><td>{{tips | money}}</td></tr>{{/if}}
-{{#if change}}<tr><td>Para üstü</td><td>{{change | money}}</td></tr>{{/if}}
-</table>
+${LINES}</table>
+{{#if payments}}<table class="hd-table"><tbody>
+{{#each payments as row}}<tr><td>{{row.label}}</td><td class="num">{{row.amount | money}}</td></tr>{{/each}}
+{{#if tips}}<tr><td>Bahşiş</td><td class="num">{{tips | money}}</td></tr>{{/if}}
+{{#if change}}<tr><td>Para üstü</td><td class="num">{{change | money}}</td></tr>{{/if}}
+</tbody></table>{{/if}}
 ${ACCOUNT_LINE_PARTIAL}
 <p class="hd-note hd-center">${NO_RECEIPT}</p>
 {{> footer}}`;
@@ -289,6 +294,7 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
     layouts: { A4: accountStatementTemplate() },
     data: (contact, company, params) => ({
       company,
+      document: { title: OUTPUT_NAMES[OUTPUT.accountStatement] },
       ...accountStatementData(statementOf(contact, params)),
     }),
     excel: (contact, params) =>

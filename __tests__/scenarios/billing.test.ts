@@ -281,6 +281,10 @@ describe("Paying an order", () => {
     });
     expect(html).toContain("Nakit");
     expect(html).toContain("sonradan düzeltildi");
+    // The paper's highlighted row is the last of its totals: the sum, never the tip.
+    const totals = /<table class="hd-totals">(.*?)<\/table>/su.exec(html)?.[1];
+    expect(totals).toMatch(/Toplam \(KDV dahil\)(?!.*<tr>)/su);
+    expect(html).toMatch(/Bahşiş/);
   });
 });
 

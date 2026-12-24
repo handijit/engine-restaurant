@@ -440,13 +440,13 @@ describe("the money's edges", () => {
       ).toHaveLength(1);
     for (const params of [undefined, range])
       expect(
-        venue.call("outputs.render", {
+        venue.call<{ html: string }>("outputs.render", {
           output: "account-statement",
           record: contact.id,
           layout: "A4",
           ...(params === undefined ? {} : { params }),
-        })
-      ).toHaveProperty("html");
+        }).html
+      ).toMatch(/hd-title[^>]*>Hesap dökümü|Hesap dökümü<\//u);
     expect(
       venue.answer<{ ok: boolean }>("outputs.excel", {
         output: "account-statement",
