@@ -16,6 +16,7 @@ import {
 import type { ComponentProps, ReactElement } from "react";
 import { useState } from "react";
 
+import type { CardVat } from "../parts/vat";
 import type { Page } from "../kit";
 
 /** A material as its list and its card answer it. */
@@ -29,7 +30,7 @@ type MaterialRow = {
   readonly critical: number | null;
   /** Null until something is known of it. */
   readonly purchase_price: number | null;
-  readonly vat_rate: number;
+  readonly vat: CardVat;
   readonly expires: boolean;
   readonly barcode: string | null;
   /** Its own depot; null is the first one. */
@@ -48,7 +49,6 @@ const MATERIAL_FIELDS = [
   "opening",
   "critical",
   "purchase_price",
-  "vat_rate",
   "expires",
 ] as const;
 

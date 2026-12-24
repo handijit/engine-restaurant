@@ -119,14 +119,14 @@ const priceText = (price4: number): string =>
 
 /** What the last delivery cost, in what it is bought in now. */
 const lastPrice = (
-  { packs, purchase_price, vat_rate }: MaterialRow,
+  { packs, purchase_price, vat }: MaterialRow,
   pack: string | null,
   hasVat: boolean
 ): number | null => {
   if ((purchase_price ?? 0) === 0) return null;
   const factor = packs.find(({ name }) => name === pack)?.factor ?? ONE;
   const net = ((purchase_price ?? 0) * factor) / ONE;
-  return Math.round(hasVat ? (net * (ONE + vat_rate)) / ONE : net);
+  return Math.round(hasVat ? (net * (ONE + vat.rate)) / ONE : net);
 };
 
 /** What the paper being written is of. */
@@ -348,7 +348,7 @@ const useBoughtLines = (
           pack: draft.pack,
           qty: draft.qty as number,
           unitPrice: draft.unitPrice as number,
-          vatRate: material.vat_rate,
+          vatRate: material.vat.rate,
           expiresOn: draft.expiresOn === "" ? null : draft.expiresOn,
           ordered: null,
         },

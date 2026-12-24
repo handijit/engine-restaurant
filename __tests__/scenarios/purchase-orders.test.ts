@@ -320,6 +320,22 @@ describe("an order to a supplier", () => {
       subtotal: 100 * TL,
       total: 101 * TL,
     });
+    // The order's own line gives the delivery its rate, and the debt.
+    const { lines, version } = of(place, orders[0] as string);
+    place.call("inventory.order.give", { order: orders[0], version });
+    place.receive(
+      lines.map(({ id, materialId, qty, unitPrice, vatRate }) => ({
+        material: materialId,
+        qty,
+        unitPrice,
+        vatRate,
+        orderLine: id,
+      })),
+      { supplier: grocer.id, order: orders[0] }
+    );
+    expect(
+      place.call("party.account.state", { contact: grocer.id })
+    ).toMatchObject({ balance: -101 * TL });
   });
 
   it("keeps the supplier's VAT, in one line or shared with what is over the order", () => {

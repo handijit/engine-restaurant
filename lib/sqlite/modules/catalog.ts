@@ -1,7 +1,8 @@
 import { uniqueKey } from "@handijitcom/data";
 import type { TableDefinition } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
-import type { GroupId } from "@handijitcom/domain-product";
+import type { Pct2 } from "@handijitcom/decimal";
+import type { GroupId, ProductId } from "@handijitcom/domain-product";
 import {
   PRODUCT_MODULE,
   productRecord,
@@ -25,7 +26,6 @@ import {
   PRODUCT,
   PRODUCT_GROUP,
   restaurantError,
-  SETTING,
 } from "@handijitcom/engine-restaurant";
 import type { OptionEffect } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
@@ -227,7 +227,7 @@ const noteRecord = ({ data }: RestaurantWorld): RecordService =>
 
 /** The product's or the menu's record: the card in domain-product, the rest in the engine's tables. */
 const cardRecord = (
-  { clock, data, days, services: { products }, settings }: RestaurantWorld,
+  { clock, data, days, services: { products } }: RestaurantWorld,
   { isMenu }: { readonly isMenu: boolean }
 ): RecordService => {
   const { db } = data;
@@ -292,7 +292,16 @@ const cardRecord = (
         params: [days.state().date],
       }),
     },
-    read: ({ allergens, has_portions, id }) => ({
+    read: ({ allergens, group, has_portions, id, vat_rate }) => ({
+      vat: products.vat.resolve(
+        {
+          id: id as ProductId,
+          groupId: group as GroupId,
+          vatRate: vat_rate as Pct2 | null,
+          exemptionCode: null,
+        },
+        "sale"
+      ),
       allergens: (JSON.parse(allergens as string) as string[]).map(
         (allergen) => ({ allergen })
       ),
@@ -403,7 +412,6 @@ const cardRecord = (
     extra: {
       input: (draft, { value }) => {
         const name = value("name") as string;
-        const isAlcohol = value("is_alcohol") === true;
         if (byName(name).some((id) => id !== draft.id))
           throw restaurantError(
             "CONFLICT",
@@ -412,10 +420,7 @@ const cardRecord = (
           );
         return {
           ...draft,
-          vatRate: (value("vat_rate") ??
-            settings.read(
-              isAlcohol ? SETTING.vatAlcohol : SETTING.vatFood
-            )) as never,
+          vatRate: (value("vat_rate") ?? null) as never,
           variants: draft.variants.map((variant) => ({
             ...variant,
             salePrice: ((portionsAfter(value)[0] as PortionRow).price *

@@ -10,11 +10,7 @@ import {
 } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import { OUTPUT, SETTING } from "@handijitcom/engine-restaurant";
-import {
-  StatusBadge,
-  UISize,
-  UIVariant,
-} from "@handijitcom/ui";
+import { StatusBadge, UISize, UIVariant } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 import { useState } from "react";
@@ -248,21 +244,15 @@ const Rules = (): ReactElement => {
   const vat = useNumberSettings([
     {
       ...VAT_LIMITS,
-      key: SETTING.vatFood,
-      label: "Yiyecek ve içecek",
-      hint: "KDV oranı boş bırakılan yeni ürüne yazılır.",
-    },
-    {
-      ...VAT_LIMITS,
       key: SETTING.vatAlcohol,
       label: "Alkollü içecek",
-      hint: "“Alkollü içecek” işaretli yeni ürüne yazılır.",
+      hint: "“Alkollü içecek” işaretli ürünlerin oranı.",
     },
     {
       ...VAT_LIMITS,
       key: SETTING.vatMaterials,
       label: "Malzeme alışı",
-      hint: "KDV oranı boş bırakılan yeni malzemeye yazılır.",
+      hint: "Mal kabul ve tedarikçi siparişinde malzemelerin oranı.",
     },
   ]);
   return (

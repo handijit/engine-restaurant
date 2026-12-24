@@ -152,12 +152,12 @@ const createWorld = (
   const clock = createCompanyClock(data);
   const days = createBusinessDays(data, clock);
   const audit = createAudit(data, { clock, days });
-  const catalog = createCatalog(data, days);
-  const services = createServices(context, clock);
   const settings = createSettingStore(data, {
     table: SETTING_TABLE,
     defaults: SETTING_DEFAULTS,
   });
+  const services = createServices(context, clock, settings);
+  const catalog = createCatalog(data, days, services.products.vat);
   const till = createTill(data, { days, treasury: services.treasury });
   /** The modules told what becomes of a line, each made after the orders. */
   const followers: [string, (event: LineEvent) => void][] = [];
@@ -171,7 +171,7 @@ const createWorld = (
       for (const [module, follow] of followers)
         if (program.isModuleOn(module)) follow(event);
     },
-    feeRate: () => settings.read(SETTING.vatFood) as number,
+    feeRate: () => settings.read(SETTING.vat) as number,
     tickets: createTickets(data, clock.now),
   });
   const outputs = createOutputs({

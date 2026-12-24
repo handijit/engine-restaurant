@@ -1,3 +1,4 @@
+import { VAT_RATE_SETTING } from "@handijitcom/app-kit";
 import type { JsonValue } from "@handijitcom/data";
 
 import { NO_PRINTERS } from "./devices";
@@ -8,10 +9,9 @@ const SETTING = Object.freeze({
   kind: "preset",
   /** The ready entries put in once: one the user removed stays removed. */
   installed: "preset.installed",
-  /** The VAT a new product is written with when its card says none (`Pct2`). */
-  vatFood: "vat.food",
+  /** The VAT (`Pct2`) of a card that says none: Ayarlar, Firma; an alcoholic drink and a material have their own. */
+  vat: VAT_RATE_SETTING,
   vatAlcohol: "vat.alcohol",
-  /** The same for a material, as it is bought. */
   vatMaterials: "vat.materials",
   /** The printers of the till and of each station (`PrinterSettings`). */
   printers: "devices.printers",
@@ -34,8 +34,8 @@ const SETTING = Object.freeze({
 const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   [SETTING.kind]: null,
   [SETTING.installed]: [],
-  // Yeme içme and alcoholic drinks (program-docs `YASAL.md`); the user changes them in Kurallar.
-  [SETTING.vatFood]: 1000,
+  // Yeme içme and alcoholic drinks (program-docs `YASAL.md`).
+  [SETTING.vat]: 1000,
   [SETTING.vatAlcohol]: 2000,
   [SETTING.vatMaterials]: 100,
   [SETTING.printers]: NO_PRINTERS as unknown as JsonValue,

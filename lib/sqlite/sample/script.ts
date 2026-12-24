@@ -230,7 +230,6 @@ const RESTAURANT_SAMPLE: SampleScript<{ readonly kind: string | null }> = (
       name,
       unit,
       critical: amount(critical),
-      vat_rate: 100,
       ...(cold !== null && place < COLD_MATERIALS ? { warehouse: cold } : {}),
     });
     received.push({

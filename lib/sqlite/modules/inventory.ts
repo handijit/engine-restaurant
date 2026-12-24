@@ -1,7 +1,7 @@
 import { newId, uniqueKey } from "@handijitcom/data";
-import type { Price4, Qty4 } from "@handijitcom/decimal";
+import type { Pct2, Price4, Qty4 } from "@handijitcom/decimal";
 import { addDays } from "@handijitcom/date";
-import type { UnitId } from "@handijitcom/domain-product";
+import type { ProductId, UnitId } from "@handijitcom/domain-product";
 import type { Warehouse, WarehouseId } from "@handijitcom/domain-stock";
 import { STOCK_MODULE } from "@handijitcom/domain-stock/sqlite";
 import {
@@ -25,7 +25,6 @@ import {
   ONE,
   qtyText,
   restaurantError,
-  SETTING,
   STOCK_STATES,
   stockStateSql,
   WAREHOUSE,
@@ -181,7 +180,6 @@ const materialRecord = ({
   data,
   services: { products, stock },
   stockroom,
-  settings,
 }: RestaurantWorld): RecordService => {
   const { db } = data;
   const packsOf = db.prepare(
@@ -240,7 +238,16 @@ const materialRecord = ({
         };
       },
     },
-    read: ({ id: material, variant }) => ({
+    read: ({ id: material, variant, vat_rate }) => ({
+      vat: products.vat.resolve(
+        {
+          id: material as ProductId,
+          groupId: null,
+          vatRate: vat_rate as Pct2 | null,
+          exemptionCode: null,
+        },
+        "purchase"
+      ),
       packs: (packsOf.all(material as string) as Pack[]).map((row) => ({
         ...row,
       })),
@@ -295,8 +302,7 @@ const materialRecord = ({
         }
         return {
           ...draft,
-          vatRate: (value("vat_rate") ??
-            settings.read(SETTING.vatMaterials)) as never,
+          vatRate: (value("vat_rate") ?? null) as never,
           baseUnitId: unitId(value("unit") as string),
           trackStock: !isMade,
           tracking: expires ? "lot" : "none",

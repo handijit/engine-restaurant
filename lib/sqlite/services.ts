@@ -1,4 +1,5 @@
-import { TILL_KINDS } from "@handijitcom/engine-restaurant";
+import type { Pct2 } from "@handijitcom/decimal";
+import { SETTING, TILL_KINDS } from "@handijitcom/engine-restaurant";
 import { readCompany } from "@handijitcom/data/sqlite";
 import { SALES_INVOICE_TYPES } from "@handijitcom/domain-commercial-document";
 import {
@@ -14,6 +15,7 @@ import type { EmployeeService } from "@handijitcom/domain-employee/sqlite";
 import type { Account, AccountId, Contact } from "@handijitcom/domain-party";
 import { createPartyStore } from "@handijitcom/domain-party/sqlite";
 import type { PartyStore } from "@handijitcom/domain-party/sqlite";
+import { companyVatRate } from "@handijitcom/app-kit";
 import { createProductService } from "@handijitcom/domain-product/sqlite";
 import type { ProductService } from "@handijitcom/domain-product/sqlite";
 import { createPromotionService } from "@handijitcom/domain-promotion/sqlite";
@@ -31,6 +33,7 @@ import type { TreasuryService } from "@handijitcom/domain-treasury/sqlite";
 import type {
   CompanyClock,
   EngineContext,
+  SettingStore,
 } from "@handijitcom/engine-kit/sqlite";
 
 import { createContactFields } from "./contact-fields";
@@ -62,7 +65,8 @@ type RestaurantServices = {
 /** Makes the domain packages' services over the file, each told what the others need. */
 const createServices = (
   { data, events }: EngineContext,
-  clock: CompanyClock
+  clock: CompanyClock,
+  settings: SettingStore
 ): RestaurantServices => {
   const onEvent = events.emit;
   // Whose moments are business facts (a till's day): they read the company's moment, which a
@@ -128,7 +132,21 @@ const createServices = (
     contacts: party.contacts,
     onEvent,
   });
+  const alcohol = data.db.prepare(
+    `SELECT 1 FROM restaurant_product_profile WHERE product_id = ? AND is_alcohol = 1`
+  );
+  const materials = data.db.prepare(
+    "SELECT 1 FROM restaurant_material_profile WHERE product_id = ?"
+  );
   const products = createProductService(data, {
+    companyRate: () => companyVatRate(settings) as Pct2 | null,
+    // What is bought and what is poured have rates of their own (Menü, Kurallar).
+    classRate: ({ id }) =>
+      materials.get(id) !== undefined
+        ? (settings.read(SETTING.vatMaterials) as Pct2)
+        : alcohol.get(id) !== undefined
+          ? (settings.read(SETTING.vatAlcohol) as Pct2)
+          : null,
     onEvent: (event) => {
       stock.onProductEvent(event);
       onEvent(event);

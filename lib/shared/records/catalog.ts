@@ -145,7 +145,7 @@ const PRODUCT = defineRecord({
     },
     vat_rate: {
       ...VAT,
-      help: "Boş bırakılırsa Kurallar sekmesindeki oran yazılır.",
+      help: "Boş bırakın: Ayarlar › Firma’daki oran, alkollü içecekte Kurallar’daki oran kullanılır.",
     },
     station: {
       kind: "ref",

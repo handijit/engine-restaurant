@@ -28,6 +28,11 @@ it("shows a product's card, runs it out for the day and closes it", async () => 
   expect(await screen.findByText("Pişme")).toBeTruthy();
   expect(screen.getByText("Tam")).toBeTruthy();
 
+  await screen.findByText("%10, Firma ayarından");
+  await click("Düzenle: Diğer bilgiler");
+  await fill(/^KDV oranı/, "20");
+  await save();
+  await screen.findByText("%20");
   await click("Düzenle: Mutfak ve satış ekranı");
   await fill(/^Mutfak adı/, "BONFİLE");
   await save();

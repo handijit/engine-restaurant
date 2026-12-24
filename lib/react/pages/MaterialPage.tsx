@@ -25,7 +25,6 @@ import {
   Field,
   formatDate,
   formatDateTime,
-  formatPercent,
   FormGrid,
   FormGridItem,
   Input,
@@ -45,6 +44,7 @@ import type { MaterialRow } from "../stock/fields";
 import { PlaceField } from "../stock/places";
 import { RecipeTab } from "../stock/recipe-tab";
 import { readOnly } from "../parts/cells";
+import { OTHER, OtherDetails } from "../parts/vat";
 
 /** The two cards of a material's page, each with the dialog that changes it. */
 const CARDS = {
@@ -63,8 +63,9 @@ const CARDS = {
   },
   buying: {
     title: "Alış bilgileri",
-    fields: ["packs", "purchase_price", "vat_rate"],
+    fields: ["packs", "purchase_price"],
   },
+  other: OTHER,
 } as const;
 type Card = keyof typeof CARDS;
 
@@ -601,10 +602,6 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                         }
                       />
                       <Fact
-                        label="Alış KDV oranı"
-                        value={formatPercent(card.vat_rate / 100)}
-                      />
-                      <Fact
                         label="Alış birimleri"
                         value={detail.packs
                           .map(
@@ -614,6 +611,10 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                           .join(", ")}
                       />
                     </FormGrid>
+                    <OtherDetails
+                      vat={card.vat}
+                      onEdit={() => setDialog("other")}
+                    />
                   </ContentCard>
                 )}
                 {hasPlaces && (
@@ -736,7 +737,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
               },
         ]}
       />
-      {(dialog === "what" || dialog === "buying") && (
+      {(dialog === "what" || dialog === "buying" || dialog === "other") && (
         <ProgramRecordDialog
           record="material"
           title={CARDS[dialog].title}

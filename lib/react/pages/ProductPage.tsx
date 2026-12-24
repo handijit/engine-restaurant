@@ -15,7 +15,6 @@ import {
   ConfirmDialog,
   DataTable,
   formatNumber,
-  formatPercent,
   FormGrid,
   UISize,
   UIVariant,
@@ -26,6 +25,8 @@ import { useState } from "react";
 
 import { Fact, labelIn, moneyText, useRun } from "../kit";
 import { PRODUCT_EDITORS } from "../parts/product-form";
+import { OTHER, OtherDetails } from "../parts/vat";
+import type { CardVat } from "../parts/vat";
 import type { Route } from "../routes";
 import { RecipeTab } from "../stock/recipe-tab";
 import { readOnly, useCellWrite } from "../parts/cells";
@@ -46,7 +47,7 @@ type Product = {
   readonly name: string;
   readonly group_name: string;
   readonly price: number;
-  readonly vat_rate: number;
+  readonly vat: CardVat;
   readonly station_name: string | null;
   readonly short_name: string | null;
   readonly kitchen_name: string | null;
@@ -66,15 +67,7 @@ type Product = {
 const PRODUCT_SECTIONS = {
   card: {
     title: "Ürün bilgileri",
-    fields: [
-      "name",
-      "group",
-      "has_portions",
-      "price",
-      "portions",
-      "vat_rate",
-      "barcode",
-    ],
+    fields: ["name", "group", "has_portions", "price", "portions", "barcode"],
   },
   sale: {
     title: "Mutfak ve satış ekranı",
@@ -84,13 +77,15 @@ const PRODUCT_SECTIONS = {
     title: "Seçenekler ve içerik",
     fields: ["option_groups", "allergens", "is_alcohol"],
   },
+  other: OTHER,
 } as const;
 const MENU_SECTIONS = {
   card: {
     title: "Menü bilgileri",
-    fields: ["name", "group", "price", "vat_rate", "choices"],
+    fields: ["name", "group", "price", "choices"],
   },
   sale: { title: "Satış ekranı", fields: ["short_name", "sort", "pinned"] },
+  other: OTHER,
 } as const;
 type Section = keyof typeof PRODUCT_SECTIONS;
 
@@ -388,12 +383,12 @@ const ProductPage: FC<{
                       label="Fiyat (KDV dahil)"
                       value={moneyText(product.price)}
                     />
-                    <Fact
-                      label="KDV oranı"
-                      value={formatPercent(product.vat_rate / 100)}
-                    />
                     {!isMenu && <Fact label="Barkod" value={product.barcode} />}
                   </FormGrid>
+                  <OtherDetails
+                    vat={product.vat}
+                    onEdit={() => setDialog("other")}
+                  />
                 </ContentCard>
                 {product.portions.length > 0 && (
                   <Portions

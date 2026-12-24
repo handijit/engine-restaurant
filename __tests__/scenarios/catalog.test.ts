@@ -19,7 +19,7 @@ describe("a product", () => {
     const kebap = venue.product("Adana Kebap", 45_000);
     expect(kebap).toMatchObject({
       price: 45_000,
-      vat_rate: 1000,
+      vat: { rate: 1000, source: "company" },
       has_portions: false,
       portions: [],
       active: true,
@@ -79,14 +79,17 @@ describe("a product", () => {
   it("is known by its name, and gets the VAT the rules say", () => {
     const venue = openVenue();
     venue.product("Rakı 35 cl", 90_000, { is_alcohol: true });
-    venue.call("core.settings.save", { key: "vat.food", value: 100 });
     venue.product("Ayran", 4_000);
+    venue.product("Kahve", 6_000, { vat_rate: 1000 });
+    // A new rate of the company reaches every card that has none of its own.
+    venue.call("core.settings.save", { key: "company.vat_rate", value: 100 });
     expect(
       venue
         .rows("catalog.product")
-        .map(({ name, vat_rate }) => [name, vat_rate])
+        .map(({ name, vat }) => [name, (vat as { rate: number }).rate])
     ).toEqual([
       ["Ayran", 100],
+      ["Kahve", 1000],
       ["Rakı 35 cl", 2000],
     ]);
     expect(venue.product("Şalgam", 5_000, { vat_rate: 1000 })).toMatchObject({
@@ -100,7 +103,10 @@ describe("a product", () => {
       })
     ).toBe("CONFLICT");
     expect(
-      venue.refusal("core.settings.save", { key: "vat.food", value: 10_001 })
+      venue.refusal("core.settings.save", {
+        key: "company.vat_rate",
+        value: 10_001,
+      })
     ).toBe("INVALID");
   });
 
@@ -306,7 +312,7 @@ describe("a menu", () => {
       })
     ).toBe("INVALID");
     const menu = venue.save("catalog.menu", { ...values, choices: parts });
-    expect(menu).toMatchObject({ price: 36_000, vat_rate: 1000 });
+    expect(menu).toMatchObject({ price: 36_000, vat: { rate: 1000 } });
     expect(card(venue, menu.id)).toMatchObject({
       isMenu: true,
       portions: [{ price: 36_000 }],

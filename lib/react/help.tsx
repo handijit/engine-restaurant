@@ -38,8 +38,9 @@ const articlesOf = ({
             büyük satıyorsanız “Birden çok porsiyonu var” deyin.
           </p>
           <p>
-            KDV oranını ürün ürün yazmazsınız: oranlar Kurallar sekmesinde hazır
-            gelir, hesap kendiliğinden yapılır.
+            KDV oranını ürün ürün yazmazsınız: oran Ayarlar › Firma’da hazır
+            gelir, hesap kendiliğinden yapılır. Alkollü içeceğin ve malzeme
+            alışının oranı Kurallar sekmesindedir.
           </p>
           <p>
             Boy, çıkarılacak ya da eklenecek malzeme gibi seçimler Seçenekler

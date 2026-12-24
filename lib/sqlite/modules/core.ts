@@ -56,7 +56,7 @@ const RULES: Readonly<Record<string, z.ZodType>> = {
   // Chosen once, at the first start (`core.preset.apply`).
   [SETTING.kind]: z.never("İşletme türü sonradan değişmez."),
   [SETTING.installed]: z.never("Bu ayar elle değişmez."),
-  [SETTING.vatFood]: rate,
+  [SETTING.vat]: rate,
   [SETTING.vatAlcohol]: rate,
   [SETTING.vatMaterials]: rate,
   [SETTING.longOpen]: z.number().int().min(1).max(1_440),

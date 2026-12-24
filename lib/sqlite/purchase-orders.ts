@@ -4,6 +4,7 @@ import type {
   DocumentSummary,
   VatCorrection,
 } from "@handijitcom/domain-commercial-document";
+import type { ProductId, ProductVat } from "@handijitcom/domain-product";
 import type { CompanyClock } from "@handijitcom/engine-kit/sqlite";
 import {
   ONE,
@@ -102,13 +103,13 @@ const createPurchaseOrders = (
     clock,
     packOf,
     payments,
-    services: { documents },
+    services: { documents, products },
     stockroom,
   }: {
     readonly clock: CompanyClock;
     readonly packOf: (material: Material, pack: string | null) => number;
     readonly payments: Pick<Payments, "accountOf">;
-    readonly services: Pick<RestaurantServices, "documents">;
+    readonly services: Pick<RestaurantServices, "documents" | "products">;
     readonly stockroom: Stockroom;
   }
 ): PurchaseOrders => {
@@ -206,9 +207,6 @@ const createPurchaseOrders = (
     `SELECT name, factor FROM restaurant_material_pack
       WHERE material_id = ? AND deleted_at IS NULL ORDER BY sort LIMIT 1`
   );
-  const vatOf = db.prepare(
-    "SELECT vat_rate AS vat FROM product_product WHERE id = ?"
-  );
 
   return {
     save,
@@ -234,7 +232,12 @@ const createPurchaseOrders = (
                 unitPrice: Math.round(
                   (stockroom.material(material, "rows").cost * factor) / ONE
                 ),
-                vatRate: (vatOf.get(material) as { vat: number }).vat,
+                vatRate: (
+                  products.vat.of(
+                    material as ProductId,
+                    "purchase"
+                  ) as ProductVat
+                ).rate,
               };
             }),
         })

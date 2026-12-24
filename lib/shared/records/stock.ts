@@ -119,7 +119,7 @@ const MATERIAL = defineRecord({
       min: 0,
       max: 10_000,
       visibleWhen: { field: "is_made", is: false },
-      help: "Boş bırakılırsa Menü › Kurallar’daki malzeme alışı oranı yazılır.",
+      help: "Boş bırakın: Menü › Kurallar’daki malzeme alışı oranı kullanılır.",
     },
     expires: {
       kind: "boolean",

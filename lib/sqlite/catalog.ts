@@ -1,5 +1,7 @@
 import { uniqueKey } from "@handijitcom/data";
 import type { DataContext } from "@handijitcom/data/sqlite";
+import type { ProductId, ProductVat } from "@handijitcom/domain-product";
+import type { ProductService } from "@handijitcom/domain-product/sqlite";
 import { restaurantError } from "@handijitcom/engine-restaurant";
 import type {
   GridProduct,
@@ -23,17 +25,27 @@ type Catalog = {
 
 type CardRow = Omit<
   SaleCard,
-  "isAlcohol" | "isMenu" | "isSoldOut" | "optionGroups" | "parts" | "portions"
+  | "isAlcohol"
+  | "isMenu"
+  | "isSoldOut"
+  | "optionGroups"
+  | "parts"
+  | "portions"
+  | "vatRate"
 > & {
   readonly isAlcohol: number;
   readonly isMenu: number;
   readonly soldOutOn: string | null;
 };
 
-const createCatalog = ({ db }: DataContext, days: BusinessDays): Catalog => {
+const createCatalog = (
+  { db }: DataContext,
+  days: BusinessDays,
+  vat: ProductService["vat"]
+): Catalog => {
   const cards = db.prepare(
     `SELECT p.id AS id, p.name AS name, COALESCE(NULLIF(f.kitchen_name, ''), p.name) AS kitchenName,
-        p.group_id AS groupId, p.vat_rate AS vatRate, COALESCE(f.station_id, g.station_id) AS stationId,
+        p.group_id AS groupId, COALESCE(f.station_id, g.station_id) AS stationId,
         COALESCE(g.course, 0) AS course,
         f.is_alcohol AS isAlcohol, f.is_menu AS isMenu, f.sold_out_on AS soldOutOn
       FROM product_product p
@@ -97,6 +109,7 @@ const createCatalog = ({ db }: DataContext, days: BusinessDays): Catalog => {
       const { date } = days.state();
       return {
         ...card,
+        vatRate: (vat.of(product as ProductId, "sale") as ProductVat).rate,
         isAlcohol: isAlcohol === 1,
         isMenu: isMenu === 1,
         isSoldOut: soldOutOn === date,

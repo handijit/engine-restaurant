@@ -1,3 +1,4 @@
+import type { ProductId, ProductVat } from "@handijitcom/domain-product";
 import { uniqueKey } from "@handijitcom/data";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
@@ -179,9 +180,10 @@ type PortionRow = {
 
 type Dishes = {
   readonly portions: (product: string) => readonly PortionRow[];
+  /** The price without its VAT. */
+  readonly netOf: (product: string, price: number) => number;
   readonly costed: (
     product: string,
-    vatRate: number,
     portion: PortionRow
   ) => Pick<RecipeRowView, "cost" | "ratio">;
   readonly dish: (product: string) => DishRecipe;
@@ -191,6 +193,7 @@ type Dishes = {
 const createDishes = ({
   data: { db },
   recipes,
+  services: { products },
   stockroom,
 }: RestaurantWorld): Dishes => {
   const portionRows = db.prepare(
@@ -199,14 +202,16 @@ const createDishes = ({
   );
   const portions: Dishes["portions"] = (product) =>
     portionRows.all(product) as PortionRow[];
+  const netOf: Dishes["netOf"] = (product, price) =>
+    shareOf(
+      price,
+      ONE,
+      ONE + (products.vat.of(product as ProductId, "sale") as ProductVat).rate
+    );
   /** What a portion costs, and its share of the price without VAT. */
-  const costed: Dishes["costed"] = (
-    product,
-    vatRate,
-    { id: portion, price }
-  ) => {
+  const costed: Dishes["costed"] = (product, { id: portion, price }) => {
     const cost = recipes.costOf({ product, portion, options: [] });
-    const net = shareOf(price, ONE, ONE + vatRate);
+    const net = netOf(product, price);
     return {
       cost,
       ratio: cost === null || net === 0 ? null : shareOf(ONE, cost, net),
@@ -215,7 +220,7 @@ const createDishes = ({
   const dish = (product: string): DishRecipe => {
     const card = db
       .prepare(
-        `SELECT p.id AS id, p.name AS name, p.vat_rate AS vatRate, m.is_made AS isMade, u.symbol AS unit
+        `SELECT p.id AS id, p.name AS name, m.is_made AS isMade, u.symbol AS unit
           FROM product_product p JOIN product_unit u ON u.id = p.base_unit_id
           LEFT JOIN restaurant_material_profile m ON m.product_id = p.id
           WHERE p.id = ? AND p.deleted_at IS NULL`
@@ -224,7 +229,6 @@ const createDishes = ({
       | {
           id: string;
           name: string;
-          vatRate: number;
           isMade: number | null;
           unit: string;
         }
@@ -253,12 +257,12 @@ const createDishes = ({
         card.isMade === null
           ? portions(product).map((row) => ({
               ...row,
-              ...costed(product, card.vatRate, row),
+              ...costed(product, row),
             }))
           : [],
     };
   };
-  return { costed, dish, portions };
+  return { costed, dish, netOf, portions };
 };
 
 /** What the materials' recipes say was used in the days, and what is really gone. */
@@ -298,11 +302,11 @@ const varianceOf = (
 
 /** Every dish's portions, each with its price and what it costs by its recipe. */
 const dishCosts = (world: RestaurantWorld): readonly object[] => {
-  const { costed, portions } = createDishes(world);
+  const { costed, netOf, portions } = createDishes(world);
   return (
     world.data.db
       .prepare(
-        `SELECT p.id AS id, p.name AS name, p.vat_rate AS vatRate, COALESCE(g.name, '–') AS "group"
+        `SELECT p.id AS id, p.name AS name, COALESCE(g.name, '–') AS "group"
           FROM restaurant_product_profile f JOIN product_product p ON p.id = f.product_id
           LEFT JOIN product_group g ON g.id = p.group_id
           WHERE f.is_menu = 0 AND f.deleted_at IS NULL AND p.deleted_at IS NULL
@@ -311,13 +315,12 @@ const dishCosts = (world: RestaurantWorld): readonly object[] => {
       .all() as {
       id: string;
       name: string;
-      vatRate: number;
       group: string;
     }[]
-  ).flatMap(({ group, id: product, name, vatRate }) =>
+  ).flatMap(({ group, id: product, name }) =>
     portions(product).map((portion) => {
-      const { cost, ratio } = costed(product, vatRate, portion);
-      const net = shareOf(portion.price, ONE, ONE + vatRate);
+      const { cost, ratio } = costed(product, portion);
+      const net = netOf(product, portion.price);
       return {
         id: portion.id,
         name,
@@ -372,25 +375,23 @@ const recipesModule = (world: RestaurantWorld): OperationTable => {
           const rows = (
             db
               .prepare(
-                `SELECT p.id AS id, p.name AS name, p.vat_rate AS vatRate, COALESCE(g.name, '') AS "group"
+                `SELECT p.id AS id, p.name AS name, COALESCE(g.name, '') AS "group"
                   FROM restaurant_product_profile f JOIN product_product p ON p.id = f.product_id
                   LEFT JOIN product_group g ON g.id = p.group_id
                   WHERE f.is_menu = 0 AND f.deleted_at IS NULL AND p.deleted_at IS NULL
                     AND p.status = 'active' ORDER BY p.name_sort, p.id`
               )
-              .all() as (Omit<RecipeRowView, "cost" | "price" | "ratio"> & {
-              vatRate: number;
-            })[]
+              .all() as Omit<RecipeRowView, "cost" | "price" | "ratio">[]
           )
             .filter(({ name }) =>
               words.every((word) => foldTurkish(name).includes(word))
             )
-            .map(({ vatRate, ...row }): RecipeRowView => {
+            .map((row): RecipeRowView => {
               const [portion] = portions(row.id) as readonly [PortionRow];
               return {
                 ...row,
                 price: portion.price,
-                ...costed(row.id, vatRate, portion),
+                ...costed(row.id, portion),
               };
             })
             .filter(
@@ -423,7 +424,7 @@ const recipesModule = (world: RestaurantWorld): OperationTable => {
               {
                 id: null,
                 version: null,
-                values: { name, unit: "adet", vat_rate: 100, active: true },
+                values: { name, unit: "adet", active: true },
               },
               null
             );
