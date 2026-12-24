@@ -372,11 +372,6 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         input: z.object({ order: id, contact: id.optional() }),
         undo: "Fatura taslağı hazırlandı",
         run: ({ contact, order }) => {
-          if (contact !== undefined) {
-            payments.accountOf(contact);
-            // Of an order nobody was named on; a named one keeps its customer, the debt and the payments.
-            orders.nameCustomer(order, contact);
-          }
           const view = orders.view(order);
           if (view.status !== "paid" || view.refundOf !== null)
             throw restaurantError(
@@ -401,16 +396,17 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
               "WRONG_STATUS",
               "Faturaya yazılacak ürün kalmamış."
             );
-          return drafted(
-            documents.createDraft({
-              type: SALES_INVOICE,
-              date: clock.today(),
-              accountId: payments.accountOf(recipient),
-              origin: { type: ORDER_SOURCE, id: order },
-              pricesIncludeVat: true,
-              lines,
-            })
-          );
+          const draft = documents.createDraft({
+            type: SALES_INVOICE,
+            date: clock.today(),
+            accountId: payments.accountOf(recipient),
+            origin: { type: ORDER_SOURCE, id: order },
+            pricesIncludeVat: true,
+            lines,
+          });
+          // Of an order nobody was named on; a named one keeps its customer, the debt and the payments.
+          orders.nameCustomer(order, recipient, draft.id);
+          return drafted(draft);
         },
       }),
       "billing.invoice.return": operation({
@@ -482,7 +478,8 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
           return { id: issued.id, number: issued.number };
         },
       }),
-      // Cut to the wrong customer or by mistake: the order, its payments and the stock stay as they are.
+      // Cut to the wrong customer or by mistake: the payments and the stock stay as they are, the order
+      // is as it was before the invoice.
       "billing.invoice.cancel": operation({
         input: z.object({ invoice: id }),
         write: true,
@@ -511,6 +508,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
             // An invoice dated ahead is taken back on its own day.
             date: document.date > today ? document.date : today,
           });
+          orders.unnameCustomer(document.origin?.id as string, cancelled);
           return { id: cancelled, number };
         },
       }),

@@ -19,6 +19,7 @@ type OrderRow = {
   readonly guests: number | null;
   readonly waiter_id: string | null;
   readonly contact_id: string | null;
+  readonly named_by_invoice_id: string | null;
   readonly channel: string;
   readonly external_ref: string;
   readonly note: string;

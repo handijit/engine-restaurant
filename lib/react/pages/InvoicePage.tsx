@@ -175,7 +175,7 @@ const InvoicePage: FC<{ readonly id: string }> = ({ id }) => {
           isOpen
           title="Fatura iptal edilsin mi?"
           description={[
-            `${cancelled.number ?? ""} listede “İptal” yazısıyla kalır. Sipariş, ödeme ve stok değişmez; fatura siparişten yeniden kesilebilir.`,
+            `${cancelled.number ?? ""} listede “İptal” yazısıyla kalır. Ödeme ve stok değişmez; müşteri siparişe bu faturayla yazıldıysa siparişten kalkar. Fatura siparişten yeniden kesilebilir.`,
             ...((cancelled.e_document_number ?? "") === ""
               ? []
               : [

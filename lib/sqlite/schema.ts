@@ -281,6 +281,8 @@ const TABLES = {
       guests: optionalWhole("$ >= 1"),
       waiter_id: optionalRef("employee_staff"),
       contact_id: optionalRef("party_contact"),
+      // The invoice its customer was written with, when nobody was on it before.
+      named_by_invoice_id: optionalId,
       // Where it came from; empty: here.
       channel: text,
       external_ref: text,

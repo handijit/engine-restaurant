@@ -210,6 +210,8 @@ it("puts a payment right, gives a dish back and cuts the invoice of a paid order
   fireEvent.click(screen.getByRole("link", { name: "Kasa" }));
   fireEvent.click(await screen.findByText("Sipariş 1"));
   await menu("Fatura hazırla");
+  // The customer the first one brought went with it.
+  await choose(/^Müşteri/, "Deniz Ltd.");
   await press("Taslağı hazırla");
   await click("Faturayı kes");
   await screen.findByText("Fatura kesildi.");

@@ -836,6 +836,72 @@ describe("The invoice", () => {
     expect(paper(second)).not.toContain("Toplam borcunuz");
   });
 
+  it("takes the customer it brought off the order when it is cancelled", () => {
+    const place = venue();
+    const [wrong, right] = [place.customer("Deniz"), place.customer("Ece")];
+    const cash = place.tender("cash");
+    const sell = (contactId?: string) => {
+      const order = place.order(["Köfte", 100 * TL, 2]);
+      place.pay(
+        order.id,
+        [{ tender: cash, amount: 200 * TL }],
+        contactId === undefined ? {} : { contactId }
+      );
+      return order;
+    };
+    const draft = (order: string, contact?: unknown) =>
+      place.call<AnyRow>("billing.invoice.draft", { order, contact });
+    const cut = (order: string, contact?: unknown): string => {
+      const { id, version } = draft(order, contact);
+      place.call("billing.invoice.issue", { invoice: id, version });
+      return id as string;
+    };
+    const refund = (order: ReturnType<typeof sell>) =>
+      place.call<{ id: string }>("billing.refund", {
+        order: order.id,
+        lines: [{ line: order.lines[0]?.id, qty: 10_000 }],
+        tender: cash,
+        reason: { reasonId: place.reason("refund") },
+      }).id;
+    const nameOn = (order: string) => place.detail(order).order.contactName;
+
+    // Cancelled, a refund written meanwhile with it; then to the right one.
+    const order = sell();
+    const before = place.detail(order.id);
+    const first = cut(order.id, wrong.id);
+    expect(nameOn(order.id)).toBe("Deniz");
+    place.call("billing.invoice.cancel", { invoice: first });
+    expect(place.detail(order.id)).toEqual(before);
+    const second = cut(order.id, wrong.id);
+    const back = refund(order);
+    expect(nameOn(back)).toBe("Deniz");
+    place.call("billing.invoice.cancel", { invoice: second });
+    expect([nameOn(order.id), nameOn(back)]).toEqual([null, null]);
+    cut(order.id, right.id);
+    expect(nameOn(order.id)).toBe("Ece");
+
+    // Who was on the order before stays, whoever the invoice was written to.
+    const named = sell(right.id as string);
+    place.call("billing.invoice.cancel", {
+      invoice: cut(named.id, wrong.id),
+    });
+    expect(nameOn(named.id)).toBe("Ece");
+
+    // So does who owes it by then.
+    const owed = sell();
+    const invoice = cut(owed.id, wrong.id);
+    place.call("billing.payment.correct", {
+      payment: place.detail(owed.id).payments[0]?.id,
+      tender: place.tender("credit"),
+      reason: "Veresiye yazılacaktı",
+    });
+    place.call("billing.invoice.cancel", { invoice });
+    expect(place.detail(owed.id)).toMatchObject({
+      owed: 200 * TL,
+      order: { contactName: "Deniz" },
+    });
+  });
+
   it("is not cancelled under its return invoice; a refund older than it needs none", () => {
     const place = venue();
     const firm = place.customer("Deniz");

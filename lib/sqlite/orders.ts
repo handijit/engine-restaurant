@@ -156,8 +156,17 @@ type Orders = {
       Pick<OrderRow, "contact_id" | "guests" | "note" | "status" | "waiter_id">
     >
   ) => void;
-  /** Says whose a paid order is, when nobody was written on it. */
-  readonly nameCustomer: (order: string, contact: string) => void;
+  /** Says whose a paid order is, when nobody was written on it: whom its invoice is written to. */
+  readonly nameCustomer: (
+    order: string,
+    contact: string,
+    invoice: string
+  ) => void;
+  /**
+   * Takes the customer an invoice brought off its order and the order's refunds, when the invoice
+   * is cancelled: not one who has a debt or stamps of them by then.
+   */
+  readonly unnameCustomer: (order: string, invoice: string) => void;
 };
 
 /** Where the line of the fee stands among the others. */
@@ -1352,9 +1361,35 @@ const createOrders = (
       const { version } = editable(id);
       orders.update(id, version, to);
     },
-    nameCustomer: (id, contact) => {
+    nameCustomer: (id, contact, invoice) => {
       const { contact_id: known, version } = orderOf(id);
-      if (known === null) orders.update(id, version, { contact_id: contact });
+      if (known === null)
+        orders.update(id, version, {
+          contact_id: contact,
+          named_by_invoice_id: invoice,
+        });
+    },
+    unnameCustomer: (id, invoice) => {
+      const order = orderOf(id);
+      if (order.named_by_invoice_id !== invoice) return;
+      const isBound =
+        db
+          .prepare(
+            `SELECT 1 FROM restaurant_order o
+              WHERE (o.id = ?1 OR o.refund_of_id = ?1) AND (
+                EXISTS (SELECT 1 FROM restaurant_payment y JOIN party_account a ON a.id = y.account_id
+                  WHERE y.order_id = o.id AND a.contact_id = ?2)
+                OR EXISTS (SELECT 1 FROM restaurant_stamp s
+                  WHERE s.order_id = o.id AND s.contact_id = ?2))`
+          )
+          .get(id, order.contact_id) !== undefined;
+      if (isBound) return;
+      const refunds = orders.list({ where: "refund_of_id = ?", params: [id] });
+      for (const row of [order, ...refunds])
+        orders.update(row.id, row.version, {
+          contact_id: null,
+          named_by_invoice_id: null,
+        });
     },
   };
 };

@@ -179,9 +179,10 @@ const articlesOf = ({
           <p>
             Fatura da aynı yerden hazırlanır: müşteriyi seçin, taslağı kontrol
             edin, “Faturayı kes” deyin. Yanlış kişiye kesilen faturayı açıp
-            “Faturayı iptal et” deyin; listede “İptal” yazısıyla kalır, sipariş
-            ve ödeme değişmez. Sonra siparişten doğru kişiye yeniden kesin. İade
-            faturası yalnız ürün geri alınınca kesilir.
+            “Faturayı iptal et” deyin; listede “İptal” yazısıyla kalır, ödeme
+            değişmez; müşteri siparişe bu faturayla yazıldıysa siparişten de
+            kalkar. Sonra siparişten doğru kişiye yeniden kesin. İade faturası
+            yalnız ürün geri alınınca kesilir.
           </p>
         </>
       ),

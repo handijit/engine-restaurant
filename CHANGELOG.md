@@ -61,6 +61,8 @@ All notable changes to this package are documented here. The format follows
 - An invoice cut to the wrong customer or by mistake is cancelled: it stays in the list as "İptal", the
   order, its payments and the stock stay as they are, and the order is invoiced again, to its customer or
   to another one while the debt stays with the order's. A return invoice is only for what came back.
+  A customer who came to an unnamed order with the invoice goes when it is cancelled, unless
+  they have a debt or stamps of the order by then.
 - No list, search or board reads the whole of a table that grows with the years (`watchScans`).
 - Paket servis: an order by phone with the customer's address, the zone found from the neighbourhood
   with its fee, least amount and minutes, a reason for an address outside every zone; given to a
