@@ -11,7 +11,7 @@ import type {
 import { SalesInvoicePage } from "@handijitcom/domain-commercial-document/react";
 import type { SalesInvoiceRow } from "@handijitcom/domain-commercial-document/react";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
-import { toast } from "@handijitcom/ui";
+import { ConfirmDialog, toast } from "@handijitcom/ui";
 import type { FC } from "react";
 import { useState } from "react";
 
@@ -25,6 +25,8 @@ type Invoice = SalesInvoiceRow & {
     readonly id: string;
     readonly no: number;
     readonly name: string;
+    readonly contactId: string | null;
+    readonly contactName: string | null;
   };
 };
 
@@ -35,6 +37,7 @@ const InvoicePage: FC<{ readonly id: string }> = ({ id }) => {
   // An act of the program's own (issued) draws the page anew.
   const [round, setRound] = useState(0);
   const [edited, setEdited] = useState<Invoice | null>(null);
+  const [cancelled, setCancelled] = useState<Invoice | null>(null);
   const act = async (work: () => Promise<void>): Promise<void> => {
     try {
       await work();
@@ -85,9 +88,14 @@ const InvoicePage: FC<{ readonly id: string }> = ({ id }) => {
               uuid: uuid ?? "",
             }),
         }}
-        origin={({ orderOf }) => ({
+        origin={({ contact, orderOf }) => ({
           label: term("order"),
-          value: `${orderOf.name}, no ${String(orderOf.no)}`,
+          value: [
+            `${orderOf.name}, no ${String(orderOf.no)}`,
+            ...(orderOf.contactId === null || orderOf.contactId === contact
+              ? []
+              : [`müşterisi ${orderOf.contactName ?? ""}`]),
+          ].join(" · "),
           onOpen: () => navigation.navigate({ view: "order", id: orderOf.id }),
         })}
         onOpenInvoice={(invoice) =>
@@ -95,7 +103,11 @@ const InvoicePage: FC<{ readonly id: string }> = ({ id }) => {
         }
         renderCollect={({ invoice, onClose, onDone }) => (
           <CollectFor
-            contact={{ id: invoice.contact, name: invoice.party_name ?? "" }}
+            // The debt stays with the order's customer, whoever the invoice is written to.
+            contact={{
+              id: invoice.orderOf.contactId ?? invoice.contact,
+              name: invoice.orderOf.contactName ?? invoice.party_name ?? "",
+            }}
             suggested={invoice.open_amount ?? 0}
             onClose={onClose}
             onCollected={onDone}
@@ -145,9 +157,43 @@ const InvoicePage: FC<{ readonly id: string }> = ({ id }) => {
                     }),
                 },
               ]
-            : []
+            : invoice.status === "cancelled"
+              ? []
+              : [
+                  {
+                    id: "cancel",
+                    label: "Faturayı iptal et",
+                    isWrite: true,
+                    isDanger: true,
+                    onSelect: () => setCancelled(invoice),
+                  },
+                ]
         }
       />
+      {cancelled === null ? null : (
+        <ConfirmDialog
+          isOpen
+          title="Fatura iptal edilsin mi?"
+          description={[
+            `${cancelled.number ?? ""} listede “İptal” yazısıyla kalır. Sipariş, ödeme ve stok değişmez; fatura siparişten yeniden kesilebilir.`,
+            ...((cancelled.e_document_number ?? "") === ""
+              ? []
+              : [
+                  `${cancelled.e_document_number ?? ""} numaralı e-belge burada iptal edilmez; kesildiği yerde ayrıca iptal edin.`,
+                ]),
+          ].join(" ")}
+          confirmLabel="Faturayı iptal et"
+          variant="destructive"
+          onClose={() => setCancelled(null)}
+          onConfirm={() =>
+            act(async () => {
+              await call("billing.invoice.cancel", { invoice: id });
+              toast.success("Fatura iptal edildi.");
+              setRound(round + 1);
+            }).finally(() => setCancelled(null))
+          }
+        />
+      )}
       {edited === null ? null : (
         <ProgramRecordDialog
           record="invoice"

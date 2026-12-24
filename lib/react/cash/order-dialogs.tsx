@@ -191,30 +191,34 @@ const CorrectDialog = ({
   );
 };
 
-/** Fatura hazırla for an order nobody was named on: whom it is written to. */
+/** Fatura hazırla: whom it is written to, the order's customer unless another is chosen. */
 const InvoiceDialog = ({
   onClose,
   onDrafted,
   order,
 }: {
-  readonly order: string;
+  readonly order: Pick<
+    OrderDetail["order"],
+    "contactId" | "contactName" | "id"
+  >;
   readonly onClose: () => void;
   readonly onDrafted: (invoice: string) => void;
 }): ReactElement => {
   const { call } = useEngine();
-  const [contact, setContact] = useState<string | null>(null);
+  const [contact, setContact] = useState(order.contactId);
+  const isOther = order.contactId !== null && contact !== order.contactId;
   return (
     <ActionDialog
       title="Fatura hazırla"
       description="Fatura müşterinin kartındaki ad, adres ve vergi bilgisiyle kesilir."
       submitLabel="Taslağı hazırla"
-      isDirty={contact !== null}
+      isDirty={contact !== order.contactId}
       fields={["contact"]}
       missing={contact === null ? "Müşteriyi seçin." : undefined}
       onClose={onClose}
       onSubmit={async () => {
         const { id } = await call<{ id: string }>("billing.invoice.draft", {
-          order,
+          order: order.id,
           contact,
         });
         onDrafted(id);
@@ -228,6 +232,9 @@ const InvoiceDialog = ({
             onChange={setContact}
             error={problem("contact")}
           />
+          {isOther && contact !== null && (
+            <Text>{`Siparişin borcu ve ödemesi ${order.contactName ?? ""} hesabında kalır.`}</Text>
+          )}
         </FormGridItem>
       )}
     </ActionDialog>

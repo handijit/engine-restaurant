@@ -99,6 +99,11 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
       .rows.find(({ cancelledAt }) => cancelledAt === null);
     return found === undefined ? null : documents.get(found.id);
   };
+  const isStanding = ({
+    cancelledAt,
+    finalizedAt,
+  }: Pick<CommercialDocument, "cancelledAt" | "finalizedAt">): boolean =>
+    finalizedAt !== null && cancelledAt === null;
   const needInvoice = (invoice: string): CommercialDocument => {
     const document = documents.get(invoice);
     if (
@@ -115,14 +120,14 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         contact: party.accounts.get(document.accountId as never)?.contactId,
         order: document.origin?.id,
         open_amount:
-          document.type === SALES_INVOICE && document.finalizedAt !== null
+          document.type === SALES_INVOICE && isStanding(document)
             ? Math.min(
                 payments.owed(document.origin?.id as string),
                 document.totals.payable
               )
             : null,
         lacks_e_document:
-          document.finalizedAt !== null && document.eDocumentNumber === null,
+          isStanding(document) && document.eDocumentNumber === null,
       }),
       filters: {
         "no-e-document": (row, value) =>
@@ -160,6 +165,15 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
     version,
   });
 
+  const refundsOf = (order: string): readonly string[] =>
+    (
+      db
+        .prepare(
+          `SELECT id FROM restaurant_order WHERE refund_of_id = ? AND deleted_at IS NULL
+            ORDER BY opened_at, id`
+        )
+        .all(order) as { id: string }[]
+    ).map((row) => row.id);
   const detail = (order: string): OrderDetail => {
     const view = orders.view(order);
     const { open } = days.state();
@@ -172,6 +186,15 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
       order,
       view.refundOf === null ? SALES_INVOICE : SALES_RETURN
     );
+    /** Whether an invoice stands that what came back is still written on. */
+    const isOnInvoice = (sale: string): boolean => {
+      const cut = invoiceOf(sale, SALES_INVOICE);
+      return (
+        cut !== null &&
+        cut.finalizedAt !== null &&
+        (view.closedAt as string) >= cut.createdAt
+      );
+    };
     const briefOf = (each: string) => {
       const { date, id: of, name, total } = orders.view(each);
       return { id: of, name, date, total };
@@ -182,22 +205,13 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
       isOfToday: open?.id === businessDay,
       owed: payments.owed(order),
       returnable: orders.returnable(order),
-      refunds: (
-        db
-          .prepare(
-            `SELECT id FROM restaurant_order WHERE refund_of_id = ? AND deleted_at IS NULL
-              ORDER BY opened_at, id`
-          )
-          .all(order) as { id: string }[]
-      ).map((row) => briefOf(row.id)),
+      refunds: refundsOf(order).map(briefOf),
       original:
         view.refundOf === null
           ? null
           : {
               ...briefOf(view.refundOf),
-              hasInvoice:
-                (invoiceOf(view.refundOf, SALES_INVOICE)?.finalizedAt ??
-                  null) !== null,
+              hasInvoice: isOnInvoice(view.refundOf),
             },
       invoice:
         invoice === null
@@ -354,12 +368,13 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
       }),
 
       "billing.invoice.draft": operation({
-        // `contact`: whom it is written to, of an order nobody was named on.
+        // `contact`: whom it is written to, when not the order's customer.
         input: z.object({ order: id, contact: id.optional() }),
         undo: "Fatura taslağı hazırlandı",
         run: ({ contact, order }) => {
           if (contact !== undefined) {
             payments.accountOf(contact);
+            // Of an order nobody was named on; a named one keeps its customer, the debt and the payments.
             orders.nameCustomer(order, contact);
           }
           const view = orders.view(order);
@@ -368,7 +383,8 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
               "WRONG_STATUS",
               "Fatura, ödemesi alınmış hesaptan kesilir."
             );
-          if (view.contactId === null)
+          const recipient = contact ?? view.contactId;
+          if (recipient === null)
             throw restaurantError(
               "WRONG_STATUS",
               "Fatura müşteri kartına kesilir; önce müşteriyi seçin.",
@@ -389,7 +405,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
             documents.createDraft({
               type: SALES_INVOICE,
               date: clock.today(),
-              accountId: payments.accountOf(view.contactId),
+              accountId: payments.accountOf(recipient),
               origin: { type: ORDER_SOURCE, id: order },
               pricesIncludeVat: true,
               lines,
@@ -466,13 +482,52 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
           return { id: issued.id, number: issued.number };
         },
       }),
+      // Cut to the wrong customer or by mistake: the order, its payments and the stock stay as they are.
+      "billing.invoice.cancel": operation({
+        input: z.object({ invoice: id }),
+        write: true,
+        run: ({ invoice }) => {
+          const document = needInvoice(invoice);
+          if (document.finalizedAt === null)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Bu fatura henüz kesilmedi; taslağı silin."
+            );
+          if (document.cancelledAt !== null)
+            throw restaurantError("CONFLICT", "Bu fatura zaten iptal edilmiş.");
+          const hasReturn =
+            document.type === SALES_INVOICE &&
+            refundsOf(document.origin?.id as string).some(
+              (refund) => invoiceOf(refund, SALES_RETURN) !== null
+            );
+          if (hasReturn)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Bu faturanın iade faturası var; önce onu iptal edin ya da taslağını silin."
+            );
+          const today = clock.today();
+          const { id: cancelled, number } = documents.cancel(invoice, {
+            reason: "Fatura iptal edildi",
+            // An invoice dated ahead is taken back on its own day.
+            date: document.date > today ? document.date : today,
+          });
+          return { id: cancelled, number };
+        },
+      }),
       "billing.invoice.detail": operation({
         input: z.object({ invoice: id }),
         run: ({ invoice }) => {
           const { origin } = needInvoice(invoice);
-          const { id: order, name, no } = orders.view(origin?.id as string);
+          const {
+            contactId,
+            contactName,
+            id: order,
+            name,
+            no,
+          } = orders.view(origin?.id as string);
           return {
-            order: { id: order, no, name },
+            // The debt is of the order's customer, whoever the invoice is written to.
+            order: { id: order, no, name, contactId, contactName },
             related: invoices.related(invoice),
           };
         },

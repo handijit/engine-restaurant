@@ -201,6 +201,19 @@ it("puts a payment right, gives a dish back and cuts the invoice of a paid order
   await screen.findByText("Fatura kesildi.");
   expect(venue.rows("billing.invoice")[0]).toMatchObject({ payable: 30_000 });
 
+  await menu("Faturayı iptal et");
+  await press("Faturayı iptal et");
+  await screen.findByText("Fatura iptal edildi.");
+  expect(venue.rows("billing.invoice")[0]).toMatchObject({
+    status: "cancelled",
+  });
+  fireEvent.click(screen.getByRole("link", { name: "Kasa" }));
+  fireEvent.click(await screen.findByText("Sipariş 1"));
+  await menu("Fatura hazırla");
+  await press("Taslağı hazırla");
+  await click("Faturayı kes");
+  await screen.findByText("Fatura kesildi.");
+
   fireEvent.click(screen.getByRole("link", { name: "Kasa" }));
   fireEvent.click(await screen.findByText("Sipariş 1"));
   await menu("İade et");

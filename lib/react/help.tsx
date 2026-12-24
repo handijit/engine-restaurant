@@ -178,11 +178,14 @@ const articlesOf = ({
           </p>
           <p>
             Fatura da aynı yerden hazırlanır: müşteriyi seçin, taslağı kontrol
-            edin, “Faturayı kes” deyin.
+            edin, “Faturayı kes” deyin. Yanlış kişiye kesilen faturayı açıp
+            “Faturayı iptal et” deyin; listede “İptal” yazısıyla kalır, sipariş
+            ve ödeme değişmez. Sonra siparişten doğru kişiye yeniden kesin. İade
+            faturası yalnız ürün geri alınınca kesilir.
           </p>
         </>
       ),
-      keywords: ["iade", "düzelt", "yanlış", "fatura", "ödeme türü"],
+      keywords: ["iade", "düzelt", "yanlış", "fatura", "iptal", "ödeme türü"],
       screens: ["cash", "order", "invoice"],
       route: { view: "cash" },
     },

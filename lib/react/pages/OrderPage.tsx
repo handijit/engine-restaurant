@@ -293,12 +293,10 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
   const close = (): void => setDialog(null);
   const toInvoice = (to: string): void =>
     navigation.navigate({ view: "invoice", id: to });
-  const draft = async (channel: string): Promise<void> => {
-    if (channel === "billing.invoice.draft" && order.contactId === null) {
-      setDialog({ kind: "invoice" });
-      return;
-    }
-    const made = await run<{ id: string }>(channel, { order: id });
+  const draftReturn = async (): Promise<void> => {
+    const made = await run<{ id: string }>("billing.invoice.return", {
+      order: id,
+    });
     if (made !== undefined) toInvoice(made.id);
   };
   const returnsInvoice = original?.hasInvoice === true && invoice === null;
@@ -317,7 +315,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
               id: "invoice",
               label: "Fatura hazırla",
               isWrite: true,
-              onSelect: () => void draft("billing.invoice.draft"),
+              onSelect: () => setDialog({ kind: "invoice" }),
             },
           ]
         : returnsInvoice
@@ -326,7 +324,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
                 id: "invoice",
                 label: "İade faturası hazırla",
                 isWrite: true,
-                onSelect: () => void draft("billing.invoice.return"),
+                onSelect: () => void draftReturn(),
               },
             ]
           : [];
@@ -457,7 +455,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
         />
       )}
       {dialog?.kind === "invoice" && (
-        <InvoiceDialog order={id} onClose={close} onDrafted={toInvoice} />
+        <InvoiceDialog order={order} onClose={close} onDrafted={toInvoice} />
       )}
       {dialog?.kind === "collect" && order.contactId !== null && (
         <CollectFor

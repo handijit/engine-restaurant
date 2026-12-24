@@ -257,10 +257,15 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
     data: (id, company) => {
       const document = documentOf(id);
       const { payable } = document.totals;
+      // Written to somebody else than the order's customer, it says nothing of an account.
+      const { contactId } = orders.view(document.origin?.id as string);
+      const isOfCustomer =
+        contactId !== null &&
+        payments.accountOf(contactId) === document.accountId;
       return {
         ...commercialDocumentPrintData(document, { company }),
         account:
-          document.type === "sales_invoice"
+          document.type === "sales_invoice" && isOfCustomer
             ? lineOf(
                 document.accountId as string,
                 payable,

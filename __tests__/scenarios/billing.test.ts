@@ -753,6 +753,123 @@ describe("The invoice", () => {
       }).html
     ).toContain("Yıldız İnşaat");
   });
+
+  it("is cancelled alone and written again to the right customer; the debt stays with the order's", () => {
+    const place = venue();
+    const [wrong, right] = [place.customer("Deniz"), place.customer("Ece")];
+    const order = place.order(["Köfte", 100 * TL, 2]);
+    place.pay(
+      order.id,
+      [{ tender: place.tender("credit"), amount: 200 * TL }],
+      { contactId: wrong.id }
+    );
+    const cut = (contact?: string): string => {
+      const { id, version } = place.call<AnyRow>("billing.invoice.draft", {
+        order: order.id,
+        contact,
+      });
+      place.call("billing.invoice.issue", { invoice: id, version });
+      return id as string;
+    };
+    const paper = (invoice: string): string =>
+      place.call<{ html: string }>("outputs.render", {
+        output: "invoice",
+        record: invoice,
+      }).html;
+    const draft = place.call<AnyRow>("billing.invoice.draft", {
+      order: order.id,
+    });
+    expect(
+      place.refused("billing.invoice.cancel", { invoice: draft.id })
+    ).toMatch(/taslağı silin/);
+    place.call("billing.invoice:remove", {
+      id: draft.id,
+      version: draft.version,
+    });
+
+    const first = cut();
+    const before = place.detail(order.id);
+    place.call("billing.invoice.cancel", { invoice: first });
+    expect(place.detail(order.id)).toEqual({ ...before, invoice: null });
+    expect(place.refusal("billing.invoice.cancel", { invoice: first })).toBe(
+      "CONFLICT"
+    );
+    expect(paper(first)).toContain("İPTAL");
+
+    const second = cut(right.id as string);
+    expect(
+      place
+        .rows("billing.invoice")
+        .map(({ id, open_amount, party_name, status }) => ({
+          id,
+          open_amount,
+          party_name,
+          status,
+        }))
+    ).toEqual(
+      expect.arrayContaining([
+        {
+          id: first,
+          open_amount: null,
+          party_name: "Deniz",
+          status: "cancelled",
+        },
+        expect.objectContaining({
+          id: second,
+          open_amount: 200 * TL,
+          party_name: "Ece",
+        }),
+      ])
+    );
+    expect(
+      place.rows("billing.invoice", { filters: { "no-e-document": true } })
+    ).toHaveLength(1);
+    // The order and its debt are still the first customer's; the paper says nothing of an account.
+    expect(place.detail(order.id)).toMatchObject({
+      owed: 200 * TL,
+      order: { contactName: "Deniz" },
+    });
+    expect(
+      place.call("billing.invoice.detail", { invoice: second })
+    ).toMatchObject({ order: { contactId: wrong.id, contactName: "Deniz" } });
+    expect(paper(first)).toContain("Toplam borcunuz");
+    expect(paper(second)).not.toContain("Toplam borcunuz");
+  });
+
+  it("is not cancelled under its return invoice; a refund older than it needs none", () => {
+    const place = venue();
+    const firm = place.customer("Deniz");
+    const order = place.order(["Köfte", 100 * TL, 2]);
+    place.pay(order.id, [{ tender: place.tender("cash"), amount: 200 * TL }], {
+      contactId: firm.id,
+    });
+    const issue = (channel: string, of: string): string => {
+      const { id, version } = place.call<AnyRow>(channel, { order: of });
+      place.call("billing.invoice.issue", { invoice: id, version });
+      return id as string;
+    };
+    const invoice = issue("billing.invoice.draft", order.id);
+    const { id: back } = place.call<{ id: string }>("billing.refund", {
+      order: order.id,
+      lines: [{ line: order.lines[0]?.id, qty: 10_000 }],
+      tender: place.tender("cash"),
+      reason: { reasonId: place.reason("refund") },
+    });
+    expect(place.detail(back).original).toMatchObject({ hasInvoice: true });
+    const returned = issue("billing.invoice.return", back);
+    expect(place.refused("billing.invoice.cancel", { invoice })).toMatch(
+      /iade faturası var/
+    );
+    place.call("billing.invoice.cancel", { invoice: returned });
+    place.call("billing.invoice.cancel", { invoice });
+    expect(place.detail(back).original).toMatchObject({ hasInvoice: false });
+    // What is left of the order is invoiced, so the older refund has nothing to be written on.
+    const again = issue("billing.invoice.draft", order.id);
+    expect(
+      place.rows("billing.invoice").find(({ id }) => id === again)
+    ).toMatchObject({ payable: 100 * TL });
+    expect(place.detail(back).original).toMatchObject({ hasInvoice: false });
+  });
 });
 
 describe("The till", () => {

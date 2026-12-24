@@ -58,6 +58,9 @@ All notable changes to this package are documented here. The format follows
   put right while its day is open, a refund written on the open day with the old day left as it is.
 - Müşteriler: accounts, debts with their day, statement, collection, two cards made one; invoices and
   return invoices with the e-document file, numbered under their own series.
+- An invoice cut to the wrong customer or by mistake is cancelled: it stays in the list as "İptal", the
+  order, its payments and the stock stay as they are, and the order is invoiced again, to its customer or
+  to another one while the debt stays with the order's. A return invoice is only for what came back.
 - Paket servis: an order by phone with the customer's address, the zone found from the neighbourhood
   with its fee, least amount and minutes, a reason for an address outside every zone; given to a
   courier with others, delivered with its payment, or come back; the address slip, and one the
