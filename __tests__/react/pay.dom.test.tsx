@@ -345,5 +345,9 @@ it("makes two cards one and takes it back from the menu of the one that stayed",
   await screen.findByText(/Ayşe Yılmz yeniden açılır/);
   await press("Birleştirmeyi geri al");
   await screen.findByText(/Birleştirme geri alındı, Ayşe Yılmz/);
+  // The message of the merge offers nothing any more.
+  await waitFor(() =>
+    expect(screen.queryByText("İki kayıt birleştirildi.")).toBeNull()
+  );
   expect(venue.rows("party.contact")).toHaveLength(2);
 });

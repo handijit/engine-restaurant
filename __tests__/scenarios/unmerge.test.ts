@@ -205,6 +205,35 @@ describe("A merge taken back", () => {
     expect(rowsOf(both)).toEqual(rows);
   });
 
+  // The look for whom to call writes a task of the reservation, which names no card.
+  it("is not stopped by a call looked for or made meanwhile: it goes with its reservation", () => {
+    const place = guests("restaurant");
+    const kept = () =>
+      place
+        .call<{ rows: readonly ReservationView[] }>("reservations.list", {})
+        .rows.map(({ contact, id, isToCall }) => ({ contact, id, isToCall }));
+    const theirs = () => kept().find(({ contact }) => contact === "Deniz K.");
+    const booked = theirs();
+    place.merge(place.keep, place.gone);
+    place.at("2026-12-24T16:30");
+    expect(place.call("reservations.calls.scan", {})).toMatchObject({
+      opened: 1,
+    });
+    const unmerge = () =>
+      place.call("party.duplicates.unmerge", { merge: place.gone });
+    unmerge();
+    expect(theirs()).toEqual({ ...booked, isToCall: true });
+
+    place.merge(place.keep, place.gone);
+    place.call("reservations.called", { id: booked?.id });
+    unmerge();
+    expect(theirs()).toEqual({ ...booked, isToCall: false });
+    // Whoever was called is not looked for again.
+    expect(place.call("reservations.calls.scan", {})).toMatchObject({
+      opened: 0,
+    });
+  });
+
   it("is refused, with the reason, once something is written for the one that stayed", () => {
     const place = guests("restaurant");
     place.merge(place.keep, place.gone);
