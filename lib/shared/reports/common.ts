@@ -52,8 +52,11 @@ const LINE_TOTAL =
   "CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END";
 /** The same without its VAT. */
 const LINE_NET = `CAST(ROUND((${LINE_TOTAL}) * 10000.0 / (10000 + l.tax_rate)) AS INTEGER)`;
-/** Paid orders `o` of the day `b`; what gives a part back is an order of its own day. */
-const PAID_ORDERS = `restaurant_order o JOIN restaurant_business_day b ON b.id = o.business_day_id
+/**
+ * Paid orders `o` of the day `b`; what gives a part back is an order of its own day. The days come
+ * first (`CROSS JOIN` keeps the order it is written in): a report reads its period, not every year.
+ */
+const PAID_ORDERS = `restaurant_business_day b CROSS JOIN restaurant_order o ON o.business_day_id = b.id
   AND o.status = 'paid' AND o.deleted_at IS NULL`;
 const LIVE_LINES =
   "restaurant_order_line l ON l.order_id = o.id AND l.deleted_at IS NULL";

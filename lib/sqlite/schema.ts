@@ -68,6 +68,12 @@ const whenSet = (...columns: readonly string[]): readonly string[] =>
       `CREATE INDEX $_${name}_idx ON $ (${name}) WHERE ${name} IS NOT NULL`
   );
 
+/**
+ * An order that is not closed. Asked by its status, which has an index: `closed_at IS NULL` says the
+ * same and reads the orders of every year.
+ */
+const IS_OPEN = "status IN ('open', 'bill_requested')";
+
 /** Section 3.1's tables in its order, by the module that writes them. */
 const TABLES = {
   // core
@@ -418,7 +424,11 @@ const TABLES = {
       at: instant,
     },
     index: [["order_id"], ["business_day_id"]],
-    raw: whenSet("reverses_id", "account_id"),
+    raw: [
+      ...whenSet("reverses_id", "account_id"),
+      // What the staff still wait for is summed over every year the place has been open.
+      "CREATE INDEX $_tip_idx ON $ (tip) WHERE tip <> 0",
+    ],
   },
   bill: {
     class: "ledger",
@@ -699,7 +709,8 @@ const TABLES = {
       is_recorded: flag(true),
       at: instant,
     },
-    index: [["order_line_id"], ["material_id"], ["business_day_id"]],
+    // The cost beside the line: a report of the dishes asks it of every line sold.
+    index: [["order_line_id", "cost"], ["material_id"], ["business_day_id"]],
   },
   // loyalty
   stamp_rule: {
@@ -751,6 +762,7 @@ const {
 const SETTING_TABLE = RESTAURANT_TABLE.setting;
 
 export {
+  IS_OPEN,
   ENGINE,
   RESTAURANT_SCHEMA_V1_SQL,
   RESTAURANT_TABLE,

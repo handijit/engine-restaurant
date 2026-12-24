@@ -3,6 +3,8 @@ import type { DataContext, SqlValue } from "@handijitcom/data/sqlite";
 import { orderName } from "@handijitcom/engine-restaurant";
 import type { OrderRowView } from "@handijitcom/engine-restaurant";
 
+import { IS_OPEN } from "./schema";
+
 type OrderQuery = {
   readonly search?: string | undefined;
   readonly businessDay?: string | undefined;
@@ -20,7 +22,7 @@ type OrderList = (query: OrderQuery) => {
 };
 
 const STATUS_SQL: Readonly<Record<string, string>> = {
-  open: "o.closed_at IS NULL",
+  open: `o.${IS_OPEN}`,
   paid: "o.status = 'paid' AND o.refund_of_id IS NULL",
   refund: "o.refund_of_id IS NOT NULL",
   cancelled: "o.status = 'cancelled'",

@@ -21,7 +21,7 @@ import type {
 } from "@handijitcom/engine-restaurant";
 
 import { createDeliveryList } from "./delivery-list";
-import { RESTAURANT_TABLE } from "./schema";
+import { IS_OPEN, RESTAURANT_TABLE } from "./schema";
 import { TILL_KINDS } from "./services";
 import type { RestaurantWorld } from "./world";
 
@@ -154,7 +154,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
       .prepare(
         `SELECT COUNT(*) AS count, COALESCE(SUM((SELECT SUM(${LINE_TOTAL}) FROM restaurant_order_line l
             WHERE l.order_id = o.id AND l.deleted_at IS NULL)), 0) AS amount
-          FROM restaurant_order o WHERE o.closed_at IS NULL AND o.deleted_at IS NULL
+          FROM restaurant_order o WHERE o.${IS_OPEN} AND o.deleted_at IS NULL
             AND NOT EXISTS (SELECT 1 FROM restaurant_delivery d WHERE d.order_id = o.id
               AND d.status IN ('waiting', 'on_the_way') AND d.deleted_at IS NULL)`
       )

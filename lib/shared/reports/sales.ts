@@ -80,9 +80,8 @@ const payments = defineReport({
   keywords: "nakit kart yemek kartı veresiye havale bahşiş",
   source: `SELECT y.id AS id, b.business_date AS day, t.name AS tender, o.no AS number,
       y.amount AS amount, y.tip AS tip, y.amount + y.tip AS total
-    FROM restaurant_payment y JOIN restaurant_tender t ON t.id = y.tender_id
-    JOIN restaurant_order o ON o.id = y.order_id
-    JOIN restaurant_business_day b ON b.id = y.business_day_id`,
+    FROM restaurant_business_day b CROSS JOIN restaurant_payment y ON y.business_day_id = b.id
+    JOIN restaurant_tender t ON t.id = y.tender_id JOIN restaurant_order o ON o.id = y.order_id`,
   rowKey: "id",
   columns: [
     reportColumn.day("day", "Gün"),

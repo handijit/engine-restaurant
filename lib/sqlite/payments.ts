@@ -312,7 +312,7 @@ const createPayments = (
   const tipsLeft = (tip: number): void => {
     const { left } = db
       .prepare(
-        `SELECT (SELECT COALESCE(SUM(tip), 0) FROM restaurant_payment)
+        `SELECT (SELECT COALESCE(SUM(tip), 0) FROM restaurant_payment WHERE tip <> 0)
           - (SELECT COALESCE(SUM(amount), 0) FROM restaurant_tip_share) AS left`
       )
       .get() as { left: number };

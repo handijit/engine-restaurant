@@ -15,6 +15,7 @@ import type {
 import { z } from "zod";
 
 import { destination, nothing } from "../input";
+import { IS_OPEN } from "../schema";
 import type { RestaurantWorld } from "../world";
 
 const id = z.string().min(1);
@@ -96,7 +97,7 @@ const ordersModule = ({
         (
           data.db
             .prepare(
-              `SELECT id FROM restaurant_order WHERE closed_at IS NULL AND deleted_at IS NULL
+              `SELECT id FROM restaurant_order WHERE ${IS_OPEN} AND deleted_at IS NULL
                 AND kind IN ('counter','takeaway') ORDER BY opened_at, id`
             )
             .all() as { id: string }[]

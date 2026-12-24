@@ -61,7 +61,7 @@ const createTips = (
     (
       db
         .prepare(
-          `SELECT (SELECT COALESCE(SUM(tip), 0) FROM restaurant_payment)
+          `SELECT (SELECT COALESCE(SUM(tip), 0) FROM restaurant_payment WHERE tip <> 0)
             - (SELECT COALESCE(SUM(amount), 0) FROM restaurant_tip_share) AS waiting`
         )
         .get() as { waiting: number }

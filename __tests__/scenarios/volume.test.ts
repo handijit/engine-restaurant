@@ -128,6 +128,23 @@ it.runIf(process.env["VOLUME"] === "1")(
           opened_at: at(0),
           closed_at: at(780),
         });
+        // The card's company pays a day in one sum, less its commission: two rows of one group.
+        const payout = back > 3 ? `payout-${date}` : null;
+        if (payout !== null)
+          for (const [kind, share] of [
+            ["pos_settlement", 0.98],
+            ["commission", 0.02],
+          ] as const)
+            write.movement({
+              date: addDays(date, 1),
+              kind,
+              amount: -Math.round(order.due * ORDERS * share),
+              amount_base: -Math.round(order.due * ORDERS * share),
+              method: null,
+              group_id: payout,
+              source_type: null,
+              source_id: null,
+            });
         for (let no = 1; no <= ORDERS; no += 1) {
           const time = at(Math.floor((no * 720) / ORDERS));
           const own = write.order({
@@ -161,7 +178,7 @@ it.runIf(process.env["VOLUME"] === "1")(
               date,
               source_id: own,
               // What the card's company has paid since.
-              settlement_id: back > 3 ? "bank" : null,
+              settlement_id: payout,
             }),
             at: time,
           });

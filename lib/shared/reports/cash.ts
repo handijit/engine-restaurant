@@ -44,6 +44,10 @@ const dayEnds = defineReport({
   sort: { key: "day", direction: "desc" },
 });
 
+/** What a payout took out of the account of the card's movement `m`. */
+const PAYOUT = `treasury_movement x WHERE x.group_id = m.settlement_id AND x.account_id = m.account_id
+  AND x.kind IN ('pos_settlement', 'commission') AND x.reversed_by IS NULL AND x.reversal_of IS NULL`;
+
 /** What the cards' companies took, and what they still owe (R11). */
 const claims = defineReport({
   id: "card-claims",
@@ -52,17 +56,17 @@ const claims = defineReport({
   description:
     "Kartla ve yemek kartıyla alınan ödemeler; yatanın kesilen, bekleyenin beklenen komisyonu.",
   keywords: "banka pos yemek kartı multinet sodexo ticket komisyon",
-  // A payout's commission is shared out over the payments it came for.
+  // A payout's commission is shared out over the payments it came for: what left the card's account
+  // in it, the net and the commission, is what they were together.
   source: `SELECT id, day, tender, status, status_name, amount, commission, amount - commission AS net, paid_on
-    FROM (SELECT m.id AS id, m.date AS day, a.name AS tender, m.amount AS amount, x.date AS paid_on,
+    FROM (SELECT m.id AS id, m.date AS day, a.name AS tender, m.amount AS amount,
         CASE WHEN m.settlement_id IS NULL THEN 'waiting' ELSE 'paid' END AS status,
         CASE WHEN m.settlement_id IS NULL THEN 'Bekliyor' ELSE 'Yattı' END AS status_name,
+        (SELECT MAX(x.date) FROM ${PAYOUT}) AS paid_on,
         CAST(ROUND(CASE WHEN m.settlement_id IS NULL THEN m.amount * COALESCE(a.commission_ppm, 0) / 1000000.0
-          ELSE m.amount * 1.0 * COALESCE(x.commission, 0) / SUM(m.amount) OVER (PARTITION BY m.settlement_id) END) AS INTEGER) AS commission
-      FROM treasury_movement m JOIN treasury_account a ON a.id = m.account_id
-      LEFT JOIN (SELECT group_id, MAX(date) AS date, SUM(CASE kind WHEN 'commission' THEN -amount ELSE 0 END) AS commission
-        FROM treasury_movement WHERE kind IN ('pos_settlement', 'commission') AND reversed_by IS NULL AND reversal_of IS NULL
-        GROUP BY group_id) x ON x.group_id = m.settlement_id
+          ELSE COALESCE((SELECT m.amount * 1.0 * SUM(CASE x.kind WHEN 'commission' THEN x.amount ELSE 0 END) / SUM(x.amount)
+            FROM ${PAYOUT}), 0) END) AS INTEGER) AS commission
+      FROM treasury_account a CROSS JOIN treasury_movement m ON m.account_id = a.id
       WHERE a.kind = 'pos' AND a.owner_type = 'restaurant.tender' AND m.method = 'card' AND m.amount > 0
         AND m.reversed_by IS NULL AND m.reversal_of IS NULL)`,
   rowKey: "id",
