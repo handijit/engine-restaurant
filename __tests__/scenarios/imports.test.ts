@@ -136,3 +136,48 @@ describe("customers from a spreadsheet", () => {
     expect(other.rows("party.contact")).toHaveLength(1);
   });
 });
+
+it("brings every kind in over the sample, each with what its row names", () => {
+  const place = larder();
+  place.call("sample.load");
+  const kinds: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    "catalog.group": { name: "Kahvaltılar", station: "Mutfak" },
+    "catalog.product": {
+      name: "Acılı şalgam",
+      group: "Soğuk içecekler",
+      price: "55,00",
+    },
+    "inventory.material": {
+      name: "Arnavut biberi",
+      unit: "kg",
+      critical: "2",
+      purchase_price: "45,50",
+      warehouse: "Soğuk oda",
+      opening: "3,5",
+    },
+    "recipes.recipe": {
+      product: "Acılı şalgam",
+      yield: "1",
+      lines: "Arnavut biberi | 0,02 | 5",
+    },
+    "floor.table": { hall: "Bahçe", name: "Çardak 1", capacity: "8" },
+    "staff.employee": { name: "Tülay Er", duty: "Garson" },
+    "party.contact": { name: "Aylin Doğru", phone: "0532 555 10 01" },
+  };
+  for (const [record, row] of Object.entries(kinds)) {
+    const asked = file(
+      Object.fromEntries(Object.keys(row).map((field, at) => [field, at])),
+      [Object.values(row)]
+    );
+    expect([record, preview(place, record, asked)]).toEqual([
+      record,
+      [["create"]],
+    ]);
+    commit(place, record, asked);
+  }
+  expect(
+    place
+      .rows("inventory.material", { search: "Arnavut" })
+      .map(({ stock, value }) => [stock, value])
+  ).toEqual([[35_000, 15_925]]);
+});

@@ -121,19 +121,20 @@ const warehouseRecord = ({
   const holds = data.db.prepare(
     "SELECT 1 FROM stock_summary WHERE warehouse_id = ? AND quantity <> 0"
   );
+  const byName = (name: string): readonly string[] =>
+    stock.warehouses
+      .list()
+      .filter((one) => uniqueKey(one.name) === uniqueKey(name))
+      .map(({ id }) => id);
   return {
     get,
     list,
+    // An imported material names its depot.
+    find: (_field, value) => byName(value),
     save: ({ id: warehouse, values }, previous) => {
       const value = fieldOf(values, previous);
       const name = value("name") as string;
-      const taken = stock.warehouses
-        .list()
-        .some(
-          (one) =>
-            one.id !== warehouse && uniqueKey(one.name) === uniqueKey(name)
-        );
-      if (taken)
+      if (byName(name).some((one) => one !== warehouse))
         throw restaurantError("CONFLICT", "Bu adla bir depo var.", "name");
       const active = value("active");
       if (warehouse !== null && active === false) {
