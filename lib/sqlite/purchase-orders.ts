@@ -1,12 +1,18 @@
 import type { DataContext } from "@handijitcom/data/sqlite";
-import type { Pct2, Price4, Qty4 } from "@handijitcom/decimal";
 import type {
   CommercialDocument,
   DocumentSummary,
+  VatCorrection,
 } from "@handijitcom/domain-commercial-document";
 import type { CompanyClock } from "@handijitcom/engine-kit/sqlite";
-import { ONE, restaurantError } from "@handijitcom/engine-restaurant";
+import {
+  ONE,
+  purchaseLine,
+  purchaseTaxes,
+  restaurantError,
+} from "@handijitcom/engine-restaurant";
 import type {
+  PurchaseCorrection,
   PurchaseOrderDetail,
   PurchaseOrderRow,
   PurchaseStatus,
@@ -19,8 +25,6 @@ import { needBought } from "./stockroom";
 import type { Material, Stockroom } from "./stockroom";
 
 const TYPE = "purchase_order";
-/** A line without VAT needs its reason; the supplier's own invoice does not say it apart. */
-const NO_VAT_REASON = "351";
 
 /** What the line was ordered in, kept with it. */
 type Ordered = {
@@ -33,6 +37,7 @@ type Asked = {
   readonly supplier: string;
   readonly deliveryDate: string | null;
   readonly note: string;
+  readonly vatCorrections: readonly PurchaseCorrection[];
   readonly lines: readonly {
     readonly material: string;
     readonly pack: string | null;
@@ -160,7 +165,7 @@ const createPurchaseOrders = (
 
   const save: PurchaseOrders["save"] = (
     draft,
-    { deliveryDate, lines, note, supplier }
+    { deliveryDate, lines, note, supplier, vatCorrections }
   ) => {
     const today = clock.today();
     if (deliveryDate !== null && deliveryDate < today)
@@ -174,6 +179,7 @@ const createPurchaseOrders = (
       deliveryDate,
       accountId: payments.accountOf(supplier),
       note: note === "" ? null : note,
+      vatCorrections: vatCorrections as readonly VatCorrection[],
       lines: lines.map(({ material: id, pack, qty, unitPrice, vatRate }) => {
         const material = stockroom.material(id, "lines");
         needBought(material, "lines");
@@ -185,10 +191,7 @@ const createPurchaseOrders = (
         return {
           item: { type: "product.variant", id: material.variant },
           description: material.name,
-          quantity: qty as Qty4,
-          unitPrice: unitPrice as Price4,
-          vatRate: vatRate as Pct2,
-          exemptionCode: vatRate === 0 ? NO_VAT_REASON : null,
+          ...purchaseLine({ qty, unitPrice, vatRate }),
           priceBasis: ordered,
         };
       }),
@@ -216,6 +219,7 @@ const createPurchaseOrders = (
           supplier,
           deliveryDate: null,
           note: "",
+          vatCorrections: [],
           lines: rows
             .filter((row) => row.supplier === supplier)
             .map(({ material, qty }) => {
@@ -290,7 +294,8 @@ const createPurchaseOrders = (
         supplier,
         note: order.note ?? "",
         subtotal: order.totals.subtotal,
-        vat: order.totals.vatTotal,
+        taxes: purchaseTaxes(order.taxes),
+        vatCorrections: order.vatCorrections,
         total: order.totals.payable,
         cancelReason: order.cancelReason,
         lines: order.lines.map((line) => {

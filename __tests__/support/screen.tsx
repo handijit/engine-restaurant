@@ -212,6 +212,13 @@ const submit = async (name: string): Promise<void> => {
       throw new Error(`“${name}” left its dialog open.`);
   });
 };
+/** Opens a cell by its column and what it shows, and takes what is typed in it with Enter. */
+const type = async (name: RegExp, value: string): Promise<void> => {
+  await click(name);
+  const box = document.activeElement as HTMLElement;
+  fireEvent.change(box, { target: { value } });
+  fireEvent.keyDown(box, { key: "Enter" });
+};
 const choose = async (
   box: string | RegExp,
   option: string | RegExp
@@ -223,4 +230,4 @@ const tab = async (name: string | RegExp): Promise<void> => {
   fireEvent.click(await screen.findByRole("tab", { name }));
 };
 
-export { choose, click, fill, openProgram, submit, tab, takeBack };
+export { choose, click, fill, openProgram, submit, tab, takeBack, type };

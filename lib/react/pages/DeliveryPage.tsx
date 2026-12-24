@@ -33,6 +33,7 @@ import type { DeliveryTab, Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
 import { useRepeat } from "../use-repeat";
+import { readOnly } from "../parts/cells";
 
 /** How often the orders are read again: the kitchen marks them ready meanwhile. */
 const EVERY_SECONDS = 20;
@@ -87,7 +88,7 @@ const Zones = (): ReactElement => (
             .join(", "),
       },
       {
-        key: "min",
+        key: "min_order",
         label: "En az tutar",
         isMoney: true,
         render: ({ min_order }) =>
@@ -100,7 +101,7 @@ const Zones = (): ReactElement => (
         render: ({ fee }) => (fee === 0 ? "Ücretsiz" : moneyText(fee)),
       },
       {
-        key: "eta",
+        key: "eta_min",
         label: "Süre",
         render: ({ eta_min }) =>
           eta_min === null ? "–" : `${String(eta_min)} dk`,
@@ -193,7 +194,7 @@ const Packets = ({
           onRowActivate={({ orderId }) =>
             navigation.navigate({ view: "packet", id: orderId })
           }
-          columns={[
+          columns={readOnly("page", [
             {
               key: "no",
               label: "No",
@@ -285,7 +286,7 @@ const Packets = ({
                 );
               },
             },
-          ]}
+          ])}
         />
       </ListPage>
       {actions.dialog}

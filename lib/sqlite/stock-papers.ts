@@ -154,6 +154,7 @@ const registerStockPapers = (world: RestaurantWorld): void => {
         company,
         ...order,
         number,
+        vat: order.total - order.subtotal,
         lines: lines.map(({ amount, name, qty, unit, unitPrice, vatRate }) => ({
           name,
           qty: qtyText(qty, unit),

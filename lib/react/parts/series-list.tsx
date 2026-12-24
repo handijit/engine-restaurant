@@ -36,6 +36,7 @@ const SeriesList = (): ReactElement => (
       },
       {
         key: "use",
+        readOnly: "page",
         label: "Kullanımı",
         render: ({ is_active, is_default, is_e_invoice }) =>
           !is_active

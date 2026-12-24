@@ -9,12 +9,13 @@ import {
 import { LIST_COUNT_LIMIT } from "@handijitcom/engine-kit";
 import { DataTable } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
+import type { CellRow } from "@handijitcom/app-kit/records";
 import type { ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
 import type { Page } from "../kit";
+import { useRecordColumns } from "./cells";
 
-type AnyRow = { readonly id: string };
 /** One tab of a list: which rows of the record it has. */
 type ListTab = {
   readonly id: string;
@@ -23,12 +24,14 @@ type ListTab = {
   readonly empty: NonNullable<ListPageProps["empty"]>;
   /** What the tab says or reads its own way, when it lists another record. */
   readonly channel?: string;
+  readonly record?: string;
   readonly placeholder?: string;
 };
 
 /** A record's list by tabs, each counted, with one search box over the tab on screen. */
-const TabbedList = <Row extends AnyRow>({
+const TabbedList = <Row extends CellRow>({
   title,
+  record,
   channel,
   tabs,
   tab,
@@ -41,6 +44,8 @@ const TabbedList = <Row extends AnyRow>({
   ...page
 }: {
   readonly title: string;
+  /** The record: its definition's id. */
+  readonly record: string;
   /** The record's channel (`staff.employee`). */
   readonly channel: string;
   readonly tabs: readonly ListTab[];
@@ -82,6 +87,15 @@ const TabbedList = <Row extends AnyRow>({
   const list = useMoreList<Row>(`${current.channel ?? channel}:list`, {
     filters: current.filters ?? {},
     ...(search === "" ? {} : { search, countLimit: LIST_COUNT_LIMIT }),
+  });
+  const shown = useRecordColumns<Row>({
+    record: current.record ?? record,
+    columns,
+    onOpen,
+    onChanged: () => {
+      list.reload();
+      counts.reload();
+    },
   });
   return (
     <ListPage
@@ -126,7 +140,7 @@ const TabbedList = <Row extends AnyRow>({
         rows={list.data?.rows ?? []}
         getRowKey={(row) => row.id}
         onRowActivate={onOpen}
-        columns={[...columns]}
+        columns={shown}
       />
     </ListPage>
   );

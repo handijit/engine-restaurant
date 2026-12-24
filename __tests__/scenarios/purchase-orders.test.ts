@@ -308,4 +308,32 @@ describe("an order to a supplier", () => {
     });
     expect(paper(place, other.id).html).toContain("İPTAL EDİLDİ: Pahalı");
   });
+
+  it("keeps the supplier's VAT, in one line or shared with what is over the order", () => {
+    const { cola, grocer, place } = market();
+    const line = { material: cola.id, unitPrice: 500, vatRate: 1_000 };
+    const { id } = place.call<{ id: string }>("inventory.order.save", {
+      supplier: grocer.id,
+      vatCorrections: [{ rate: 1_000, difference: 2 }],
+      lines: [{ ...line, qty: KG }],
+    });
+    expect(of(place, id)).toMatchObject({
+      subtotal: 5,
+      taxes: [{ rate: 1_000, base: 5, vat: 3 }],
+      total: 8,
+    });
+    const { lines, version } = of(place, id);
+    place.call("inventory.order.give", { order: id, version });
+    // One of the two is over the order: the paper's VAT is still of ten kuruş, not of five twice.
+    expect(
+      place.receive([{ ...line, qty: 2 * KG, orderLine: lines[0]?.id }], {
+        supplier: grocer.id,
+        order: id,
+      })
+    ).toMatchObject({
+      subtotal: 10,
+      taxes: [{ rate: 1_000, base: 10, vat: 1 }],
+      total: 11,
+    });
+  });
 });

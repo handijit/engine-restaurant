@@ -27,7 +27,6 @@ import {
   DateField,
   Field,
   formatDate,
-  formatPercent,
   FormGrid,
   FormGridItem,
   Input,
@@ -49,12 +48,14 @@ import {
   hasNoDay,
   lastPrice,
   linesOf,
+  PaperTotals,
   priceText,
   useBoughtLines,
 } from "../stock/bought-lines";
 import type { Bought, PaperWords } from "../stock/bought-lines";
 import { QtyInput } from "../stock/fields";
 import { PlaceField, usePlaces } from "../stock/places";
+import { readOnly } from "../parts/cells";
 
 /** Each material goes to the depot it is kept in. */
 const OWN_PLACE = "own";
@@ -88,7 +89,7 @@ const ReceiveForm = ({
   const [place, setPlace] = useState(OWN_PLACE);
   const [paid, setPaid] = useState(LATER);
   const bought = useBoughtLines(initial);
-  const { draft, lines } = bought;
+  const { corrections, draft, lines } = bought;
   const form = useFormSave(["date", "docNo"]);
   const [saved, setSaved] = useState<string | null>(null);
   // Left only after the guard saw that nothing is unsaved any more.
@@ -105,6 +106,7 @@ const ReceiveForm = ({
           docNo,
           note,
           pricesIncludeVat: hasVat,
+          vatCorrections: corrections,
           warehouse: place === OWN_PLACE ? null : place,
           order: order?.id ?? null,
           tender: paid === LATER ? null : paid,
@@ -267,6 +269,7 @@ const ReceiveForm = ({
         <BoughtLines
           {...bought}
           title="Gelen malzeme"
+          date={date}
           hasVat={hasVat}
           words={WORDS}
         />
@@ -549,7 +552,7 @@ const GoodsPage: FC<{ readonly id: string }> = ({ id }) => {
                     label="Malzemeler"
                     rows={[...goods.lines]}
                     getRowKey={(line) => line.id}
-                    columns={[
+                    columns={readOnly("final", [
                       {
                         key: "name",
                         label: "Malzeme",
@@ -585,20 +588,15 @@ const GoodsPage: FC<{ readonly id: string }> = ({ id }) => {
                         render: ({ unitPrice }) => priceText(unitPrice),
                       },
                       {
-                        key: "vat",
-                        label: "KDV",
-                        isNumeric: true,
-                        render: ({ vatRate }) => formatPercent(vatRate / 100),
-                      },
-                      {
-                        key: "total",
-                        label: "Tutar (KDV dahil)",
+                        key: "amount",
+                        label: "Tutar",
                         isMoney: true,
                         isAlwaysVisible: true,
-                        render: ({ total }) => moneyText(total),
+                        render: ({ amount }) => moneyText(amount),
                       },
-                    ]}
+                    ])}
                   />
+                  <PaperTotals {...goods} />
                 </TableCard>
                 {goods.returns.length > 0 && (
                   <TableCard title="Bu mal kabulden iadeler">
@@ -609,7 +607,7 @@ const GoodsPage: FC<{ readonly id: string }> = ({ id }) => {
                       onRowActivate={(row) =>
                         navigation.navigate({ view: "goods", id: row.id })
                       }
-                      columns={[
+                      columns={readOnly("final", [
                         {
                           key: "date",
                           label: "Tarih",
@@ -623,7 +621,7 @@ const GoodsPage: FC<{ readonly id: string }> = ({ id }) => {
                           isAlwaysVisible: true,
                           render: ({ total }) => moneyText(total),
                         },
-                      ]}
+                      ])}
                     />
                   </TableCard>
                 )}

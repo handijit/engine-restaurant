@@ -20,6 +20,7 @@ import {
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
+import { moneyCell, numberCell } from "@handijitcom/ui/table-cells";
 import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
@@ -27,6 +28,7 @@ import { Fact, labelIn, moneyText, useRun } from "../kit";
 import { PRODUCT_EDITORS } from "../parts/product-form";
 import type { Route } from "../routes";
 import { RecipeTab } from "../stock/recipe-tab";
+import { readOnly, useCellWrite } from "../parts/cells";
 
 type Portion = {
   readonly name: string;
@@ -111,16 +113,18 @@ const EditButton = ({
 );
 
 const Portions = ({
+  onSave,
   rows,
 }: {
   readonly rows: readonly Portion[];
+  readonly onSave: (portions: readonly Portion[]) => Promise<string | null>;
 }): ReactElement => (
   <TableCard title="Porsiyonlar">
     <DataTable<Portion>
       label="Porsiyonlar"
       rows={[...rows]}
       getRowKey={({ name }) => name}
-      columns={[
+      columns={readOnly("page", [
         {
           key: "name",
           label: "Porsiyon",
@@ -132,6 +136,18 @@ const Portions = ({
           label: "Malzeme katı",
           isNumeric: true,
           render: ({ factor }) => formatNumber(factor / 10_000, 4),
+          edit: numberCell({
+            scaleDigits: 4,
+            min: 1,
+            max: 1_000_000,
+            value: ({ factor }) => factor,
+            onSave: (row, factor) =>
+              factor === null
+                ? Promise.resolve("Malzeme katını yazın.")
+                : onSave(
+                    rows.map((one) => (one === row ? { ...one, factor } : one))
+                  ),
+          }),
         },
         {
           key: "price",
@@ -139,16 +155,30 @@ const Portions = ({
           isMoney: true,
           isAlwaysVisible: true,
           render: ({ price }) => moneyText(price),
+          edit: moneyCell({
+            minorDigits: 2,
+            currency: "TL",
+            min: 0,
+            value: ({ price }) => price,
+            onSave: (row, price) =>
+              price === null
+                ? Promise.resolve("Fiyatı yazın.")
+                : onSave(
+                    rows.map((one) => (one === row ? { ...one, price } : one))
+                  ),
+          }),
         },
-      ]}
+      ])}
     />
   </TableCard>
 );
 
 const Choices = ({
+  onSave,
   rows,
   names,
 }: {
+  readonly onSave: (choices: readonly Choice[]) => Promise<string | null>;
   readonly rows: readonly Choice[];
   readonly names: ReadonlyMap<string, string>;
 }): ReactElement => (
@@ -157,7 +187,7 @@ const Choices = ({
       label="İçindekiler"
       rows={[...rows]}
       getRowKey={({ part, product }) => `${part}|${product}`}
-      columns={[
+      columns={readOnly("page", [
         {
           key: "part",
           label: "Bölüm",
@@ -175,8 +205,20 @@ const Choices = ({
           label: "Fark",
           isMoney: true,
           render: ({ extra }) => (extra === 0 ? "–" : moneyText(extra)),
+          edit: moneyCell({
+            minorDigits: 2,
+            currency: "TL",
+            min: 0,
+            value: ({ extra }) => extra,
+            onSave: (row, extra) =>
+              onSave(
+                rows.map((one) =>
+                  one === row ? { ...one, extra: extra ?? 0 } : one
+                )
+              ),
+          }),
         },
-      ]}
+      ])}
     />
   </TableCard>
 );
@@ -190,6 +232,7 @@ const ProductPage: FC<{
   const navigation = useNavigation<Route>();
   const { call } = useEngine();
   const run = useRun();
+  const write = useCellWrite();
   const [current, setCurrent] = useState<string>(tab);
   const [dialog, setDialog] = useState<Section | "close" | "remove" | null>(
     null
@@ -243,6 +286,14 @@ const ProductPage: FC<{
       onClick={() => setDialog(section)}
     />
   );
+  const saveRows = (
+    rows: Partial<Pick<Product, "choices" | "portions">>
+  ): Promise<string | null> =>
+    write(
+      `${channel}:save`,
+      { id, version: product.version, ...rows },
+      load.reload
+    );
   const setActive = async (active: boolean): Promise<void> => {
     await run(
       `${channel}:save`,
@@ -345,9 +396,18 @@ const ProductPage: FC<{
                   </FormGrid>
                 </ContentCard>
                 {product.portions.length > 0 && (
-                  <Portions rows={product.portions} />
+                  <Portions
+                    rows={product.portions}
+                    onSave={(portions) => saveRows({ portions })}
+                  />
                 )}
-                {isMenu && <Choices rows={product.choices} names={names} />}
+                {isMenu && (
+                  <Choices
+                    rows={product.choices}
+                    names={names}
+                    onSave={(choices) => saveRows({ choices })}
+                  />
+                )}
                 <ContentCard title={sections.sale.title} actions={edit("sale")}>
                   <FormGrid>
                     {!isMenu && (

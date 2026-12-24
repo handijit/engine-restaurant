@@ -35,6 +35,7 @@ import { NO_REASON, ReasonFields, reasonOf } from "../parts/reason-fields";
 import { TenderField, useTenders } from "../parts/tender";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
+import { readOnly } from "../parts/cells";
 
 /** Kasa giriş/çıkış: money that no order brings or takes. */
 const EntryDialog = ({
@@ -271,7 +272,7 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
           label="Kasa hareketleri"
           rows={[...list.rows]}
           getRowKey={({ id }) => id}
-          columns={[
+          columns={readOnly("log", [
             {
               key: "at",
               label: "Tarih",
@@ -349,7 +350,7 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                 );
               },
             },
-          ]}
+          ])}
         />
       </ListPage>
       {dialog === "entry" && (

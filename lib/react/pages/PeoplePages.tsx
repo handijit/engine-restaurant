@@ -51,6 +51,7 @@ import { PersonStamps } from "../stamps";
 import type { PeopleTab, PersonTab, Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
+import { useRecordColumns } from "../parts/cells";
 
 type Person = {
   readonly id: string;
@@ -146,6 +147,57 @@ const CardList = ({
     input: { filters: { kind: [kind] } },
     placeholder: "Ad, telefon ya da vergi no ara",
   });
+  const columns = useRecordColumns<Person>({
+    record: "contact",
+    onOpen: ({ id }) => navigation.navigate({ view: "person", id }),
+    onChanged: list.reload,
+    columns: [
+      {
+        key: "name",
+        label: "Ad",
+        isAlwaysVisible: true,
+        render: ({ name }) => name,
+      },
+      {
+        key: "phone",
+        label: "Telefon",
+        render: ({ phone }) => phoneText(phone),
+      },
+      {
+        key: "district",
+        label: "İlçe",
+        render: ({ district }) => district ?? "–",
+      },
+      ...(kind === "customer"
+        ? [
+            {
+              key: "last",
+              readOnly: "computed" as const,
+              label: "Son sipariş",
+              render: ({ last_order }: Person) =>
+                last_order === null ? "–" : formatDate(last_order),
+            },
+          ]
+        : []),
+      ...(own?.fields ?? [])
+        .filter(({ showInList }) => showInList)
+        .map((field) => ({
+          key: `custom-${field.key}`,
+          readOnly: "page" as const,
+          label: field.label,
+          render: ({ custom }: Person) =>
+            formatCustomValue(field, custom[field.key]) || "–",
+        })),
+      {
+        key: "balance",
+        readOnly: "computed",
+        label: kind === "customer" ? "Borcu" : "Hesap",
+        isNumeric: true,
+        isAlwaysVisible: true,
+        render: ({ balance }) => formatBalance(balance),
+      },
+    ],
+  });
   const add = {
     label: `Yeni ${word}`,
     isWrite: true,
@@ -173,49 +225,7 @@ const CardList = ({
           onRowActivate={({ id }) =>
             navigation.navigate({ view: "person", id })
           }
-          columns={[
-            {
-              key: "name",
-              label: "Ad",
-              isAlwaysVisible: true,
-              render: ({ name }) => name,
-            },
-            {
-              key: "phone",
-              label: "Telefon",
-              render: ({ phone }) => phoneText(phone),
-            },
-            {
-              key: "place",
-              label: "İlçe",
-              render: ({ district }) => district ?? "–",
-            },
-            ...(kind === "customer"
-              ? [
-                  {
-                    key: "last",
-                    label: "Son sipariş",
-                    render: ({ last_order }: Person) =>
-                      last_order === null ? "–" : formatDate(last_order),
-                  },
-                ]
-              : []),
-            ...(own?.fields ?? [])
-              .filter(({ showInList }) => showInList)
-              .map((field) => ({
-                key: `custom-${field.key}`,
-                label: field.label,
-                render: ({ custom }: Person) =>
-                  formatCustomValue(field, custom[field.key]) || "–",
-              })),
-            {
-              key: "balance",
-              label: kind === "customer" ? "Borcu" : "Hesap",
-              isNumeric: true,
-              isAlwaysVisible: true,
-              render: ({ balance }) => formatBalance(balance),
-            },
-          ]}
+          columns={columns}
         />
       </ListPage>
       {isAdding && (
@@ -242,6 +252,42 @@ const DebtorList = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const list = useListed<Debtor>("party.debtors", {
     placeholder: "Ad ya da telefon ara",
   });
+  const columns = useRecordColumns<Debtor>({
+    record: "contact",
+    onOpen: ({ id }) =>
+      navigation.navigate({ view: "person", id, tab: "account" }),
+    onChanged: list.reload,
+    columns: [
+      {
+        key: "name",
+        label: "Ad",
+        isAlwaysVisible: true,
+        render: ({ name }) => name,
+      },
+      {
+        key: "phone",
+        label: "Telefon",
+        render: ({ phone }) => phoneText(phone),
+      },
+      {
+        key: "due",
+        readOnly: "page",
+        label: "Ödeme tarihi",
+        render: ({ dueDate, overdueDays }) =>
+          dueDate === null
+            ? "–"
+            : `${formatDate(dueDate)}${overdueDays > 0 ? ` (${String(overdueDays)} gün geçti)` : ""}`,
+      },
+      {
+        key: "balance",
+        readOnly: "computed",
+        label: "Borcu",
+        isMoney: true,
+        isAlwaysVisible: true,
+        render: ({ balance }) => moneyText(balance),
+      },
+    ],
+  });
   return (
     <ListPage
       {...frame}
@@ -255,34 +301,7 @@ const DebtorList = ({ frame }: { readonly frame: Frame }): ReactElement => {
         onRowActivate={({ id }) =>
           navigation.navigate({ view: "person", id, tab: "account" })
         }
-        columns={[
-          {
-            key: "name",
-            label: "Ad",
-            isAlwaysVisible: true,
-            render: ({ name }) => name,
-          },
-          {
-            key: "phone",
-            label: "Telefon",
-            render: ({ phone }) => phoneText(phone),
-          },
-          {
-            key: "due",
-            label: "Ödeme tarihi",
-            render: ({ dueDate, overdueDays }) =>
-              dueDate === null
-                ? "–"
-                : `${formatDate(dueDate)}${overdueDays > 0 ? ` (${String(overdueDays)} gün geçti)` : ""}`,
-          },
-          {
-            key: "balance",
-            label: "Borcu",
-            isMoney: true,
-            isAlwaysVisible: true,
-            render: ({ balance }) => moneyText(balance),
-          },
-        ]}
+        columns={columns}
       />
     </ListPage>
   );
@@ -374,14 +393,23 @@ const PersonAddresses = ({
         render: ({ label }) => label,
       },
       {
+        key: "neighborhood",
+        label: "Mahalle",
+        render: ({ neighborhood }) => neighborhood ?? "–",
+      },
+      {
         key: "address",
         label: "Adres",
         isAlwaysVisible: true,
-        render: ({ address, district, neighborhood }) =>
-          [neighborhood, address, district].filter(Boolean).join(", "),
+        render: ({ address }) => address,
       },
       {
-        key: "note",
+        key: "district",
+        label: "İlçe",
+        render: ({ district }) => district ?? "–",
+      },
+      {
+        key: "access_note",
         label: "Tarif",
         render: ({ access_note }) => access_note ?? "–",
       },

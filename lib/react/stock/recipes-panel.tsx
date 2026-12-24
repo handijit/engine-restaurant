@@ -13,6 +13,7 @@ import { moneyText } from "../kit";
 import type { Route } from "../routes";
 import { useSettled } from "../use-settled";
 import { RatioBadge } from "./recipe-tab";
+import { readOnly } from "../parts/cells";
 
 type Show = "all" | "known" | "missing";
 type Sort = "name" | "ratio";
@@ -78,7 +79,7 @@ const RecipesPanel = (): ReactElement => {
           onRowActivate={({ id }) =>
             navigation.navigate({ view: "product", id, tab: "recipe" })
           }
-          columns={[
+          columns={readOnly("computed", [
             {
               key: "name",
               label: "Ürün",
@@ -105,7 +106,7 @@ const RecipesPanel = (): ReactElement => {
               isAlwaysVisible: true,
               render: ({ ratio }) => <RatioBadge ratio={ratio} />,
             },
-          ]}
+          ])}
         />
       </TableCard>
     </PatternState>

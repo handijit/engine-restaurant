@@ -44,6 +44,7 @@ import { QtyInput } from "../stock/fields";
 import type { MaterialRow } from "../stock/fields";
 import { PlaceField } from "../stock/places";
 import { RecipeTab } from "../stock/recipe-tab";
+import { readOnly } from "../parts/cells";
 
 /** The two cards of a material's page, each with the dialog that changes it. */
 const CARDS = {
@@ -379,7 +380,7 @@ const Movements = ({
         rows={[...(load.data?.rows ?? [])]}
         getRowKey={({ id }) => id}
         emptyMessage="Henüz hareket yok."
-        columns={[
+        columns={readOnly("log", [
           {
             key: "at",
             label: "Zaman",
@@ -436,7 +437,7 @@ const Movements = ({
                 "Geri alındı"
               ) : null,
           },
-        ]}
+        ])}
       />
     </TableCard>
   );
@@ -621,7 +622,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                       label="Depolar"
                       rows={[...places]}
                       getRowKey={(place) => place.id}
-                      columns={[
+                      columns={readOnly("computed", [
                         {
                           key: "name",
                           label: "Depo",
@@ -635,7 +636,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                           isAlwaysVisible: true,
                           render: ({ qty }) => qtyText(qty, unit),
                         },
-                      ]}
+                      ])}
                     />
                   </TableCard>
                 )}
@@ -645,7 +646,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                       label="Son kullanma tarihleri"
                       rows={[...lots]}
                       getRowKey={(lot) => `${lot.id}:${lot.placeId}`}
-                      columns={[
+                      columns={readOnly("computed", [
                         {
                           key: "day",
                           label: "Son kullanma tarihi",
@@ -677,7 +678,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                             </StatusBadge>
                           ),
                         },
-                      ]}
+                      ])}
                     />
                   </TableCard>
                 )}
@@ -687,7 +688,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                     rows={[...usedIn]}
                     getRowKey={(row) => row.id}
                     emptyMessage="Henüz bir reçetede yok."
-                    columns={[
+                    columns={readOnly("computed", [
                       {
                         key: "name",
                         label: "Ürün",
@@ -705,7 +706,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                           />
                         ),
                       },
-                    ]}
+                    ])}
                   />
                 </TableCard>
               </>

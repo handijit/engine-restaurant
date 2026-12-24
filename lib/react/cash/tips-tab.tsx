@@ -31,6 +31,7 @@ import { useState } from "react";
 import { ActionDialog } from "../action-dialog";
 import { minutesText, moneyText } from "../kit";
 import type { Frame } from "../use-listed";
+import { readOnly } from "../parts/cells";
 
 type Share = TipState["shares"][number];
 
@@ -207,7 +208,7 @@ const TipsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                   rows={[...state.shares]}
                   getRowKey={({ id }) => id}
                   emptyMessage="Bugün bahşiş dağıtılmadı."
-                  columns={[
+                  columns={readOnly("log", [
                     {
                       key: "name",
                       label: "Çalışan",
@@ -250,7 +251,7 @@ const TipsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                           </WriteButton>
                         ),
                     },
-                  ]}
+                  ])}
                 />
               </TableCard>
             )}

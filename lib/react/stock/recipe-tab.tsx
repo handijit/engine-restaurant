@@ -9,6 +9,7 @@ import {
   OUTPUT,
   qtyText,
   smallText,
+  unitOf,
 } from "@handijitcom/engine-restaurant";
 import type { DishRecipe, RecipeView } from "@handijitcom/engine-restaurant";
 import {
@@ -24,6 +25,7 @@ import {
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
+import { numberCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -31,12 +33,15 @@ import { ActionDialog } from "../action-dialog";
 import { moneyText, useRun, useWrite } from "../kit";
 import { missingOf, RecipeLinesField } from "./recipe-lines";
 import type { DraftLine } from "./recipe-lines";
+import { readOnly, useCellWrite } from "../parts/cells";
 
 /** The recipe every portion shares; "" marks an empty box. */
 const EVERY = "every";
 
 /** Past this share of the price a dish leaves little behind. */
 const HIGH_RATIO = 3_500;
+/** The most of a material one recipe takes (`Qty4`). */
+const MOST_IN_RECIPE = 100_000_000;
 
 const RatioBadge = ({
   ratio,
@@ -165,40 +170,78 @@ const RecipeDialog = ({
   );
 };
 
-const RecipeLines = ({ lines }: Pick<RecipeView, "lines">): ReactElement => (
-  <DataTable<RecipeView["lines"][number]>
-    label="Reçetedeki malzemeler"
-    rows={[...lines]}
-    getRowKey={({ material }) => material}
-    columns={[
-      {
-        key: "name",
-        label: "Malzeme",
-        isAlwaysVisible: true,
-        render: ({ name }) => name,
-      },
-      {
-        key: "qty",
-        label: "Miktar",
-        isNumeric: true,
-        isAlwaysVisible: true,
-        render: ({ qty, unit }) => smallText(qty, unit),
-      },
-      {
-        key: "waste",
-        label: "Fire",
-        isNumeric: true,
-        render: ({ waste }) => (waste === 0 ? "–" : formatPercent(waste / 100)),
-      },
-      {
-        key: "cost",
-        label: "Maliyet",
-        isMoney: true,
-        render: ({ cost }) => moneyText(cost),
-      },
-    ]}
-  />
-);
+type RecipeLine = RecipeView["lines"][number];
+
+const RecipeLines = ({
+  lines,
+  onSave,
+}: Pick<RecipeView, "lines"> & {
+  readonly onSave: (lines: readonly RecipeLine[]) => Promise<string | null>;
+}): ReactElement => {
+  const change = (
+    row: RecipeLine,
+    said: Partial<RecipeLine>
+  ): Promise<string | null> =>
+    onSave(lines.map((line) => (line === row ? { ...line, ...said } : line)));
+  return (
+    <DataTable<RecipeView["lines"][number]>
+      label="Reçetedeki malzemeler"
+      rows={[...lines]}
+      getRowKey={({ material }) => material}
+      columns={readOnly("computed", [
+        {
+          key: "name",
+          label: "Malzeme",
+          isAlwaysVisible: true,
+          render: ({ name }) => name,
+        },
+        {
+          key: "qty",
+          label: "Miktar",
+          isNumeric: true,
+          isAlwaysVisible: true,
+          render: ({ qty, unit }) => smallText(qty, unit),
+          edit: {
+            draw: (slot) => {
+              // As its form asks it: 180 g of what is kept in kilograms.
+              const { parts, small } = unitOf(slot.row.unit);
+              return numberCell<RecipeLine>({
+                scaleDigits: parts === 1 ? 4 : 1,
+                suffix: small,
+                max: MOST_IN_RECIPE,
+                value: ({ qty }) => qty,
+                onSave: (row, qty) =>
+                  (qty ?? 0) === 0
+                    ? Promise.resolve(`${row.name} miktarını yazın.`)
+                    : change(row, { qty: qty as number }),
+              }).draw(slot);
+            },
+          },
+        },
+        {
+          key: "waste",
+          label: "Fire",
+          isNumeric: true,
+          render: ({ waste }) =>
+            waste === 0 ? "–" : formatPercent(waste / 100),
+          edit: numberCell({
+            scaleDigits: 2,
+            max: 10_000,
+            prefix: "%",
+            value: ({ waste }) => waste,
+            onSave: (row, waste) => change(row, { waste: waste ?? 0 }),
+          }),
+        },
+        {
+          key: "cost",
+          label: "Maliyet",
+          isMoney: true,
+          render: ({ cost }) => moneyText(cost),
+        },
+      ])}
+    />
+  );
+};
 
 /** Maliyet: what each portion costs beside its price. */
 const Costs = ({ portions }: Pick<DishRecipe, "portions">): ReactElement => (
@@ -207,7 +250,7 @@ const Costs = ({ portions }: Pick<DishRecipe, "portions">): ReactElement => (
       label="Maliyet"
       rows={[...portions]}
       getRowKey={({ id }) => id}
-      columns={[
+      columns={readOnly("computed", [
         {
           key: "name",
           label: "Porsiyon",
@@ -233,7 +276,7 @@ const Costs = ({ portions }: Pick<DishRecipe, "portions">): ReactElement => (
           isAlwaysVisible: true,
           render: ({ ratio }) => <RatioBadge ratio={ratio} />,
         },
-      ]}
+      ])}
     />
   </TableCard>
 );
@@ -247,6 +290,7 @@ const RecipeTab = ({
   readonly onChanged?: () => void;
 }): ReactElement => {
   const { call, print } = useEngine();
+  const write = useCellWrite();
   const run = useRun();
   const [dialog, setDialog] = useState<{ recipe: RecipeView | null } | null>(
     null
@@ -266,6 +310,24 @@ const RecipeTab = ({
     (data.recipes.length === 0 ||
       (data.portions.length > 1 &&
         data.recipes.length <= data.portions.length));
+  const saveLines = (
+    { id, version, yield: made }: RecipeView,
+    lines: readonly RecipeLine[]
+  ): Promise<string | null> =>
+    write(
+      "recipes.recipe:save",
+      {
+        id,
+        version,
+        yield: made,
+        lines: lines.map(({ material, qty, waste }) => ({
+          material,
+          qty,
+          waste,
+        })),
+      },
+      refresh
+    );
   const remove = async ({ id, version }: RecipeView): Promise<void> => {
     await run(
       "recipes.recipe:remove",
@@ -358,7 +420,10 @@ const RecipeTab = ({
                       </>
                     }
                   >
-                    <RecipeLines lines={recipe.lines} />
+                    <RecipeLines
+                      lines={recipe.lines}
+                      onSave={(lines) => saveLines(recipe, lines)}
+                    />
                   </TableCard>
                 );
               })}

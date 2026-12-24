@@ -2,18 +2,30 @@ import { uniqueKey } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import type { Kurus, Pct2, Price4, Qty4 } from "@handijitcom/decimal";
-import type { CommercialDocument } from "@handijitcom/domain-commercial-document";
+import type {
+  CalculationInput,
+  CommercialDocument,
+  VatCorrection,
+} from "@handijitcom/domain-commercial-document";
 import type { WarehouseId } from "@handijitcom/domain-stock";
 import type { MovementId } from "@handijitcom/domain-treasury";
 import type { CompanyClock } from "@handijitcom/engine-kit/sqlite";
 import {
-  goodsLineTotal,
   omit,
   ONE,
+  purchaseLine,
+  purchasePaper,
+  purchaseSums,
+  purchaseTaxes,
   qtyText,
   restaurantError,
 } from "@handijitcom/engine-restaurant";
-import type { GoodsDetail } from "@handijitcom/engine-restaurant";
+import type {
+  GoodsDetail,
+  PurchaseCorrection,
+  PurchaseSums,
+  PurchaseTax,
+} from "@handijitcom/engine-restaurant";
 
 import type { BusinessDays } from "./business-day";
 import type { Payments } from "./payments";
@@ -25,8 +37,6 @@ import type { Material, Stockroom } from "./stockroom";
 import type { Till } from "./till";
 
 const GOODS_SOURCE = "restaurant.goods";
-/** A line without VAT needs its reason; the supplier's own invoice does not say it apart. */
-const NO_VAT_REASON = "351";
 const SERIES = [
   { prefix: "ALS", name: "Alış faturası", documentType: "purchase_invoice" },
   { prefix: "SIP", name: "Tedarikçi siparişi", documentType: "purchase_order" },
@@ -53,6 +63,7 @@ type LineRow = {
   readonly unit_price: number;
   readonly vat_rate: number;
   readonly total: number;
+  readonly vat: number;
   readonly unit_cost: number;
   readonly lot_id: string | null;
   readonly warehouse_id: WarehouseId;
@@ -64,6 +75,8 @@ type Received = {
   readonly date: string;
   readonly note: string;
   readonly pricesIncludeVat: boolean;
+  /** The supplier's own VAT, where it is not the one worked out. */
+  readonly vatCorrections: readonly PurchaseCorrection[];
   /** The depot it is put in; null: each material in its own. */
   readonly warehouse: string | null;
   /** The order it came of; null: none was given. */
@@ -150,12 +163,20 @@ const createGoods = (
     readonly expiresOn: string | null;
   };
   const priced = ({
+    date,
     lines: asked,
     pricesIncludeVat,
+    vatCorrections,
     warehouse,
-  }: Received): readonly Priced[] => {
+  }: Received): {
+    readonly rows: readonly Priced[];
+    readonly sums: PurchaseSums;
+  } => {
     const into = warehouse === null ? null : stockroom.place(warehouse);
-    return asked.map((line) => {
+    const sums = purchaseSums(
+      purchasePaper({ date, lines: asked, pricesIncludeVat, vatCorrections })
+    );
+    const rows = asked.map((line, at) => {
       const { expiresOn, material: id, pack, qty, unitPrice, vatRate } = line;
       const material = stockroom.material(id, "lines");
       needBought(material, "lines");
@@ -166,9 +187,15 @@ const createGoods = (
           "lines"
         );
       const factor = packOf(material, pack);
-      const net = pricesIncludeVat
-        ? (unitPrice * ONE) / (ONE + vatRate)
-        : unitPrice;
+      const { base, total, vat, vatAdjustment } = sums.lines[
+        at
+      ] as PurchaseSums["lines"][number];
+      // The supplier's own VAT leaves another price without it.
+      const net = !pricesIncludeVat
+        ? unitPrice
+        : vatAdjustment === 0
+          ? (unitPrice * ONE) / (ONE + vatRate)
+          : (base * 100 * ONE) / qty;
       return {
         material,
         material_id: id,
@@ -177,12 +204,31 @@ const createGoods = (
         qty,
         unit_price: unitPrice,
         vat_rate: vatRate,
-        total: goodsLineTotal({ pricesIncludeVat, qty, unitPrice, vatRate }),
+        total,
+        vat,
         unit_cost: Math.round((net * ONE) / factor),
         expiresOn: material.expires ? expiresOn : null,
         warehouse_id: into ?? material.warehouse,
       };
     });
+    return { rows, sums };
+  };
+  /**
+   * The VAT of the supplier's paper beside what the document's lines come to: a delivery over its
+   * order is written in two lines, whose own rounding is not the paper's.
+   */
+  const besideOwn = (
+    { taxes }: PurchaseSums,
+    lines: CalculationInput
+  ): readonly VatCorrection[] => {
+    const own = purchaseSums(lines).taxes;
+    return taxes
+      .map(({ rate, vat }) => ({
+        rate: rate as Pct2,
+        difference: (vat -
+          (own.find((each) => each.rate === rate) as PurchaseTax).vat) as Kurus,
+      }))
+      .filter(({ difference }) => difference !== 0);
   };
   /** The supplier's paper, made final: what is owed to them is written by it. */
   const post = (
@@ -194,6 +240,7 @@ const createGoods = (
       note,
       pricesIncludeVat,
       rows,
+      sums,
     }: {
       readonly date: string;
       readonly docNo: string;
@@ -203,8 +250,23 @@ const createGoods = (
         /** The order's line this much of it came of. */
         readonly source?: string | null;
       })[];
+      /** What it comes to by its own lines; the supplier's VAT is in it. */
+      readonly sums?: PurchaseSums;
     }
   ) => {
+    const lines = rows.map((row) => ({
+      ...purchaseLine({
+        qty: row.qty,
+        unitPrice: row.unit_price,
+        vatRate: row.vat_rate,
+      }),
+      item: { type: "product.variant", id: row.material.variant },
+      description: [row.material.name, row.pack].filter(Boolean).join(", "),
+      tracksStock: true,
+      sourceLineId: row.source ?? null,
+      warehouse: { type: "stock.warehouse", id: row.warehouse_id },
+    }));
+
     const draft = documents.createDraft({
       type,
       date,
@@ -212,17 +274,11 @@ const createGoods = (
       externalRef: docNo === "" ? null : docNo,
       note: note === "" ? null : note,
       pricesIncludeVat,
-      lines: rows.map((row) => ({
-        item: { type: "product.variant", id: row.material.variant },
-        description: [row.material.name, row.pack].filter(Boolean).join(", "),
-        quantity: row.qty as Qty4,
-        unitPrice: row.unit_price as Price4,
-        vatRate: row.vat_rate as Pct2,
-        exemptionCode: row.vat_rate === 0 ? NO_VAT_REASON : null,
-        tracksStock: true,
-        sourceLineId: row.source ?? null,
-        warehouse: { type: "stock.warehouse", id: row.warehouse_id },
-      })),
+      lines,
+      vatCorrections:
+        sums === undefined
+          ? []
+          : besideOwn(sums, { date, lines, pricesIncludeVat }),
     });
     return documents.finalize(draft.id, draft.version);
   };
@@ -273,6 +329,18 @@ const createGoods = (
   };
   const lineRows = (id: string): readonly LineRow[] =>
     lines.list({ where: "goods_id = ?", params: [id], orderBy: "sort" });
+  /** What each rate came to where the supplier has no paper. */
+  const taxesOf = (rows: readonly LineRow[]): readonly PurchaseTax[] =>
+    [...new Set(rows.map((row) => row.vat_rate))]
+      .sort((a, b) => a - b)
+      .map((rate) => {
+        const own = rows.filter((row) => row.vat_rate === rate);
+        return {
+          rate,
+          base: own.reduce((sum, { total, vat }) => sum + total - vat, 0),
+          vat: own.reduce((sum, { vat }) => sum + vat, 0),
+        };
+      });
   /** How much of a receipt's line was sent back already. */
   const sentBack = (line: string): number =>
     (
@@ -317,7 +385,7 @@ const createGoods = (
           "Bu tedarikçinin bu numaralı belgesi daha önce girilmiş.",
           "docNo"
         );
-      const rows = priced(received);
+      const { rows, sums } = priced(received);
       const document =
         supplier === null
           ? null
@@ -326,6 +394,7 @@ const createGoods = (
               docNo,
               note,
               pricesIncludeVat,
+              sums,
               rows:
                 received.order === null
                   ? rows
@@ -339,10 +408,7 @@ const createGoods = (
                         }))
                       ),
             });
-      const total =
-        document === null
-          ? rows.reduce((sum, row) => sum + row.total, 0)
-          : totalOf(document.id);
+      const total = document === null ? sums.total : totalOf(document.id);
       const { id } = store.insert({
         kind: "receipt",
         contact_id: supplier,
@@ -445,6 +511,7 @@ const createGoods = (
           unit_price: sold.unit_price,
           vat_rate: sold.vat_rate,
           total: Math.round((sold.total * qty) / sold.qty),
+          vat: Math.round((sold.vat * qty) / sold.qty),
           unit_cost: sold.unit_cost,
           lot_id: sold.lot_id,
           warehouse_id: sold.warehouse_id,
@@ -490,20 +557,32 @@ const createGoods = (
         .prepare(
           `SELECT g.id AS id, g.kind AS kind, g.contact_id AS contactId, c.name AS supplier,
               g.doc_no AS docNo, g.date AS date, g.note AS note, g.total AS total,
-              g.reversed_at AS reversedAt, g.reverse_reason AS reverseReason,
+              g.document_id AS documentId, g.reversed_at AS reversedAt, g.reverse_reason AS reverseReason,
               g.return_of_id AS returnOf, g.order_id AS orderId,
               (SELECT d.number FROM commercialdocument_document d WHERE d.id = g.order_id) AS orderNo, g.payment_movement_id IS NOT NULL AS isPaid
             FROM restaurant_goods g LEFT JOIN party_contact c ON c.id = g.contact_id WHERE g.id = ?`
         )
         .get(id) as
-        | (Omit<GoodsDetail, "isPaid" | "lines" | "returns"> & {
+        | (Omit<
+            GoodsDetail,
+            "isPaid" | "lines" | "returns" | "subtotal" | "taxes"
+          > & {
+            documentId: string | null;
             isPaid: number;
           })
         | undefined;
       if (head === undefined)
         throw restaurantError("NOT_FOUND", "Mal kabul bulunamadı.");
+      const { documentId, ...said } = head;
+      const written = lineRows(id);
+      const taxes =
+        documentId === null
+          ? taxesOf(written)
+          : purchaseTaxes(paperOf(documentId).taxes);
       return {
-        ...head,
+        ...said,
+        subtotal: taxes.reduce((sum, { base }) => sum + base, 0),
+        taxes,
         isPaid: head.isPaid === 1,
         returns: db
           .prepare(
@@ -511,7 +590,7 @@ const createGoods = (
               WHERE return_of_id = ? AND reversed_at IS NULL ORDER BY date, id`
           )
           .all(id) as GoodsDetail["returns"][number][],
-        lines: lineRows(id).map((row) => {
+        lines: written.map((row) => {
           const { expiresOn, name, place, unit } = db
             .prepare(
               `SELECT p.name AS name, u.symbol AS unit,
@@ -533,7 +612,7 @@ const createGoods = (
             qty: row.qty,
             unitPrice: row.unit_price,
             vatRate: row.vat_rate,
-            total: row.total,
+            amount: row.total - row.vat,
             expiresOn,
             place,
             returnable: head.kind === "return" ? 0 : row.qty - sentBack(row.id),

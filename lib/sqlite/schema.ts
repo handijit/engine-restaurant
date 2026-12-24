@@ -620,8 +620,9 @@ const TABLES = {
       qty: quantity,
       unit_price: scaled("price4"),
       vat_rate: whole("$ BETWEEN 0 AND 10000"),
-      // With its VAT.
+      // With its VAT, and how much of it that is.
       total: scaled("kurus"),
+      vat: scaled("kurus"),
       // What one of the material's own unit cost, without VAT.
       unit_cost: scaled("price4"),
       lot_id: optionalRef("stock_lot"),

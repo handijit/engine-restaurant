@@ -82,13 +82,18 @@ const PlacesPanel = (): ReactElement => (
         render: ({ name }) => name,
       },
       {
-        key: "state",
-        label: "Durum",
-        render: ({ active, is_main }) =>
-          is_main ? "Ana depo" : active ? "Kullanımda" : "Kullanımdan kalktı",
+        key: "active",
+        label: "Kullanımda",
+        render: ({ active }) => (active ? "Evet" : "Hayır"),
+      },
+      {
+        key: "is_main",
+        label: "Tür",
+        render: ({ is_main }) => (is_main ? "Ana depo" : "–"),
       },
       {
         key: "value",
+        readOnly: "computed",
         label: "Stok değeri",
         isMoney: true,
         isAlwaysVisible: true,

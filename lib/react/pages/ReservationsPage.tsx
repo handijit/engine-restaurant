@@ -30,6 +30,7 @@ import {
   UIVariant,
 } from "@handijitcom/ui";
 import type { MenuItem } from "@handijitcom/ui";
+import { dateCell, numberCell, textCell } from "@handijitcom/ui/table-cells";
 import type { FC, ReactElement } from "react";
 import { useState } from "react";
 import { ThreeDots } from "react-bootstrap-icons";
@@ -40,6 +41,7 @@ import { BookDialog, SeatDialog } from "../parts/reservation-dialogs";
 import type { ReservationTab, Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
+import { readOnly, useCellWrite } from "../parts/cells";
 
 type Dialog =
   | { readonly kind: "book" }
@@ -102,6 +104,7 @@ const Reservations = ({
   const navigation = useNavigation<Route>();
   const run = useRun();
   const write = useWrite();
+  const writeCell = useCellWrite();
   const [status, setStatus] = useState<ReservationStatus | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const list = useListed<ReservationView>("reservations.list", {
@@ -109,6 +112,35 @@ const Reservations = ({
     placeholder: "Müşteri ya da telefon ara",
   });
   const close = (): void => setDialog(null);
+  /** Changes one thing of it from its cell, as its dialog does. */
+  const rebook = (
+    {
+      contactId,
+      guests,
+      id,
+      minutes,
+      note,
+      startsAt,
+      tables,
+      version,
+    }: ReservationView,
+    said: Partial<Pick<ReservationView, "guests" | "note" | "startsAt">>
+  ): Promise<string | null> =>
+    writeCell(
+      "reservations.book",
+      {
+        id,
+        version,
+        contactId,
+        startsAt,
+        guests,
+        minutes,
+        tables: tables.map((table) => table.id),
+        note,
+        ...said,
+      },
+      list.reload
+    );
   const seat = async (
     { id }: ReservationView,
     tables?: readonly string[]
@@ -260,7 +292,7 @@ const Reservations = ({
               navigation.navigate({ view: "order", id: row.orderId });
             else if (isWaited(row)) setDialog({ kind: "edit", of: row });
           }}
-          columns={[
+          columns={readOnly("page", [
             {
               key: "at",
               label: "Saat",
@@ -269,6 +301,20 @@ const Reservations = ({
                 hasDay
                   ? startsAt.slice(11)
                   : `${formatDay(startsAt.slice(0, 10))} ${startsAt.slice(11)}`,
+              edit: dateCell({
+                type: hasDay ? "time" : "datetime-local",
+                canEdit: isWaited,
+                value: ({ startsAt }) =>
+                  hasDay ? startsAt.slice(11) : startsAt,
+                onSave: (row, at) =>
+                  at === null
+                    ? Promise.resolve("Günü ve saati yazın.")
+                    : rebook(row, {
+                        startsAt: hasDay
+                          ? `${row.startsAt.slice(0, 10)}T${at}`
+                          : at,
+                      }),
+              }),
             },
             {
               key: "contact",
@@ -286,12 +332,28 @@ const Reservations = ({
               label: "Kişi",
               isNumeric: true,
               render: ({ guests }) => String(guests),
+              edit: numberCell({
+                min: 1,
+                max: 999,
+                canEdit: isWaited,
+                value: ({ guests }) => guests,
+                onSave: (row, guests) =>
+                  guests === null
+                    ? Promise.resolve("Kaç kişi olduklarını yazın.")
+                    : rebook(row, { guests }),
+              }),
             },
             { key: "tables", label: "Masa", render: tablesText },
             {
               key: "note",
               label: "Not",
               render: ({ note }) => (note === "" ? "–" : note),
+              edit: textCell({
+                maxLength: 300,
+                canEdit: isWaited,
+                value: ({ note }) => note,
+                onSave: (row, note) => rebook(row, { note }),
+              }),
             },
             {
               key: "status",
@@ -331,7 +393,7 @@ const Reservations = ({
                   />
                 ) : null,
             },
-          ]}
+          ])}
         />
       </ListPage>
       {dialog?.kind === "book" && (

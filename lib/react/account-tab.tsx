@@ -3,28 +3,19 @@ import {
   StatementTable,
   TableCard,
   useNavigation,
-  WriteButton,
 } from "@handijitcom/app-kit/react";
 import type { StatementRange } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
-import {
-  DataTable,
-  DateField,
-  Field,
-  FormGridItem,
-  formatDate,
-  toast,
-  UISize,
-  UIVariant,
-} from "@handijitcom/ui";
+import { DataTable, formatDate } from "@handijitcom/ui";
+import { dateCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { ActionDialog } from "./action-dialog";
 import { usePrintPaper } from "./devices";
 import { moneyText } from "./kit";
 import type { Route } from "./routes";
+import { readOnly, useCellWrite } from "./parts/cells";
 
 type Debt = {
   readonly movement: string;
@@ -52,52 +43,6 @@ type StatementLine = {
   readonly balance: number;
 };
 
-/** Ödeme tarihi: when an open debt is to be paid; blank leaves it without a day. */
-const DueDialog = ({
-  debt,
-  onClose,
-  onDone,
-}: {
-  readonly debt: Debt;
-  readonly onClose: () => void;
-  readonly onDone: () => void;
-}): ReactElement => {
-  const { call } = useEngine();
-  const [dueOn, setDueOn] = useState(debt.dueOn ?? "");
-  return (
-    <ActionDialog
-      title={`Ödeme tarihi · ${debt.label}`}
-      submitLabel="Kaydet"
-      isDirty={dueOn !== (debt.dueOn ?? "")}
-      fields={["dueOn"]}
-      onClose={onClose}
-      onSubmit={async () => {
-        await call("party.account.due", {
-          movement: debt.movement,
-          dueOn: dueOn === "" ? null : dueOn,
-        });
-        toast.success("Ödeme tarihi kaydedildi.");
-        onDone();
-      }}
-    >
-      {(problem) => (
-        <FormGridItem span={12}>
-          <Field label="Ödeme tarihi" error={problem("dueOn")}>
-            {(control) => (
-              <DateField
-                {...control}
-                min={today()}
-                value={dueOn}
-                onChange={(event) => setDueOn(event.target.value)}
-              />
-            )}
-          </Field>
-        </FormGridItem>
-      )}
-    </ActionDialog>
-  );
-};
-
 /** Hesap dökümü: the open debts, and every movement with its paper. */
 const AccountTab = ({
   account,
@@ -115,7 +60,7 @@ const AccountTab = ({
     from: `${today().slice(0, 4)}-01-01`,
     to: today(),
   }));
-  const [due, setDue] = useState<Debt | null>(null);
+  const write = useCellWrite();
   const statement = useLoad(
     () =>
       call<{ rows: readonly StatementLine[] }>("party.account.statement", {
@@ -154,7 +99,7 @@ const AccountTab = ({
             label="Açık borçlar"
             rows={[...account.debts]}
             getRowKey={({ movement }) => movement}
-            columns={[
+            columns={readOnly("computed", [
               {
                 key: "date",
                 label: "Tarih",
@@ -174,6 +119,13 @@ const AccountTab = ({
                   dueOn === null
                     ? "–"
                     : `${formatDate(dueOn)}${isOverdue ? " (geçti)" : ""}`,
+                // Blank leaves it without a day.
+                edit: dateCell({
+                  min: today(),
+                  value: ({ dueOn }) => dueOn,
+                  onSave: ({ movement }, dueOn) =>
+                    write("party.account.due", { movement, dueOn }, onChanged),
+                }),
               },
               {
                 key: "open",
@@ -182,23 +134,7 @@ const AccountTab = ({
                 isAlwaysVisible: true,
                 render: ({ open }) => moneyText(open),
               },
-              {
-                key: "change",
-                srLabel: "Ödeme tarihini değiştir",
-                align: "end",
-                render: (row) => (
-                  <WriteButton
-                    type="button"
-                    size={UISize.SMALL}
-                    variant={UIVariant.GHOST}
-                    aria-label={`Ödeme tarihini değiştir: ${row.label}`}
-                    onClick={() => setDue(row)}
-                  >
-                    Tarih
-                  </WriteButton>
-                ),
-              },
-            ]}
+            ])}
           />
         </TableCard>
       )}
@@ -226,9 +162,6 @@ const AccountTab = ({
         onRetry={statement.reload}
         emptyText="Bu tarihler arasında hareket yok."
       />
-      {due !== null && (
-        <DueDialog debt={due} onClose={() => setDue(null)} onDone={onChanged} />
-      )}
     </>
   );
 };

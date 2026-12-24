@@ -1,6 +1,3 @@
-import { lineAmount } from "@handijitcom/decimal";
-import type { Price4, Qty4 } from "@handijitcom/decimal";
-
 /** What a material is counted in: its own unit, and the smaller one a recipe is written in. */
 const MATERIAL_UNITS = Object.freeze([
   { value: "kg", label: "Kilogram (kg)", small: "g", parts: 1_000 },
@@ -28,25 +25,6 @@ const smallText = (qty: number, unit: string): string => {
 /** What can be bought of it: a counted material only whole, 13 bottles for 12,8. */
 const buyable = (qty: number, unit: string): number =>
   unitOf(unit).parts === 1 ? Math.ceil(qty / 10_000) * 10_000 : qty;
-
-/** What a line of a supplier's paper comes to with its VAT, in kuruş. */
-const goodsLineTotal = ({
-  pricesIncludeVat,
-  qty,
-  unitPrice,
-  vatRate,
-}: {
-  readonly qty: number;
-  /** `Price4`, of one of what it is bought in. */
-  readonly unitPrice: number;
-  readonly vatRate: number;
-  readonly pricesIncludeVat: boolean;
-}): number => {
-  const amount = lineAmount(qty as Qty4, unitPrice as Price4) as number;
-  return pricesIncludeVat
-    ? amount
-    : amount + Math.round((amount * vatRate) / 10_000);
-};
 
 /** How a material stands, the most pressing first. */
 const STOCK_STATES = Object.freeze([
@@ -84,7 +62,6 @@ export type { CountStatus, MaterialUnit, PurchaseStatus, StockState };
 export {
   buyable,
   COUNT_STATUSES,
-  goodsLineTotal,
   MATERIAL_UNITS,
   PURCHASE_STATUSES,
   qtyText,

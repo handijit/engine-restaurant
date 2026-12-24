@@ -38,6 +38,7 @@ const StaffPage: FC<{ readonly tab?: StaffTab }> = ({ tab }) => {
   return (
     <>
       <TabbedList<Employee>
+        record="employee"
         key={round}
         testId="staff"
         title={term("employee.plural")}
@@ -92,7 +93,7 @@ const StaffPage: FC<{ readonly tab?: StaffTab }> = ({ tab }) => {
           },
           {
             key: "active",
-            label: "Durum",
+            label: "Çalışıyor",
             render: ({ active }) => (
               <StatusBadge tone={active ? "success" : "neutral"}>
                 {active ? "Çalışıyor" : "Ayrıldı"}

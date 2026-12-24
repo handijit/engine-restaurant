@@ -39,6 +39,7 @@ import { SmallList } from "../parts/small-list";
 import type { CampaignTab, Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
+import { readOnly, useRecordColumns } from "../parts/cells";
 
 type Campaign = {
   readonly id: string;
@@ -97,6 +98,49 @@ const Campaigns = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const list = useListed<Campaign>("pricing.promotion:list", {
     placeholder: "Kampanya adı ara",
   });
+  const columns = useRecordColumns<Campaign>({
+    record: "campaign",
+    onOpen: ({ id }) => navigation.navigate({ view: "campaign", id }),
+    onChanged: list.reload,
+    columns: [
+      {
+        key: "name",
+        label: "Kampanya",
+        isAlwaysVisible: true,
+        render: ({ name }) => name,
+      },
+      {
+        key: "summary",
+        readOnly: "page",
+        label: "İndirim",
+        isAlwaysVisible: true,
+        render: ({ summary }) => summary,
+      },
+      {
+        key: "when",
+        readOnly: "page",
+        label: "Ne zaman",
+        render: whenText,
+      },
+      {
+        key: "dates",
+        readOnly: "page",
+        label: "Tarihler",
+        render: datesText,
+      },
+      {
+        key: "status",
+        readOnly: "computed",
+        label: "Durum",
+        isAlwaysVisible: true,
+        render: ({ status }) => (
+          <StatusBadge tone={toneOf(status)}>
+            {labelIn(CAMPAIGN_STATUSES, status)}
+          </StatusBadge>
+        ),
+      },
+    ],
+  });
   const add = {
     label: "Yeni kampanya",
     isWrite: true,
@@ -122,32 +166,7 @@ const Campaigns = ({ frame }: { readonly frame: Frame }): ReactElement => {
           onRowActivate={({ id }) =>
             navigation.navigate({ view: "campaign", id })
           }
-          columns={[
-            {
-              key: "name",
-              label: "Kampanya",
-              isAlwaysVisible: true,
-              render: ({ name }) => name,
-            },
-            {
-              key: "summary",
-              label: "İndirim",
-              isAlwaysVisible: true,
-              render: ({ summary }) => summary,
-            },
-            { key: "when", label: "Ne zaman", render: whenText },
-            { key: "dates", label: "Tarihler", render: datesText },
-            {
-              key: "status",
-              label: "Durum",
-              isAlwaysVisible: true,
-              render: ({ status }) => (
-                <StatusBadge tone={toneOf(status)}>
-                  {labelIn(CAMPAIGN_STATUSES, status)}
-                </StatusBadge>
-              ),
-            },
-          ]}
+          columns={columns}
         />
       </ListPage>
       {isAdding && (
@@ -202,7 +221,7 @@ const StampRules = (): ReactElement => (
       },
       {
         key: "active",
-        label: "Durum",
+        label: "Açık",
         render: ({ active }) => (
           <StatusBadge tone={active ? "success" : "neutral"}>
             {active ? "Açık" : "Kapalı"}
@@ -246,7 +265,7 @@ const Holders = ({ frame }: { readonly frame: Frame }): ReactElement => {
         onRowActivate={({ contact }) =>
           navigation.navigate({ view: "person", id: contact, tab: "stamps" })
         }
-        columns={[
+        columns={readOnly("computed", [
           {
             key: "name",
             label: "Müşteri",
@@ -274,7 +293,7 @@ const Holders = ({ frame }: { readonly frame: Frame }): ReactElement => {
             label: "Son damga",
             render: ({ last }) => formatDate(last.slice(0, 10)),
           },
-        ]}
+        ])}
       />
     </ListPage>
   );

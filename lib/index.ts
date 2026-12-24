@@ -136,6 +136,17 @@ export { ADDRESS, CONTACT, CONTACT_KINDS } from "./shared/records/party";
 export type { ContactKindId } from "./shared/records/party";
 export { DUTIES, EMPLOYEE } from "./shared/records/staff";
 export type { Duty } from "./shared/records/staff";
+export {
+  purchaseLine,
+  purchasePaper,
+  purchaseSums,
+  purchaseTaxes,
+} from "./shared/purchase";
+export type {
+  PurchaseCorrection,
+  PurchaseSums,
+  PurchaseTax,
+} from "./shared/purchase";
 export type { ReportPorts } from "./shared/reports";
 export { reportGroups, restaurantReports } from "./shared/reports";
 export { stockStateSql } from "./shared/reports/stock";
@@ -144,7 +155,6 @@ export { ENGINE_TERMS } from "./shared/terms";
 export {
   buyable,
   COUNT_STATUSES,
-  goodsLineTotal,
   MATERIAL_UNITS,
   PURCHASE_STATUSES,
   qtyText,

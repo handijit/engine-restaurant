@@ -33,6 +33,7 @@ import { useState } from "react";
 import { ActionDialog } from "../action-dialog";
 import { usePrintPaper } from "../devices";
 import { moneyText, timeText, useWrite } from "../kit";
+import { readOnly } from "../parts/cells";
 
 type Dialog =
   | { readonly kind: "float" | "settle"; readonly of: CourierAccount }
@@ -206,7 +207,7 @@ const Couriers = (): ReactElement => {
               label="Kuryeler"
               rows={[...couriers]}
               getRowKey={({ id }) => id}
-              columns={[
+              columns={readOnly("computed", [
                 {
                   key: "name",
                   label: "Kurye",
@@ -266,7 +267,7 @@ const Couriers = (): ReactElement => {
                     </div>
                   ),
                 },
-              ]}
+              ])}
             />
           )}
         </TableCard>
@@ -276,7 +277,7 @@ const Couriers = (): ReactElement => {
               label="Bugün teslim alınan paralar"
               rows={[...settlements]}
               getRowKey={({ id }) => id}
-              columns={[
+              columns={readOnly("log", [
                 {
                   key: "at",
                   label: "Saat",
@@ -356,7 +357,7 @@ const Couriers = (): ReactElement => {
                       </div>
                     ),
                 },
-              ]}
+              ])}
             />
           </TableCard>
         )}

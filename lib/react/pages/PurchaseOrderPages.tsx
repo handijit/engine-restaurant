@@ -29,23 +29,25 @@ import {
   DateField,
   Field,
   formatDate,
-  formatPercent,
   FormGrid,
   FormGridItem,
   Input,
-  TotalsList,
   UIVariant,
 } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 import { useEffect, useState } from "react";
 
 import { Fact, moneyText, useRun, useWrite } from "../kit";
+import { editIn, readOnly, useCellWrite } from "../parts/cells";
 import { PersonField } from "../parts/picker";
 import type { Route } from "../routes";
 import {
   BoughtLines,
   EMPTY,
+  boughtPriceCell,
+  boughtQtyCell,
   linesOf,
+  PaperTotals,
   priceText,
   useBoughtLines,
 } from "../stock/bought-lines";
@@ -76,8 +78,9 @@ const OrderForm = ({
   const [supplier, setSupplier] = useState(order?.supplierId ?? null);
   const [deliveryDate, setDeliveryDate] = useState(order?.deliveryDate ?? "");
   const [note, setNote] = useState(order?.note ?? "");
-  const bought = useBoughtLines(initial);
-  const { draft, lines } = bought;
+  const bought = useBoughtLines(initial, order?.vatCorrections);
+  const { corrections, draft, lines } = bought;
+  const [started] = useState(corrections);
   const [saved, setSaved] = useState<string | null>(null);
   // Left only after the guard saw that nothing is unsaved any more.
   useEffect(() => {
@@ -94,6 +97,7 @@ const OrderForm = ({
           supplier,
           deliveryDate: deliveryDate === "" ? null : deliveryDate,
           note,
+          vatCorrections: corrections,
           lines: lines.map(({ material, ...line }) => ({
             ...omit(line, "key", "ordered", "expiresOn"),
             material: material.id,
@@ -131,6 +135,7 @@ const OrderForm = ({
         isDirty={
           saved === null &&
           (lines !== initial ||
+            corrections !== started ||
             draft !== EMPTY ||
             supplier !== (order?.supplierId ?? null) ||
             deliveryDate !== (order?.deliveryDate ?? "") ||
@@ -179,7 +184,13 @@ const OrderForm = ({
             </FormGridItem>
           </FormGrid>
         </ContentCard>
-        <BoughtLines {...bought} title="Malzeme" hasVat={false} words={WORDS} />
+        <BoughtLines
+          {...bought}
+          title="Malzeme"
+          date={today()}
+          hasVat={false}
+          words={WORDS}
+        />
       </div>
     </Page>
   );
@@ -221,6 +232,7 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
   const navigation = useNavigation<Route>();
   const run = useRun();
   const write = useWrite();
+  const cell = useCellWrite();
   const [dialog, setDialog] = useState<
     "cancel" | "close" | "give" | "remove" | null
   >(null);
@@ -250,6 +262,30 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
   const isAwaited = status === "given" || status === "partial";
   const said = PURCHASE_STATUSES.find(({ value }) => value === status);
   const close = (): void => setDialog(null);
+  /** A draft's line is written the way its form writes it: with the whole order. */
+  const change = (
+    { id: line }: Line,
+    values: Partial<Pick<Line, "qty" | "unitPrice">>
+  ): Promise<string | null> =>
+    cell(
+      "inventory.order.save",
+      {
+        draft: { id, version },
+        supplier: supplierId,
+        deliveryDate: order.deliveryDate,
+        note: order.note,
+        vatCorrections: order.vatCorrections,
+        lines: order.lines.map((one) => ({
+          material: one.materialId,
+          pack: one.pack,
+          qty: one.qty,
+          unitPrice: one.unitPrice,
+          vatRate: one.vatRate,
+          ...(one.id === line ? values : {}),
+        })),
+      },
+      load.reload
+    );
   const act = async (
     name: "close" | "give" | "reopen",
     done: string
@@ -399,7 +435,7 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                     label="Malzemeler"
                     rows={[...order.lines]}
                     getRowKey={(line) => line.id}
-                    columns={[
+                    columns={readOnly("final", [
                       {
                         key: "name",
                         label: "Malzeme",
@@ -422,6 +458,15 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                         isNumeric: true,
                         isAlwaysVisible: true,
                         render: ({ qty, unit }) => qtyText(qty, unit),
+                        edit: editIn(
+                          {
+                            draw: (slot) =>
+                              boughtQtyCell<Line>(slot.row.unit, (line, qty) =>
+                                change(line, { qty })
+                              ).draw(slot),
+                          },
+                          () => isDraft
+                        ),
                       },
                       ...(isDraft || status === "cancelled"
                         ? []
@@ -441,12 +486,12 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                         label: "Birim fiyat",
                         isMoney: true,
                         render: ({ unitPrice }) => priceText(unitPrice),
-                      },
-                      {
-                        key: "vat",
-                        label: "KDV",
-                        isNumeric: true,
-                        render: ({ vatRate }) => formatPercent(vatRate / 100),
+                        edit: editIn(
+                          boughtPriceCell<Line>((line, unitPrice) =>
+                            change(line, { unitPrice })
+                          ),
+                          () => isDraft
+                        ),
                       },
                       {
                         key: "amount",
@@ -455,22 +500,9 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                         isAlwaysVisible: true,
                         render: ({ amount }) => moneyText(amount),
                       },
-                    ]}
+                    ])}
                   />
-                  <TotalsList
-                    items={[
-                      {
-                        term: "Ara toplam",
-                        description: moneyText(order.subtotal),
-                      },
-                      { term: "KDV", description: moneyText(order.vat) },
-                      {
-                        term: "Toplam (KDV dahil)",
-                        description: moneyText(order.total),
-                        isTotal: true,
-                      },
-                    ]}
-                  />
+                  <PaperTotals {...order} />
                 </TableCard>
                 {order.goods.length > 0 && (
                   <TableCard title="Bu siparişten gelenler">
@@ -481,7 +513,7 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                       onRowActivate={(row) =>
                         navigation.navigate({ view: "goods", id: row.id })
                       }
-                      columns={[
+                      columns={readOnly("final", [
                         {
                           key: "date",
                           label: "Tarih",
@@ -500,7 +532,7 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                           isAlwaysVisible: true,
                           render: ({ total }) => moneyText(total),
                         },
-                      ]}
+                      ])}
                     />
                   </TableCard>
                 )}

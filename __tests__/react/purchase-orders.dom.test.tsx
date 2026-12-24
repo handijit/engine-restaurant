@@ -12,6 +12,7 @@ import {
   openProgram,
   submit,
   tab,
+  type,
 } from "../support/screen";
 
 const LIRA4 = 10_000;
@@ -58,9 +59,7 @@ it("prepares an order from what ran low and receives it in two parts", async () 
 
   await act("Düzenle");
   await heading("Siparişi düzenle");
-  await click("Düzenle: Kutu kola");
-  await fill("Miktar", "3");
-  await click("Satırı değiştir");
+  await type(/^Miktar.*Koli/, "3");
   await fill("Not", "Sabah gelsin");
   await click("Kaydet");
   await heading("Sipariş taslağı");
@@ -74,9 +73,7 @@ it("prepares an order from what ran low and receives it in two parts", async () 
 
   await click("Mal geldi");
   await screen.findByText("Son kullanma tarihini yazın");
-  await click("Düzenle: Kutu kola");
-  await fill("Gelen miktar", "1");
-  await click("Satırı değiştir");
+  await type(/^Miktar.*Koli/, "1");
   await click("Çıkar: Süt");
   await click("Kaydet");
   await heading("Mal kabul");

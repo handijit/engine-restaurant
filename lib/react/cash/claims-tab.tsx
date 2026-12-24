@@ -26,6 +26,7 @@ import { useState } from "react";
 import { ActionDialog } from "../action-dialog";
 import { Fact, moneyText } from "../kit";
 import type { Frame } from "../use-listed";
+import { readOnly } from "../parts/cells";
 
 const sum = (values: readonly number[]): number =>
   values.reduce((total, each) => total + each, 0);
@@ -164,7 +165,7 @@ const ClaimsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                   label="Kart alacakları"
                   rows={[...rows]}
                   getRowKey={({ account }) => account}
-                  columns={[
+                  columns={readOnly("computed", [
                     {
                       key: "name",
                       label: "Ödeme türü",
@@ -207,7 +208,7 @@ const ClaimsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                         </WriteButton>
                       ),
                     },
-                  ]}
+                  ])}
                 />
               )}
             </TableCard>

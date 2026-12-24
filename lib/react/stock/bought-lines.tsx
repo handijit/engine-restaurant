@@ -4,10 +4,20 @@ import {
   TableCard,
   WriteButton,
 } from "@handijitcom/app-kit/react";
-import { goodsLineTotal, ONE, qtyText } from "@handijitcom/engine-restaurant";
-import type { PurchaseOrderDetail } from "@handijitcom/engine-restaurant";
+import type { Pct2 } from "@handijitcom/decimal";
+import { VatSection } from "@handijitcom/domain-commercial-document/react";
 import {
-  Button,
+  ONE,
+  purchasePaper,
+  purchaseSums,
+  qtyText,
+} from "@handijitcom/engine-restaurant";
+import type {
+  PurchaseCorrection,
+  PurchaseOrderDetail,
+  PurchaseTax,
+} from "@handijitcom/engine-restaurant";
+import {
   DataTable,
   DateField,
   Field,
@@ -15,7 +25,6 @@ import {
   formatPercent,
   FormGrid,
   FormGridItem,
-  ReadOnlyValue,
   ScaledInput,
   Select,
   StatusBadge,
@@ -23,10 +32,13 @@ import {
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
+import type { DataTableCellEdit } from "@handijitcom/ui";
+import { dateCell, numberCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { moneyText } from "../kit";
+import { editIn, readOnly } from "../parts/cells";
 import { MaterialField, QtyInput } from "./fields";
 import type { MaterialRow } from "./fields";
 
@@ -46,27 +58,60 @@ type Bought = {
   readonly ordered: { readonly line: string; readonly waiting: number } | null;
 };
 type Draft = {
-  /** The line of the list that is written over; null: a new one. */
-  readonly key: number | null;
-  readonly ordered: Bought["ordered"];
   readonly material: MaterialRow | null;
   readonly pack: string | null;
   readonly qty: number | null;
   readonly unitPrice: number | null;
-  readonly vatRate: number | null;
   readonly expiresOn: string;
 };
 
 const EMPTY: Draft = {
-  key: null,
-  ordered: null,
   material: null,
   pack: null,
   qty: null,
   unitPrice: null,
-  vatRate: null,
   expiresOn: "",
 };
+
+const NONE: readonly PurchaseCorrection[] = [];
+/** The most one line takes (`Qty4`). */
+const MOST_BOUGHT = 100_000_000_000;
+/** What is bought is always a material, whose card has its rate. */
+const EVERY_LINE = (): boolean => true;
+
+type Write<Row, Value> = (
+  row: Row,
+  value: Value
+) => Promise<string | null> | null;
+/** How much is bought, in what it is bought in. */
+const boughtQtyCell = <Row extends { readonly qty: number }>(
+  unit: string,
+  onSave: Write<Row, number>
+): DataTableCellEdit<Row> =>
+  numberCell({
+    scaleDigits: 4,
+    suffix: unit,
+    max: MOST_BOUGHT,
+    value: ({ qty }) => qty,
+    onSave: (row, qty) =>
+      (qty ?? 0) === 0
+        ? Promise.resolve("Miktarı yazın.")
+        : onSave(row, qty as number),
+  });
+/** For how much each is bought. */
+const boughtPriceCell = <Row extends { readonly unitPrice: number }>(
+  onSave: Write<Row, number>
+): DataTableCellEdit<Row> =>
+  numberCell({
+    scaleDigits: 4,
+    minFractionDigits: 2,
+    suffix: "TL",
+    value: ({ unitPrice }) => unitPrice,
+    onSave: (row, unitPrice) =>
+      unitPrice === null
+        ? Promise.resolve("Birim fiyatı yazın.")
+        : onSave(row, unitPrice),
+  });
 
 const unitText = ({ material, pack }: Pick<Bought, "material" | "pack">) =>
   pack ?? material.unit;
@@ -114,45 +159,38 @@ const LineFields = ({
   hasVat,
   onAdd,
   onChange,
-  onLeave,
   words,
 }: {
   readonly draft: Draft;
   readonly hasVat: boolean;
   readonly onChange: (draft: Draft) => void;
   readonly onAdd: () => void;
-  readonly onLeave: () => void;
   readonly words: PaperWords;
 }): ReactElement => {
-  const { material, ordered, pack } = draft;
+  const { material, pack } = draft;
   const missing = missingOf(draft, words);
   return (
     <FormGrid>
       <FormGridItem span={6}>
-        {ordered !== null && material !== null ? (
-          <ReadOnlyValue label="Malzeme" value={material.name} />
-        ) : (
-          <MaterialField
-            isBoughtOnly
-            value={material}
-            onChange={(chosen) => {
-              // It mostly comes the way it came before: by the box.
-              const first = chosen?.packs[0]?.name ?? null;
-              onChange(
-                chosen === null
-                  ? EMPTY
-                  : {
-                      ...draft,
-                      material: chosen,
-                      pack: first,
-                      unitPrice: lastPrice(chosen, first, hasVat),
-                      vatRate: chosen.vat_rate,
-                      expiresOn: "",
-                    }
-              );
-            }}
-          />
-        )}
+        <MaterialField
+          isBoughtOnly
+          value={material}
+          onChange={(chosen) => {
+            // It mostly comes the way it came before: by the box.
+            const first = chosen?.packs[0]?.name ?? null;
+            onChange(
+              chosen === null
+                ? EMPTY
+                : {
+                    ...draft,
+                    material: chosen,
+                    pack: first,
+                    unitPrice: lastPrice(chosen, first, hasVat),
+                    expiresOn: "",
+                  }
+            );
+          }}
+        />
       </FormGridItem>
       <FormGridItem span={3}>
         <Field label="Birim">
@@ -160,7 +198,7 @@ const LineFields = ({
             <Select
               {...control}
               label="Birim"
-              isDisabled={material === null || ordered !== null}
+              isDisabled={material === null}
               options={[
                 { value: OWN_UNIT, label: material?.unit ?? "–" },
                 ...(material?.packs ?? []).map(({ factor, name }) => ({
@@ -210,20 +248,6 @@ const LineFields = ({
           )}
         </Field>
       </FormGridItem>
-      <FormGridItem span={3}>
-        <Field label="KDV oranı">
-          {(control) => (
-            <ScaledInput
-              {...control}
-              scaleDigits={2}
-              max={ONE}
-              prefix="%"
-              value={draft.vatRate}
-              onChange={(vatRate) => onChange({ ...draft, vatRate })}
-            />
-          )}
-        </Field>
-      </FormGridItem>
       {words.hasDays && material?.expires === true && (
         <FormGridItem span={3}>
           <Field label="Son kullanma tarihi" isRequired>
@@ -247,20 +271,13 @@ const LineFields = ({
           disabledReason={missing ?? ""}
           onClick={onAdd}
         >
-          {draft.key === null ? "Listeye ekle" : "Satırı değiştir"}
+          Listeye ekle
         </WriteButton>
-        {draft.key !== null && (
-          <Button type="button" variant={UIVariant.GHOST} onClick={onLeave}>
-            Vazgeç
-          </Button>
-        )}
       </FormGridItem>
     </FormGrid>
   );
 };
 
-const totalOf = (line: Bought, hasVat: boolean): number =>
-  goodsLineTotal({ ...line, pricesIncludeVat: hasVat });
 const hasNoDay = (
   { expiresOn, material }: Bought,
   { hasDays }: PaperWords
@@ -292,117 +309,161 @@ const linesOf = async (
 
 type BoughtList = {
   readonly lines: readonly Bought[];
+  readonly corrections: readonly PurchaseCorrection[];
   readonly draft: Draft;
-  /** Changes with every line written: the fields are drawn anew, empty. */
+  /** Changes with every line added: the fields are drawn anew, empty. */
   readonly round: number;
-  /** Writes a line, new or of the list. */
   readonly write: (draft: Draft) => void;
   readonly add: () => void;
+  readonly change: (line: Bought, values: Partial<Bought>) => void;
+  /** The VAT as the end of the paper has it: a rate for each line, and the supplier's own sums. */
+  readonly tax: (
+    rates: readonly number[],
+    corrections: readonly PurchaseCorrection[]
+  ) => void;
   readonly drop: (line: Bought) => void;
 };
 
 /** The lines of what is bought, and the one being written. */
-const useBoughtLines = (initial: readonly Bought[] = []): BoughtList => {
+const useBoughtLines = (
+  initial: readonly Bought[] = [],
+  corrected: readonly PurchaseCorrection[] = NONE
+): BoughtList => {
   const [lines, setLines] = useState(initial);
+  const [corrections, setCorrections] = useState(corrected);
   const [draft, setDraft] = useState(EMPTY);
   const [round, setRound] = useState(initial.length);
-  const clear = (): void => {
-    setDraft(EMPTY);
-    setRound(round + 1);
-  };
   return {
     lines,
+    corrections,
     draft,
     round,
     write: setDraft,
     add: () => {
-      const line: Bought = {
-        key: draft.key ?? round,
-        material: draft.material as MaterialRow,
-        pack: draft.pack,
-        qty: draft.qty as number,
-        unitPrice: draft.unitPrice as number,
-        vatRate: draft.vatRate ?? 0,
-        expiresOn: draft.expiresOn === "" ? null : draft.expiresOn,
-        ordered: draft.ordered,
-      };
+      const material = draft.material as MaterialRow;
+      setLines([
+        ...lines,
+        {
+          key: round,
+          material,
+          pack: draft.pack,
+          qty: draft.qty as number,
+          unitPrice: draft.unitPrice as number,
+          vatRate: material.vat_rate,
+          expiresOn: draft.expiresOn === "" ? null : draft.expiresOn,
+          ordered: null,
+        },
+      ]);
+      setDraft(EMPTY);
+      setRound(round + 1);
+    },
+    change: ({ key }, values) =>
       setLines(
-        draft.key === null
-          ? [...lines, line]
-          : lines.map((one) => (one.key === draft.key ? line : one))
+        lines.map((line) => (line.key === key ? { ...line, ...values } : line))
+      ),
+    tax: (rates, next) => {
+      setLines(
+        lines.map((line, at) => ({ ...line, vatRate: rates[at] as number }))
       );
-      clear();
+      setCorrections(next);
     },
     drop: ({ key }) => {
-      setLines(lines.filter((line) => line.key !== key));
-      // It may be the one being written over.
-      if (draft.key === key) clear();
+      const left = lines.filter((line) => line.key !== key);
+      setLines(left);
+      // A rate nothing is left of has nothing to correct.
+      setCorrections(
+        corrections.filter(({ rate }) =>
+          left.some(({ vatRate }) => vatRate === rate)
+        )
+      );
     },
   };
 };
 
-/** What is bought, line by line: the fields of one and the list of all. */
+/** What a paper comes to: without VAT, the VAT of each rate and with it. */
+const PaperTotals = ({
+  subtotal,
+  taxes,
+  total,
+}: {
+  readonly subtotal: number;
+  readonly taxes: readonly PurchaseTax[];
+  readonly total: number;
+}): ReactElement => (
+  <TotalsList
+    items={[
+      { term: "Ara toplam", description: moneyText(subtotal) },
+      ...taxes.map(({ rate, vat }) => ({
+        term: `KDV ${formatPercent(rate / 100)}`,
+        description: moneyText(vat),
+      })),
+      {
+        term: "Toplam (KDV dahil)",
+        description: moneyText(total),
+        isTotal: true,
+      },
+    ]}
+  />
+);
+
+/** What is bought, line by line: the fields of one, the list of all and the VAT at its end. */
 const BoughtLines = ({
   add,
+  change,
+  corrections,
+  date,
   draft,
   drop,
   hasVat,
   lines,
   round,
+  tax,
   title,
   words,
   write,
 }: BoughtList & {
   readonly title: string;
+  /** The paper's day: the rates in force are that day's. */
+  readonly date: string;
   readonly hasVat: boolean;
   readonly words: PaperWords;
 }): ReactElement => {
-  const total = lines.reduce((sum, line) => sum + totalOf(line, hasVat), 0);
+  const paper = purchasePaper({
+    date,
+    pricesIncludeVat: hasVat,
+    lines,
+    vatCorrections: corrections,
+  });
+  const sums = purchaseSums(paper);
   return (
     <>
       <ContentCard title={title}>
         <LineFields
-          key={`${String(round)}-${String(draft.key)}`}
+          key={round}
           draft={draft}
           hasVat={hasVat}
           words={words}
           onChange={write}
           onAdd={add}
-          onLeave={() => write(EMPTY)}
         />
       </ContentCard>
-      <TableCard
-        title="Liste"
-        totals={
-          <TotalsList
-            items={[
-              {
-                term: "Toplam (KDV dahil)",
-                description: moneyText(total),
-                isTotal: true,
-              },
-            ]}
-          />
-        }
-      >
+      <TableCard title="Liste">
         <DataTable<Bought>
           label={words.list}
           rows={[...lines]}
           getRowKey={({ key }) => String(key)}
           emptyMessage={words.empty}
-          columns={[
+          columns={readOnly("computed", [
             {
               key: "name",
               label: "Malzeme",
+              readOnly: "page",
               isAlwaysVisible: true,
               render: (line) => (
                 <div className="restaurant-cell">
                   <span>{line.material.name}</span>
                   {line.ordered !== null && (
                     <span>{`Siparişten beklenen ${qtyText(line.ordered.waiting, unitText(line))}`}</span>
-                  )}
-                  {line.expiresOn !== null && (
-                    <span>{`Son kullanma ${formatDate(line.expiresOn)}`}</span>
                   )}
                   {hasNoDay(line, words) && (
                     <StatusBadge tone="warning">
@@ -418,25 +479,53 @@ const BoughtLines = ({
               isNumeric: true,
               isAlwaysVisible: true,
               render: (line) => qtyText(line.qty, unitText(line)),
+              edit: {
+                draw: (slot) =>
+                  boughtQtyCell<Bought>(unitText(slot.row), (line, qty) => {
+                    change(line, { qty });
+                    return null;
+                  }).draw(slot),
+              },
             },
             {
               key: "price",
-              label: "Birim fiyat",
-              isMoney: true,
-              render: ({ unitPrice }) => priceText(unitPrice),
-            },
-            {
-              key: "vat",
-              label: "KDV",
-              isNumeric: true,
-              render: ({ vatRate }) => formatPercent(vatRate / 100),
-            },
-            {
-              key: "total",
-              label: "Tutar (KDV dahil)",
+              label: `Birim fiyat (KDV ${hasVat ? "dahil" : "hariç"})`,
               isMoney: true,
               isAlwaysVisible: true,
-              render: (line) => moneyText(totalOf(line, hasVat)),
+              render: ({ unitPrice }) => priceText(unitPrice),
+              edit: boughtPriceCell<Bought>((line, unitPrice) => {
+                change(line, { unitPrice });
+                return null;
+              }),
+            },
+            ...(words.hasDays && lines.some(({ material }) => material.expires)
+              ? [
+                  {
+                    key: "expiresOn",
+                    label: "Son kullanma",
+                    isAlwaysVisible: true,
+                    render: ({ expiresOn }: Bought) =>
+                      expiresOn === null ? "–" : formatDate(expiresOn),
+                    edit: editIn<Bought>(
+                      dateCell({
+                        value: ({ expiresOn }) => expiresOn,
+                        onSave: (line, expiresOn) => {
+                          change(line, { expiresOn });
+                          return null;
+                        },
+                      }),
+                      ({ material }) => material.expires
+                    ),
+                  },
+                ]
+              : []),
+            {
+              key: "amount",
+              label: "Tutar",
+              isMoney: true,
+              isAlwaysVisible: true,
+              render: (line) =>
+                moneyText(sums.lines[lines.indexOf(line)]?.base ?? 0),
             },
             {
               key: "drop",
@@ -444,33 +533,38 @@ const BoughtLines = ({
               align: "end",
               isAlwaysVisible: true,
               render: (line) => (
-                <>
-                  <WriteButton
-                    type="button"
-                    size={UISize.SMALL}
-                    variant={UIVariant.GHOST}
-                    aria-label={`Düzenle: ${line.material.name}`}
-                    onClick={() =>
-                      write({ ...line, expiresOn: line.expiresOn ?? "" })
-                    }
-                  >
-                    Düzenle
-                  </WriteButton>
-                  <WriteButton
-                    type="button"
-                    size={UISize.SMALL}
-                    variant={UIVariant.GHOST}
-                    aria-label={`Çıkar: ${line.material.name}`}
-                    onClick={() => drop(line)}
-                  >
-                    Çıkar
-                  </WriteButton>
-                </>
+                <WriteButton
+                  type="button"
+                  size={UISize.SMALL}
+                  variant={UIVariant.GHOST}
+                  aria-label={`Çıkar: ${line.material.name}`}
+                  onClick={() => drop(line)}
+                >
+                  Çıkar
+                </WriteButton>
               ),
             },
-          ]}
+          ])}
         />
       </TableCard>
+      {lines.length > 0 && (
+        <ContentCard title="KDV ve toplam">
+          <VatSection
+            isSupplier
+            hasReasons={false}
+            isCarded={EVERY_LINE}
+            defaultVatRate={0 as Pct2}
+            value={paper}
+            onChange={(next) =>
+              tax(
+                next.lines.map(({ vatRate }) => vatRate as number),
+                next.vatCorrections
+              )
+            }
+          />
+          <PaperTotals {...sums} />
+        </ContentCard>
+      )}
     </>
   );
 };
@@ -478,10 +572,13 @@ const BoughtLines = ({
 export type { Bought, PaperWords };
 export {
   BoughtLines,
+  boughtPriceCell,
+  boughtQtyCell,
   EMPTY,
   hasNoDay,
   lastPrice,
   linesOf,
+  PaperTotals,
   priceText,
   useBoughtLines,
 };

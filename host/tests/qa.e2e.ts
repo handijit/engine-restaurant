@@ -8,6 +8,8 @@ import {
   DEFAULT_ALLOW,
   defineQa,
   electronHooks,
+  engineOf,
+  keepScreenList,
   runQa,
 } from "@handijitcom/qa";
 import type { QaPage, RouteSpec } from "@handijitcom/qa";
@@ -17,6 +19,11 @@ import { PROGRAM } from "../program";
 import { dish, leaveTo, menu, openRow, openTable, settings } from "./drive";
 import { launchHost, launchReadOnlyHost, passFirstStart, test } from "./launch";
 import type { Kind } from "./launch";
+
+/** The engine's own folder, and the folder of the runs' reports. */
+const ROOT = join(import.meta.dirname, "../..");
+const REPORTS_FOLDER = join(import.meta.dirname, "../qa-report");
+const ENGINE = engineOf(ROOT);
 
 /** qa hands its structural page; the program's page is Playwright's. */
 const asPage = (page: QaPage): Page => page as unknown as Page;
@@ -136,8 +143,10 @@ const PANELS: readonly (readonly [string, string, ...string[]])[] = [
   ["Menü", "Hazır notlar", "Yeni not"],
   ["Menü", "Kurallar"],
   ["Stok", "Alınacaklar"],
+  ["Stok", "Siparişler"],
   ["Stok", "Mal kabul"],
   ["Stok", "Sayım"],
+  ["Stok", "Depolar", "Yeni depo"],
   ["Müşteriler", "Borçlular"],
   ["Müşteriler", "Tedarikçiler", "Yeni tedarikçi"],
   ["Kasa", "Kasa hareketleri", "Kasa giriş ve çıkış"],
@@ -170,7 +179,12 @@ const REPORTS = [
 ] as const;
 
 /** The screens that only write: their way in is greyed while the program is read-only. */
-const WRITING = ["Yeni paket sipariş", "Yeni mal kabul", "Gün sonu yap"];
+const WRITING = [
+  "Yeni paket sipariş",
+  "Yeni tedarikçi siparişi",
+  "Yeni mal kabul",
+  "Gün sonu yap",
+];
 
 /** Every screen of the engine; the read-only turn opens no dialog, its ways in are greyed. */
 const RESTAURANT: readonly RouteSpec[] = [
@@ -262,6 +276,14 @@ const RESTAURANT: readonly RouteSpec[] = [
   {
     name: "Yeni mal kabul",
     open: behind("Stok", "Yeni mal kabul", /^Mal kabul/),
+  },
+  {
+    name: "Tedarikçi siparişi",
+    open: opening("Stok", /Örnek Gıda/, /^Siparişler/),
+  },
+  {
+    name: "Yeni tedarikçi siparişi",
+    open: behind("Stok", "Yeni sipariş", /^Siparişler/),
   },
   {
     name: "Kampanyalar",
@@ -432,7 +454,6 @@ const LANDINGS: readonly (readonly [RegExp, string])[] = [
   [/^Beklenen rezervasyon\b/u, "Rezervasyonlar"],
   [/^Vadesi geçen borçlu\b/u, "Müşteriler"],
   [/^Azalan malzeme\b/u, "Stok"],
-  [/^KDV oranlarını kontrol edin$/u, "Menü"],
   // The guest awaited in the sample.
   [/^Ayşe Yılmaz$/u, "Rezervasyonlar"],
 ];
@@ -469,10 +490,10 @@ const allow = [
   /^Hesap durumu$/u,
 ];
 
-/** `QA_QUICK=1`: one size and theme, while the screens are being written. */
+/** `QA_QUICK=1`: one size and theme, while the screens are being written; it lists no screen. */
 const quick =
   process.env["QA_QUICK"] === undefined
-    ? {}
+    ? { engine: ENGINE }
     : {
         viewports: [{ width: 1280, height: 800 }],
         themes: ["light" as const],
@@ -495,7 +516,7 @@ for (const [kind, routes] of places)
       ...quick,
     });
     const report = await runQa(page, qa, {
-      out: join(import.meta.dirname, `../qa-report/${kind}`),
+      out: join(REPORTS_FOLDER, `${kind}`),
       checks: ["tour"],
     });
     await app.close();
@@ -518,6 +539,7 @@ for (const [kind, all] of places)
       });
       const qa = defineQa({
         app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+        engine: ENGINE,
         allow,
         routes: group,
         targets: TARGETS,
@@ -525,10 +547,7 @@ for (const [kind, all] of places)
         themes: ["light"],
       });
       const report = await runQa(page, qa, {
-        out: join(
-          import.meta.dirname,
-          `../qa-report/buttons-${kind}-${from / GROUP}`
-        ),
+        out: join(REPORTS_FOLDER, `buttons-${kind}-${from / GROUP}`),
         checks: ["buttons"],
       });
       await app.close();
@@ -549,13 +568,14 @@ for (const [kind, all] of places)
     });
     const qa = defineQa({
       app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+      engine: ENGINE,
       allow,
       routes: [...all],
       viewports: [{ width: 1280, height: 800 }],
       themes: ["light"],
     });
     const report = await runQa(page, qa, {
-      out: join(import.meta.dirname, `../qa-report/typing-${kind}`),
+      out: join(REPORTS_FOLDER, `typing-${kind}`),
       checks: ["typing"],
     });
     await app.close();
@@ -568,6 +588,7 @@ test("QA guided tours", async () => {
   await passFirstStart(page, { company: "Demir Lokantası", isSample: true });
   const qa = defineQa({
     app: { name: PROGRAM.name, surface: "desktop", ...electronHooks(app) },
+    engine: ENGINE,
     allow,
     routes: [{ name: "Bugün", open: (each) => menu(asPage(each), "Bugün") }],
     viewports: [{ width: 1280, height: 800 }],
@@ -579,7 +600,7 @@ test("QA guided tours", async () => {
     },
   });
   const report = await runQa(page, qa, {
-    out: join(import.meta.dirname, "../qa-report/tours"),
+    out: join(REPORTS_FOLDER, "tours"),
     checks: ["tours"],
   });
   await app.close();
@@ -595,10 +616,20 @@ test("QA gates of the read-only program", async () => {
     routes: readOnly,
   });
   const report = await runQa(page, qa, {
-    out: join(import.meta.dirname, "../qa-report/read-only"),
+    out: join(REPORTS_FOLDER, "read-only"),
     // Its buttons are the shell test's: which are greyed, which stay open.
     checks: ["tour"],
   });
   await app.close();
   assertQaPassed(report);
+});
+
+// Last: what passed above, for the programs of this engine to leave out of their own runs.
+test("QA screen list", () => {
+  keepScreenList({
+    reports: REPORTS_FOLDER,
+    engine: ENGINE,
+    program: PROGRAM,
+    file: join(ROOT, "qa-screens.json"),
+  });
 });

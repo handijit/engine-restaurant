@@ -74,6 +74,16 @@ const page = {
 };
 const qty = z.number().int().positive("Miktarı yazın.").max(100_000_000_000);
 const price4 = z.number().int().min(0).max(100_000_000_000);
+/** What the supplier's invoice has beside the VAT worked out, a rate each. */
+const vatCorrections = z
+  .array(
+    z.object({
+      rate: z.number().int().min(0).max(ONE),
+      difference: z.number().int().min(-1_000_000_000).max(1_000_000_000),
+    })
+  )
+  .max(20)
+  .default([]);
 const note = z.string().trim().max(300).default("");
 /** A depot; none is the material's own, or the first one. */
 const warehouse = id.nullable().default(null);
@@ -742,6 +752,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
           date: day.optional(),
           note,
           pricesIncludeVat: z.boolean().default(false),
+          vatCorrections,
           warehouse,
           order: id.nullable().default(null),
           tender: id.nullable().default(null),
@@ -855,6 +866,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
             .min(1, "Tedarikçiyi seçin."),
           deliveryDate: day.nullable().default(null),
           note,
+          vatCorrections,
           lines: z
             .array(
               z.object({

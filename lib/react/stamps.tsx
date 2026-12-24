@@ -27,6 +27,7 @@ import { useState } from "react";
 import { ChoiceDialog } from "./order/choice-dialog";
 import type { OrderWork } from "./order/use-order";
 import type { Route } from "./routes";
+import { readOnly } from "./parts/cells";
 
 type Stamps = {
   readonly cards: readonly StampCard[];
@@ -138,7 +139,7 @@ const PersonStamps = ({
           rows={[...cards]}
           getRowKey={({ rule }) => rule}
           emptyMessage="Henüz damga tanımı yok. Kampanyalar bölümünde ekleyin."
-          columns={[
+          columns={readOnly("computed", [
             {
               key: "name",
               label: "Kart",
@@ -159,7 +160,7 @@ const PersonStamps = ({
               isAlwaysVisible: true,
               render: ({ rewards }) => String(rewards),
             },
-          ]}
+          ])}
         />
       </TableCard>
       <TableCard title="Damga hareketleri">
@@ -171,7 +172,7 @@ const PersonStamps = ({
           onRowActivate={({ orderId }) =>
             navigation.navigate({ view: "order", id: orderId })
           }
-          columns={[
+          columns={readOnly("log", [
             {
               key: "at",
               label: "Zaman",
@@ -194,7 +195,7 @@ const PersonStamps = ({
               render: ({ delta }) =>
                 `${delta > 0 ? "+" : "−"}${String(Math.abs(delta))}`,
             },
-          ]}
+          ])}
         />
       </TableCard>
     </>

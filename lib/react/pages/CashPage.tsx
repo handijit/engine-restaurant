@@ -54,7 +54,7 @@ const Reasons = (): ReactElement => (
         render: ({ kind }) => labelIn(REASON_KINDS, kind),
       },
       {
-        key: "stock",
+        key: "stock_effect",
         label: "Malzemesi",
         render: ({ stock_effect }) => labelIn(STOCK_EFFECTS, stock_effect),
       },
@@ -100,7 +100,7 @@ const Tenders = (): ReactElement => (
           commission === 0 ? "–" : `%${formatNumber(commission / 100, 2)}`,
       },
       {
-        key: "drawer",
+        key: "opens_drawer",
         label: "Çekmece",
         render: ({ opens_drawer }) => (opens_drawer ? "Açılır" : "–"),
       },

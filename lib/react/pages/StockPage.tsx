@@ -8,7 +8,6 @@ import {
 import {
   ListPage,
   PatternState,
-  Reference,
   TableCard,
   useNavigation,
   WriteFormDialog,
@@ -55,6 +54,7 @@ import { PlaceField, PlacesPanel, usePlaces } from "../stock/places";
 import type { Place } from "../stock/places";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
+import { readOnly, useRecordColumns } from "../parts/cells";
 
 type States = Readonly<Record<StockState, number>>;
 type Filter = {
@@ -152,6 +152,49 @@ const Materials = ({
     },
     placeholder: "Malzeme adı ara",
   });
+  const columns = useRecordColumns<MaterialRow>({
+    record: "material",
+    onOpen: ({ id }) => navigation.navigate({ view: "material", id }),
+    onChanged: list.reload,
+    columns: [
+      {
+        key: "name",
+        label: "Malzeme",
+        isAlwaysVisible: true,
+        render: ({ name }) => name,
+      },
+      {
+        key: "stock",
+        readOnly: "computed",
+        label: "Stok",
+        isNumeric: true,
+        isAlwaysVisible: true,
+        render: ({ is_made, stock, unit }) =>
+          is_made ? "–" : qtyText(stock, unit),
+      },
+      {
+        key: "critical",
+        label: "Kritik seviye",
+        isNumeric: true,
+        render: ({ critical, unit }) =>
+          critical === null ? "–" : qtyText(critical, unit),
+      },
+      {
+        key: "value",
+        readOnly: "computed",
+        label: "Değeri",
+        isMoney: true,
+        render: ({ is_made, value }) => (is_made ? "–" : moneyText(value)),
+      },
+      {
+        key: "state",
+        readOnly: "computed",
+        label: "Durum",
+        isAlwaysVisible: true,
+        render: (row) => <StateBadge {...row} />,
+      },
+    ],
+  });
   const add = {
     label: "Yeni malzeme",
     isWrite: true,
@@ -189,42 +232,7 @@ const Materials = ({
           onRowActivate={({ id }) =>
             navigation.navigate({ view: "material", id })
           }
-          columns={[
-            {
-              key: "name",
-              label: "Malzeme",
-              isAlwaysVisible: true,
-              render: ({ name }) => name,
-            },
-            {
-              key: "stock",
-              label: "Stok",
-              isNumeric: true,
-              isAlwaysVisible: true,
-              render: ({ is_made, stock, unit }) =>
-                is_made ? "–" : qtyText(stock, unit),
-            },
-            {
-              key: "critical",
-              label: "Kritik seviye",
-              isNumeric: true,
-              render: ({ critical, unit }) =>
-                critical === null ? "–" : qtyText(critical, unit),
-            },
-            {
-              key: "value",
-              label: "Değeri",
-              isMoney: true,
-              render: ({ is_made, value }) =>
-                is_made ? "–" : moneyText(value),
-            },
-            {
-              key: "state",
-              label: "Durum",
-              isAlwaysVisible: true,
-              render: (row) => <StateBadge {...row} />,
-            },
-          ]}
+          columns={columns}
         />
       </ListPage>
       {dialog === "filter" && (
@@ -345,6 +353,70 @@ const Buying = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const [isOrdering, setOrdering] = useState(false);
   const rows = load.data ?? [];
   const hasWanted = rows.some(({ suggested }) => suggested > 0);
+  const columns = useRecordColumns<ToBuy & { readonly is_made: false }>({
+    record: "material",
+    onOpen: ({ id }) => navigation.navigate({ view: "material", id }),
+    onChanged: load.reload,
+    columns: [
+      {
+        key: "name",
+        label: "Malzeme",
+        isAlwaysVisible: true,
+        render: ({ name }) => name,
+      },
+      {
+        key: "supplier",
+        readOnly: "computed",
+        label: "Son alınan yer",
+        render: ({ supplier }) => supplier ?? "–",
+      },
+      {
+        key: "stock",
+        readOnly: "computed",
+        label: "Stok",
+        isNumeric: true,
+        isAlwaysVisible: true,
+        render: ({ stock, unit }) => qtyText(stock, unit),
+      },
+      {
+        key: "critical",
+        label: "Kritik seviye",
+        isNumeric: true,
+        render: ({ critical, unit }) => qtyText(critical, unit),
+      },
+      {
+        key: "weekly",
+        readOnly: "computed",
+        label: "Son 7 günde kullanılan",
+        isNumeric: true,
+        render: ({ unit, weekly }) => qtyText(weekly, unit),
+      },
+      {
+        key: "ordered",
+        readOnly: "computed",
+        label: "Siparişte",
+        isNumeric: true,
+        render: ({ ordered, unit }) =>
+          ordered === 0 ? "–" : qtyText(ordered, unit),
+      },
+      {
+        key: "suggested",
+        readOnly: "computed",
+        label: "Alınacak",
+        isNumeric: true,
+        isAlwaysVisible: true,
+        render: ({ suggested, unit }) =>
+          suggested === 0 ? "–" : <strong>{qtyText(suggested, unit)}</strong>,
+      },
+      {
+        key: "amount",
+        readOnly: "computed",
+        label: "Yaklaşık tutar",
+        isMoney: true,
+        render: ({ amount }) => (amount === 0 ? "–" : moneyText(amount)),
+      },
+    ],
+  });
   const panel = (
     <PatternState
       isLoading={load.data === null}
@@ -373,73 +445,12 @@ const Buying = ({ frame }: { readonly frame: Frame }): ReactElement => {
             description="Stoğu kritik seviyesine inen malzemeler burada toplanır. Kritik seviyeyi malzemenin kartına yazın."
           />
         ) : (
-          <DataTable<ToBuy>
+          <DataTable<ToBuy & { readonly is_made: false }>
             label="Alınacaklar"
-            rows={[...rows]}
+            // What is made here is not bought.
+            rows={rows.map((row) => ({ ...row, is_made: false }))}
             getRowKey={({ id }) => id}
-            columns={[
-              {
-                key: "name",
-                label: "Malzeme",
-                isAlwaysVisible: true,
-                render: ({ id, name }) => (
-                  <Reference
-                    text={name}
-                    onOpen={() => navigation.navigate({ view: "material", id })}
-                  />
-                ),
-              },
-              {
-                key: "supplier",
-                label: "Son alınan yer",
-                render: ({ supplier }) => supplier ?? "–",
-              },
-              {
-                key: "stock",
-                label: "Stok",
-                isNumeric: true,
-                isAlwaysVisible: true,
-                render: ({ stock, unit }) => qtyText(stock, unit),
-              },
-              {
-                key: "critical",
-                label: "Kritik seviye",
-                isNumeric: true,
-                render: ({ critical, unit }) => qtyText(critical, unit),
-              },
-              {
-                key: "weekly",
-                label: "Son 7 günde kullanılan",
-                isNumeric: true,
-                render: ({ unit, weekly }) => qtyText(weekly, unit),
-              },
-              {
-                key: "ordered",
-                label: "Siparişte",
-                isNumeric: true,
-                render: ({ ordered, unit }) =>
-                  ordered === 0 ? "–" : qtyText(ordered, unit),
-              },
-              {
-                key: "suggested",
-                label: "Alınacak",
-                isNumeric: true,
-                isAlwaysVisible: true,
-                render: ({ suggested, unit }) =>
-                  suggested === 0 ? (
-                    "–"
-                  ) : (
-                    <strong>{qtyText(suggested, unit)}</strong>
-                  ),
-              },
-              {
-                key: "amount",
-                label: "Yaklaşık tutar",
-                isMoney: true,
-                render: ({ amount }) =>
-                  amount === 0 ? "–" : moneyText(amount),
-              },
-            ]}
+            columns={columns}
           />
         )}
       </TableCard>
@@ -506,7 +517,7 @@ const OrderList = ({ frame }: { readonly frame: Frame }): ReactElement => {
         onRowActivate={({ id }) =>
           navigation.navigate({ view: "purchase-order", id })
         }
-        columns={[
+        columns={readOnly("page", [
           {
             key: "date",
             label: "Tarih",
@@ -552,7 +563,7 @@ const OrderList = ({ frame }: { readonly frame: Frame }): ReactElement => {
             isAlwaysVisible: true,
             render: ({ total }) => moneyText(total),
           },
-        ]}
+        ])}
       />
     </ListPage>
   );
@@ -585,7 +596,7 @@ const GoodsList = ({ frame }: { readonly frame: Frame }): ReactElement => {
         rows={[...list.rows]}
         getRowKey={({ id }) => id}
         onRowActivate={({ id }) => navigation.navigate({ view: "goods", id })}
-        columns={[
+        columns={readOnly("final", [
           {
             key: "date",
             label: "Tarih",
@@ -637,7 +648,7 @@ const GoodsList = ({ frame }: { readonly frame: Frame }): ReactElement => {
             isAlwaysVisible: true,
             render: ({ total }) => moneyText(total),
           },
-        ]}
+        ])}
       />
     </ListPage>
   );
@@ -667,7 +678,7 @@ const Counts = (): ReactElement => {
             onRowActivate={({ id }) =>
               navigation.navigate({ view: "count", id })
             }
-            columns={[
+            columns={readOnly("log", [
               {
                 key: "at",
                 label: "Başlangıç",
@@ -709,7 +720,7 @@ const Counts = (): ReactElement => {
                   );
                 },
               },
-            ]}
+            ])}
           />
         )}
       </TableCard>

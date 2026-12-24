@@ -6,6 +6,7 @@ import { DataTable, StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
 import { labelIn, moneyText } from "../kit";
+import { readOnly } from "../parts/cells";
 
 /** Where an order stands, in its colour; one that gives back says so. */
 const OrderBadge = ({
@@ -39,7 +40,7 @@ const OrderTable = ({
       rows={[...rows]}
       getRowKey={({ id }) => id}
       onRowActivate={({ id }) => onOpen(id)}
-      columns={[
+      columns={readOnly("page", [
         {
           key: "no",
           label: "No",
@@ -89,7 +90,7 @@ const OrderTable = ({
           isAlwaysVisible: true,
           render: ({ total }) => moneyText(total),
         },
-      ]}
+      ])}
     />
   );
 };

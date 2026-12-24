@@ -38,8 +38,8 @@ const articlesOf = ({
             büyük satıyorsanız “Birden çok porsiyonu var” deyin.
           </p>
           <p>
-            KDV oranları Kurallar sekmesinde öneriyle gelir. Kontrol edip
-            “Oranlar doğru” deyene kadar Bugün sayfası hatırlatır.
+            KDV oranını ürün ürün yazmazsınız: oranlar Kurallar sekmesinde hazır
+            gelir, hesap kendiliğinden yapılır.
           </p>
           <p>
             Boy, çıkarılacak ya da eklenecek malzeme gibi seçimler Seçenekler

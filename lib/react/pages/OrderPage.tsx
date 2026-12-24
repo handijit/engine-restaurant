@@ -44,6 +44,7 @@ import { usePrintPaper } from "../devices";
 import { labelIn, moneyText, useRun } from "../kit";
 import { CollectFor } from "../parts/collect";
 import type { Route } from "../routes";
+import { readOnly } from "../parts/cells";
 
 type Dialog =
   | { readonly kind: "collect" | "invoice" | "refund" }
@@ -86,7 +87,7 @@ const Lines = ({ order }: Pick<OrderDetail, "order">): ReactElement => (
       rows={order.lines.filter(({ qty }) => qty !== 0)}
       getRowKey={({ id }) => id}
       emptyMessage="Ürün kalmamış."
-      columns={[
+      columns={readOnly("page", [
         {
           key: "name",
           label: "Ürün",
@@ -121,7 +122,7 @@ const Lines = ({ order }: Pick<OrderDetail, "order">): ReactElement => (
           isAlwaysVisible: true,
           render: ({ total }) => moneyText(total),
         },
-      ]}
+      ])}
     />
   </TableCard>
 );
@@ -142,7 +143,7 @@ const Payments = ({
         rows={[...payments]}
         getRowKey={({ id }) => id}
         emptyMessage="Ödeme alınmadı."
-        columns={[
+        columns={readOnly("log", [
           {
             key: "at",
             label: "Tarih",
@@ -212,7 +213,7 @@ const Payments = ({
               );
             },
           },
-        ]}
+        ])}
       />
     </TableCard>
   );
@@ -229,7 +230,7 @@ const Refunds = ({
         rows={[...refunds]}
         getRowKey={({ id }) => id}
         onRowActivate={({ id }) => navigation.navigate({ view: "order", id })}
-        columns={[
+        columns={readOnly("final", [
           {
             key: "name",
             label: "İade",
@@ -248,7 +249,7 @@ const Refunds = ({
             isAlwaysVisible: true,
             render: ({ total }) => moneyText(total),
           },
-        ]}
+        ])}
       />
     </TableCard>
   );

@@ -12,6 +12,7 @@ import {
   submit,
   tab,
   takeBack,
+  type,
 } from "../support/screen";
 import { TL } from "../support/shop";
 
@@ -48,7 +49,11 @@ it("adds a material, takes a delivery of it, sends a part back and takes it all 
   await fill(/^Birim fiyat/, "300");
   await click("Listeye ekle");
   await screen.findByText("2 Bidon");
-  await screen.findAllByText(/606,00/);
+  // The card's rate, and what the supplier's own paper says of its VAT.
+  await screen.findByText("606,00 TL");
+  await type(/^KDV.*6,00/, "6,05");
+  await screen.findByText("606,05 TL");
+  await type(/^Oran.*%1/, "%10");
   await click("Çıkar: Süt");
   await screen.findByText("Henüz malzeme eklenmedi.");
   await choose(/^Malzeme/, "Süt");

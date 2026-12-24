@@ -15,6 +15,7 @@ import { moneyText, timeText } from "../kit";
 import type { Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
+import { readOnly } from "../parts/cells";
 
 /** What was short or over; with a second till each one that differed is named, never added up. */
 const differenceText = (tills: DayEndRow["tills"]): string => {
@@ -71,7 +72,7 @@ const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
         label="Kapanan günler"
         rows={[...list.rows]}
         getRowKey={({ id }) => id}
-        columns={[
+        columns={readOnly("final", [
           {
             key: "date",
             label: "Gün",
@@ -132,7 +133,7 @@ const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
               </Button>
             ),
           },
-        ]}
+        ])}
       />
     </ListPage>
   );

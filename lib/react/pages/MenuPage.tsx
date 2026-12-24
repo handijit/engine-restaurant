@@ -1,7 +1,6 @@
 import {
   ProgramRecordDialog,
   useEngine,
-  useLoad,
   useNumberSettings,
 } from "@handijitcom/app-kit/program-react";
 import {
@@ -12,8 +11,6 @@ import {
 import { today } from "@handijitcom/date";
 import { OUTPUT, SETTING } from "@handijitcom/engine-restaurant";
 import {
-  Alert,
-  formatPercent,
   StatusBadge,
   UISize,
   UIVariant,
@@ -22,7 +19,7 @@ import type { DataTableColumn } from "@handijitcom/ui";
 import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
-import { moneyText, useRun } from "../kit";
+import { moneyText } from "../kit";
 import { TabbedList } from "../parts/list";
 import { SmallList } from "../parts/small-list";
 import { OptionRecipesDialog } from "../stock/option-recipes";
@@ -34,7 +31,6 @@ type Card = Row & {
   readonly name: string;
   readonly group_name: string;
   readonly price: number;
-  readonly vat_rate: number;
   readonly station_name: string | null;
   readonly active: boolean;
   readonly sold_out: boolean;
@@ -54,12 +50,6 @@ const CARD_COLUMNS: readonly DataTableColumn<Card>[] = [
     render: ({ station_name }) => station_name ?? "–",
   },
   {
-    key: "vat",
-    label: "KDV",
-    isNumeric: true,
-    render: ({ vat_rate }) => formatPercent(vat_rate / 100),
-  },
-  {
     key: "price",
     label: "Fiyat",
     isMoney: true,
@@ -68,6 +58,7 @@ const CARD_COLUMNS: readonly DataTableColumn<Card>[] = [
   },
   {
     key: "status",
+    readOnly: "computed",
     label: "Durum",
     render: ({ active, sold_out }) => (
       <StatusBadge tone={!active ? "neutral" : sold_out ? "danger" : "success"}>
@@ -104,13 +95,21 @@ const Options = (): ReactElement => {
             render: ({ name }) => name,
           },
           {
-            key: "select",
-            label: "Seçim",
-            render: ({ max_select, min_select }) =>
-              `${min_select === 0 ? "İsteğe bağlı" : `En az ${String(min_select)}`}, en çok ${String(max_select)}`,
+            key: "min_select",
+            label: "En az",
+            isNumeric: true,
+            render: ({ min_select }) =>
+              min_select === 0 ? "İsteğe bağlı" : String(min_select),
+          },
+          {
+            key: "max_select",
+            label: "En çok",
+            isNumeric: true,
+            render: ({ max_select }) => String(max_select),
           },
           {
             key: "products",
+            readOnly: "computed",
             label: "Ürün",
             isNumeric: true,
             render: ({ product_count }) => String(product_count),
@@ -169,6 +168,7 @@ const Groups = (): ReactElement => (
       },
       {
         key: "products",
+        readOnly: "computed",
         label: "Ürün",
         isNumeric: true,
         render: ({ product_count }) => String(product_count),
@@ -201,7 +201,7 @@ const Stations = (): ReactElement => (
         render: ({ name }) => name,
       },
       {
-        key: "target",
+        key: "target_min",
         label: "Hedef süre",
         render: ({ target_min }) =>
           target_min === null ? "–" : `${String(target_min)} dk`,
@@ -244,8 +244,6 @@ const VAT_LIMITS = {
   refusal: "0 ile 100 arasında yazın.",
 } as const;
 
-type Stored = { readonly value: boolean; readonly version: number | null };
-
 const Rules = (): ReactElement => {
   const vat = useNumberSettings([
     {
@@ -261,50 +259,8 @@ const Rules = (): ReactElement => {
       hint: "“Alkollü içecek” işaretli yeni ürüne yazılır.",
     },
   ]);
-  const { call } = useEngine();
-  const run = useRun();
-  const checked = useLoad(
-    () =>
-      call<Readonly<Record<string, Stored>>>("core.settings.get", {
-        keys: [SETTING.vatChecked],
-      }),
-    []
-  );
-  const state = checked.data?.[SETTING.vatChecked];
   return (
-    <>
-      {state?.value === false && (
-        <Alert tone="warning" title="KDV oranlarını kontrol edin">
-          <p>
-            Aşağıdakiler öneridir: yeme içme hizmetinin ve alkollü içeceğin
-            yürürlükteki oranları. Bar ve birahanede bütün satış alkollü
-            içeceğin oranındadır. Emin değilseniz mali müşavirinize sorun. Oranı
-            değiştirirseniz önce kaydedin; önceden eklenen ürünün oranı kendi
-            kartından değişir.
-          </p>
-          <WriteButton
-            type="button"
-            size={UISize.SMALL}
-            variant={UIVariant.SECONDARY}
-            disabled={vat.isDirty}
-            onClick={() => {
-              void run(
-                "core.settings.save",
-                {
-                  key: SETTING.vatChecked,
-                  value: true,
-                  ...(state.version === null ? {} : { version: state.version }),
-                },
-                { done: "KDV oranları onaylandı." }
-              ).then(checked.reload);
-            }}
-          >
-            Oranlar doğru
-          </WriteButton>
-        </Alert>
-      )}
-      <RulesPanel sections={[{ id: "vat", label: "KDV oranları", ...vat }]} />
-    </>
+    <RulesPanel sections={[{ id: "vat", label: "KDV oranları", ...vat }]} />
   );
 };
 
@@ -341,6 +297,7 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
   return (
     <>
       <TabbedList<Card>
+        record="product"
         testId="menu"
         title="Menü"
         channel="catalog.product"
@@ -362,6 +319,7 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
             id: "menus",
             label: "Menüler",
             channel: "catalog.menu",
+            record: "menu",
             placeholder: "Menü adı ara",
             empty: {
               title: "Henüz menü yok.",
@@ -394,7 +352,6 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
             "has_portions",
             "price",
             "portions",
-            "vat_rate",
             "station",
           ]}
           onClose={() => setDialog(null)}
@@ -405,7 +362,7 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
         <ProgramRecordDialog
           record="menu"
           title="Yeni menü"
-          fields={["name", "group", "price", "vat_rate", "choices"]}
+          fields={["name", "group", "price", "choices"]}
           onClose={() => setDialog(null)}
           onSaved={({ id }) => open(id, true)}
         />

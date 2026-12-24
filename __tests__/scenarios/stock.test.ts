@@ -348,7 +348,7 @@ describe("goods from a supplier", () => {
       supplier: "Toptancı Veli",
       total: 1_980 * TL,
       isPaid: false,
-      lines: [{ unit: "Teneke", returnable: 2 * KG, total: 1_980 * TL }],
+      lines: [{ unit: "Teneke", returnable: 2 * KG, amount: 1_800 * TL }],
     });
     expect(place.detail(oil)).toMatchObject({
       stock: 36 * KG,
@@ -456,6 +456,50 @@ describe("goods from a supplier", () => {
         lines: [{ ...line, pack: "Kasa" }],
       })
     ).toContain("“Kasa” birimi yok");
+  });
+
+  it("takes the VAT as the supplier's invoice has it, into the cost and the debt", () => {
+    const place = larder();
+    const oil = place.material("Yağ");
+    const supplier = place.save("party.contact", {
+      name: "Toptancı",
+      kind: "supplier",
+    });
+    const line = { material: oil.id, qty: 10 * KG, vatRate: 100 };
+    const beside = { vatCorrections: [{ rate: 100, difference: 5 }] };
+    expect(
+      place.receive([{ ...line, unitPrice: 30 * LIRA4 }], {
+        ...beside,
+        supplier: supplier.id,
+      })
+    ).toMatchObject({
+      subtotal: 300 * TL,
+      taxes: [{ rate: 100, base: 300 * TL, vat: 305 }],
+      total: 303 * TL + 5,
+      lines: [{ amount: 300 * TL }],
+    });
+    expect(place.detail(oil).cost).toBe(30 * LIRA4);
+    expect(
+      place.call("party.account.state", { contact: supplier.id })
+    ).toMatchObject({ balance: -(303 * TL + 5) });
+    // Prices with their VAT stay as written, so what the goods cost gives the difference.
+    expect(
+      place.receive(
+        [
+          { ...line, unitPrice: 303_000 },
+          { ...line, unitPrice: 5 * LIRA4, vatRate: 0 },
+        ],
+        { ...beside, pricesIncludeVat: true }
+      )
+    ).toMatchObject({
+      supplier: null,
+      subtotal: 34_995 + 0,
+      taxes: [
+        { rate: 0, base: 50 * TL, vat: 0 },
+        { rate: 100, base: 29_995, vat: 305 },
+      ],
+      total: 353 * TL,
+    });
   });
 
   it("may be paid by transfer, with a note on the paper", () => {

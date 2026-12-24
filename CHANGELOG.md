@@ -16,7 +16,10 @@ All notable changes to this package are documented here. The format follows
   and the audit of what is voided, given free or made cheaper; the staff by their duty.
 - Menü: products with their portions, options, allergens and "Tükendi" for the day, menus at one
   price, ready notes and the places orders are made; alcohol is never part of a menu.
-- The VAT rates come as a suggestion; Bugün reminds of them until the place says they are right.
+- VAT is not asked line by line: a sale, an order to a supplier and a delivery have it at their end, a
+  rate each. On what is bought the rate and the VAT are put there as the supplier's invoice has them;
+  the debt, the payment and what the goods cost follow it.
+- What is written by hand is changed in its cell, in every list and table; a record's name opens it.
 - The ready lists of each kind of business: halls, option groups, notes, reasons and, switched off,
   example campaigns; a café has a barista where a restaurant has a waiter.
 - A group's course: at a table a main course waits until the starter is served.

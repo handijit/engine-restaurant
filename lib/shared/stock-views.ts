@@ -1,4 +1,5 @@
 // What the stock's operations answer the screens with.
+import type { PurchaseCorrection, PurchaseTax } from "./purchase";
 import type { CountStatus, PurchaseStatus } from "./stock";
 
 type StockMovement = {
@@ -76,6 +77,10 @@ type GoodsDetail = {
   readonly docNo: string;
   readonly date: string;
   readonly note: string;
+  /** Without VAT. */
+  readonly subtotal: number;
+  /** The VAT at its end, a rate each. */
+  readonly taxes: readonly PurchaseTax[];
   readonly total: number;
   readonly isPaid: boolean;
   readonly reversedAt: string | null;
@@ -97,7 +102,8 @@ type GoodsDetail = {
     readonly qty: number;
     readonly unitPrice: number;
     readonly vatRate: number;
-    readonly total: number;
+    /** Without VAT. */
+    readonly amount: number;
     readonly expiresOn: string | null;
     /** The depot it was put in. */
     readonly place: string;
@@ -124,7 +130,8 @@ type PurchaseOrderDetail = PurchaseOrderRow & {
   readonly supplierId: string;
   readonly note: string;
   readonly subtotal: number;
-  readonly vat: number;
+  readonly taxes: readonly PurchaseTax[];
+  readonly vatCorrections: readonly PurchaseCorrection[];
   readonly cancelReason: string | null;
   readonly lines: readonly {
     readonly id: string;
