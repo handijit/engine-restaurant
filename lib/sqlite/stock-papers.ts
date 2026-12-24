@@ -69,7 +69,8 @@ const ORDER_SOURCE = `{{> letterhead}}
 <tr><td>KDV</td><td>{{vat | money}}</td></tr>
 <tr><td><strong>Toplam (KDV dahil)</strong></td><td><strong>{{total | money}}</strong></td></tr>
 </table>
-{{#if note}}<p>{{note}}</p>{{/if}}`;
+{{#if note}}<p>{{note}}</p>{{/if}}
+{{> footer}}`;
 
 const onA4 = (
   output: string,

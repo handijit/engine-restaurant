@@ -10,7 +10,9 @@ import { expect } from "@playwright/test";
 import {
   answerDialogs,
   button,
+  dialog,
   dish,
+  leaveTo,
   menu,
   openRow,
   openTable,
@@ -88,6 +90,26 @@ test("S13: the data opens whole on another computer and goes out to Excel", asyn
     await button(other.page, "İleri").click();
     // The trial knows them: nobody is written twice.
     await said(other.page, /güncellenecek|zaten|değişmeyecek/);
+  });
+
+  await test.step("everything is deleted and the program starts anew", async () => {
+    await leaveTo(other.page, "Masalar");
+    await settings(other.page, "Yedekleme");
+    await button(other.page, "Tüm verileri sil").click();
+    await button(dialog(other.page), "Devam et").click();
+    await dialog(other.page)
+      .getByRole("textbox", { name: /SİL yazın/ })
+      .fill("SİL");
+    await button(dialog(other.page), "Hepsini sil").click();
+    await passFirstStart(other.page, {
+      company: "Yeni Lokanta",
+      isSample: false,
+      kind: "restaurant",
+    });
+    // No customer is left, and the kind is asked again.
+    await menu(other.page, "Müşteriler");
+    await expect(other.page.getByText("Burak Koç")).toHaveCount(0);
+    await menu(other.page, "Masalar");
   });
   await other.app.close();
 });

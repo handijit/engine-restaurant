@@ -55,7 +55,8 @@ const BILL_SOURCE = `{{> letterhead}}
 <p class="hd-muted">{{at | datetime}}{{#if waiter}} · {{waiter}}{{/if}}{{#if guests}} · {{guests}} kişi{{/if}}{{#if copy}} · <strong>{{copy}}. döküm</strong>{{/if}}</p>
 ${LINES}{{#if isPart}}<tr><td><strong>Kalan</strong></td><td><strong>{{due | money}}</strong></td></tr>{{/if}}
 </table>
-<p class="hd-note hd-center">${NO_BILL}</p>`;
+<p class="hd-note hd-center">${NO_BILL}</p>
+{{> footer}}`;
 
 /** Ödeme dökümü and İade dökümü: the number to call out, and how it was paid. */
 const SLIP_SOURCE = `{{> letterhead}}
@@ -67,7 +68,8 @@ ${LINES}{{#if tips}}<tr><td>Bahşiş</td><td>{{tips | money}}</td></tr>{{/if}}
 {{#if change}}<tr><td>Para üstü</td><td>{{change | money}}</td></tr>{{/if}}
 </table>
 ${ACCOUNT_LINE_PARTIAL}
-<p class="hd-note hd-center">${NO_RECEIPT}</p>`;
+<p class="hd-note hd-center">${NO_RECEIPT}</p>
+{{> footer}}`;
 
 const onRolls = (
   output: string,

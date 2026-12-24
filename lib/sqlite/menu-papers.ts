@@ -33,7 +33,8 @@ const PRICES_SOURCE = `{{> letterhead}}
 <tbody>
 {{#each fees as row}}<tr><td>{{row.name}}</td><td class="num">{{row.price | money}}</td></tr>
 {{/each}}</tbody>
-</table>{{/if}}`;
+</table>{{/if}}
+{{> footer}}`;
 
 /** A cup's own label: whose it is, what it is and what was asked of it. */
 const CUP_SOURCE = `{{#each labels as label}}<div class="cup">

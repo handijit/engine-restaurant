@@ -151,6 +151,7 @@ const PANELS: readonly (readonly [string, string, ...string[]])[] = [
 /** Ayarlar's closed list. */
 const SETTINGS = [
   "Firma",
+  "Belge seçenekleri",
   "Mesaj metinleri",
   "Belge serileri",
   "Cihazlar",
@@ -158,6 +159,7 @@ const SETTINGS = [
   "Yedekleme",
   "Örnek veri",
   "Lisans",
+  "Görünüm",
 ] as const;
 const REPORTS = [
   "Günlük satış",

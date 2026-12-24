@@ -23,6 +23,8 @@ const RESTAURANT_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "core.businessDay.open": "write",
     "core.undo.peek": "read",
     "core.undo": "write",
+    "core.document.choices": "read",
+    "core.document.choices.save": "write",
     "catalog.sales-grid": "read",
     "catalog.card": "read",
     "catalog.scan": "read",

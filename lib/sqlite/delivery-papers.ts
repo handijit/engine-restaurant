@@ -28,7 +28,8 @@ const ADDRESS_SOURCE = `{{> letterhead}}
 <tr><td>Toplam (KDV dahil)</td><td>{{total | money}}</td></tr>
 <tr><td><strong>{{#if due}}Kapıda alınacak{{else}}Ödendi{{/if}}</strong></td><td><strong>{{due | money}}</strong></td></tr>
 </table>
-<p class="hd-note hd-center">Mali değeri yoktur, fiş yerine geçmez.</p>`;
+<p class="hd-note hd-center">Mali değeri yoktur, fiş yerine geçmez.</p>
+{{> footer}}`;
 
 /** Kurye teslim dökümü: what was brought and what was handed over. */
 const COURIER_SOURCE = `{{> letterhead}}

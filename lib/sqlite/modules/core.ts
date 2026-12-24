@@ -1,5 +1,9 @@
 import { uniqueKey } from "@handijitcom/data";
 import type { DataContext } from "@handijitcom/data/sqlite";
+import {
+  DOCUMENT_CHOICE_CHANNELS,
+  documentChoiceOps,
+} from "@handijitcom/doc-template/sqlite";
 import type { RecordService } from "@handijitcom/engine-kit";
 import {
   operation,
@@ -140,6 +144,7 @@ const coreModule = (world: RestaurantWorld): OperationTable => {
     takeBack,
     undo,
   } = world;
+  const choices = documentChoiceOps(outputs);
   return {
     ...bridge(REASON, reasonRecord(data)),
     ...settingsOps(operations, { settings, schemaOf }),
@@ -206,6 +211,19 @@ const coreModule = (world: RestaurantWorld): OperationTable => {
             services.scheduling.rebuild();
           return { label: last.label };
         },
+      }),
+      /**
+       * Ayarlar's document choices: the logo, the phone and the note. The signatures and the VAT of a
+       * paper are always printed.
+       */
+      [DOCUMENT_CHOICE_CHANNELS.get]: operation({
+        input: z.unknown(),
+        run: choices.get,
+      }),
+      [DOCUMENT_CHOICE_CHANNELS.save]: operation({
+        input: z.unknown(),
+        undo: "Belge seçenekleri",
+        run: choices.save,
       }),
       "outputs.render": operation({ input: outputItem, run: outputs.render }),
       "outputs.merge": operation({

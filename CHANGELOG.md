@@ -87,7 +87,10 @@ All notable changes to this package are documented here. The format follows
   that goes, and a test proves it over the file's own tables (`auditPartyMerge`).
 - Locked rows (`write-lock.ts`): a closed day or an approved period stays as it is, whoever writes, the
   undo among them; a sector adds its own (`sector.locks`).
-- Requires @handijitcom/engine-kit ^2.22.0 and @handijitcom/app-kit ^8.14.0.
+- Requires @handijitcom/engine-kit ^2.24.0, @handijitcom/app-kit ^8.16.0 and
+  @handijitcom/doc-template ^1.7.0.
+- Ayarlar › Belge seçenekleri: the logo, the phone and a note under what the guest or a supplier gets;
+  a printed paper keeps what it was printed with. Görünüm (text size) and "Tüm verileri sil" are app-kit's.
 - The acceptance of the built program: the main tasks inside their clicks, the scenarios on a computer
   without internet, every import from .csv and .xlsx, the data moved to another computer, the design
   gates; two hundred random worlds of a restaurant and of a café; a year of two thousand orders a day.
