@@ -36,7 +36,7 @@ const copier = (db: Db, table: string, id: string) => {
   };
 };
 
-it.runIf(process.env["VOLUME"] === "1")(
+it(
   "S15: 2.000 orders a day for a year and 400 products answer at once",
   { timeout: 3_600_000 },
   () => {

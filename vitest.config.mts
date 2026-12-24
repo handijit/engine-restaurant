@@ -24,12 +24,18 @@ const preset = library({
   ],
 });
 
+// The volume test runs only when asked (`VOLUME=1`). Left out and not skipped, so that naming it
+// without the variable fails ("No test files found") and is never taken for a run.
+const WITHOUT_VOLUME =
+  process.env["VOLUME"] === "1" ? [] : ["**/volume.test.ts"];
+
 // Whole days of a business and whole screens take seconds on a busy machine: a looser default.
 const projects = preset.test?.projects?.map((project) =>
   typeof project === "object" && "test" in project
     ? mergeConfig(project, {
         test: {
           testTimeout: 30_000,
+          exclude: WITHOUT_VOLUME,
           ...(project.test?.name === "jsdom"
             ? { setupFiles: [DOM_SETUP] }
             : {}),
