@@ -258,6 +258,12 @@ const Rules = (): ReactElement => {
       label: "Alkollü içecek",
       hint: "“Alkollü içecek” işaretli yeni ürüne yazılır.",
     },
+    {
+      ...VAT_LIMITS,
+      key: SETTING.vatMaterials,
+      label: "Malzeme alışı",
+      hint: "KDV oranı boş bırakılan yeni malzemeye yazılır.",
+    },
   ]);
   return (
     <RulesPanel sections={[{ id: "vat", label: "KDV oranları", ...vat }]} />

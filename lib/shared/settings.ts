@@ -11,6 +11,8 @@ const SETTING = Object.freeze({
   /** The VAT a new product is written with when its card says none (`Pct2`). */
   vatFood: "vat.food",
   vatAlcohol: "vat.alcohol",
+  /** The same for a material, as it is bought. */
+  vatMaterials: "vat.materials",
   /** The printers of the till and of each station (`PrinterSettings`). */
   printers: "devices.printers",
   /** The receipt printer whose port opens the drawer (`DrawerSettings`). */
@@ -35,6 +37,7 @@ const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   // Yeme içme and alcoholic drinks (program-docs `YASAL.md`); the user changes them in Kurallar.
   [SETTING.vatFood]: 1000,
   [SETTING.vatAlcohol]: 2000,
+  [SETTING.vatMaterials]: 100,
   [SETTING.printers]: NO_PRINTERS as unknown as JsonValue,
   [SETTING.drawer]: { host: "", port: 9_100 },
   [SETTING.longOpen]: 120,

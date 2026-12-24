@@ -118,8 +118,8 @@ const MATERIAL = defineRecord({
       scale: "pct2",
       min: 0,
       max: 10_000,
-      default: 100,
       visibleWhen: { field: "is_made", is: false },
+      help: "Boş bırakılırsa Menü › Kurallar’daki malzeme alışı oranı yazılır.",
     },
     expires: {
       kind: "boolean",

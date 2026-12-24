@@ -25,6 +25,7 @@ import {
   ONE,
   qtyText,
   restaurantError,
+  SETTING,
   STOCK_STATES,
   stockStateSql,
   WAREHOUSE,
@@ -179,6 +180,7 @@ const materialRecord = ({
   data,
   services: { products, stock },
   stockroom,
+  settings,
 }: RestaurantWorld): RecordService => {
   const { db } = data;
   const packsOf = db.prepare(
@@ -292,6 +294,8 @@ const materialRecord = ({
         }
         return {
           ...draft,
+          vatRate: (value("vat_rate") ??
+            settings.read(SETTING.vatMaterials)) as never,
           baseUnitId: unitId(value("unit") as string),
           trackStock: !isMade,
           tracking: expires ? "lot" : "none",

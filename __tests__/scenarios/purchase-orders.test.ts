@@ -309,6 +309,19 @@ describe("an order to a supplier", () => {
     expect(paper(place, other.id).html).toContain("İPTAL EDİLDİ: Pahalı");
   });
 
+  it("buys a material at the rate of what is bought, not of what is sold", () => {
+    const { grocer, place } = market();
+    const tomato = place.material("Domates", { purchase_price: 100 * LIRA4 });
+    const { orders } = place.call<{ orders: string[] }>(
+      "inventory.order.fromList",
+      { rows: [{ material: tomato.id, supplier: grocer.id, qty: KG }] }
+    );
+    expect(of(place, orders[0] as string)).toMatchObject({
+      subtotal: 100 * TL,
+      total: 101 * TL,
+    });
+  });
+
   it("keeps the supplier's VAT, in one line or shared with what is over the order", () => {
     const { cola, grocer, place } = market();
     const line = { material: cola.id, unitPrice: 500, vatRate: 1_000 };
