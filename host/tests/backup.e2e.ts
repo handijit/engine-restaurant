@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { qaFolder } from "@handijitcom/qa";
 import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import {
   answerDialogs,
@@ -29,8 +30,43 @@ const backupsIn = (folder: string): string[] =>
     .filter((name) => name.endsWith("_otomatik.zip"))
     .map((name) => join(folder, name));
 
+/** The backups "Tüm verileri sil" and a restore take first. */
+const safeBackups = (folder: string): string[] =>
+  readdirSync(folder, { recursive: true, encoding: "utf8" }).filter(
+    (name) => name.endsWith(".zip") && !name.endsWith("_otomatik.zip")
+  );
+/** What Ayarlar › Lisans says of the license. */
+const license = async (page: Page): Promise<string> => {
+  await settings(page, "Lisans");
+  const section = page.getByRole("main");
+  await expect(section).toContainText(/Lisans/);
+  return section.innerText();
+};
+/** "Tüm verileri sil", confirmed twice. */
+const eraseAll = async (page: Page): Promise<void> => {
+  await settings(page, "Yedekleme");
+  await button(page, "Tüm verileri sil").click();
+  await button(dialog(page), "Devam et").click();
+  await dialog(page)
+    .getByRole("textbox", { name: /SİL yazın/ })
+    .fill("SİL");
+  await button(dialog(page), "Hepsini sil").click();
+};
+/** Brings back the backup the deletion took, from the list. */
+const restoreErased = async (page: Page): Promise<void> => {
+  await settings(page, "Yedekleme");
+  await button(
+    page.getByRole("row", { name: /Sıfırlama öncesi/ }).first(),
+    "Geri yükle"
+  ).click();
+  await button(dialog(page), "Geri yükle").click();
+  await expect(page.getByText("Yedek geri yüklendi.")).toBeVisible({
+    timeout: 60_000,
+  });
+};
+
 test("S13: the data opens whole on another computer and goes out to Excel", async () => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const desk = qaFolder("qa-restaurant-");
   const { app, page, folder } = await launchHost();
   page.setDefaultTimeout(10_000);
@@ -94,22 +130,29 @@ test("S13: the data opens whole on another computer and goes out to Excel", asyn
 
   await test.step("everything is deleted and the program starts anew", async () => {
     await leaveTo(other.page, "Masalar");
-    await settings(other.page, "Yedekleme");
-    await button(other.page, "Tüm verileri sil").click();
-    await button(dialog(other.page), "Devam et").click();
-    await dialog(other.page)
-      .getByRole("textbox", { name: /SİL yazın/ })
-      .fill("SİL");
-    await button(dialog(other.page), "Hepsini sil").click();
+    const licensed = await license(other.page);
+    const kept = safeBackups(other.folder);
+    await eraseAll(other.page);
     await passFirstStart(other.page, {
       company: "Yeni Lokanta",
       isSample: false,
       kind: "restaurant",
     });
+    expect(safeBackups(other.folder)).toHaveLength(kept.length + 1);
+    expect(await license(other.page)).toBe(licensed);
     // No customer is left, and the kind is asked again.
     await menu(other.page, "Müşteriler");
     await expect(other.page.getByText("Burak Koç")).toHaveCount(0);
-    await menu(other.page, "Masalar");
+  });
+
+  await test.step("the backup it took first brings everything back", async () => {
+    await restoreErased(other.page);
+    await openTable(other.page, "Masa 7");
+    await expect(order(other.page)).toContainText("Künefe");
+    await menu(other.page, "Müşteriler");
+    await tab(other.page, /^Borçlular/);
+    await openRow(other.page, /Burak Koç/);
+    await said(other.page, /1\.050,00 TL/);
   });
   await other.app.close();
 });
