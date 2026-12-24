@@ -158,6 +158,12 @@ describe("The day's end", () => {
     expect(title).toBe("Gün sonu tutanağı 22.12.2026");
     for (const said of ["Satış (KDV dahil)", "500,00", "490,00", "Bozuk para"])
       expect(html).toContain(said);
+    // The tip in cash is in the till's 390,00; the one by card is not.
+    for (const said of [
+      "Bahşiş, Nakit (satışa girmez)",
+      "Bahşiş, Kart (satışa girmez)",
+    ])
+      expect(html).toContain(said);
     expect(html).not.toContain("Başka");
   });
 

@@ -98,6 +98,17 @@ describe("an order to a supplier", () => {
       version: first?.version,
     });
     expect(toBuy(place)[0]).toEqual(["Kıyma", 0, 5]);
+    // The paper has what is on its way in a column of its own, and says it is taken off.
+    const { html } = place.call<{ html: string }>("outputs.render", {
+      output: "to-buy",
+      record: "2026-12-23",
+    });
+    for (const said of [
+      "Siparişte",
+      "siparişte olan düşülür",
+      '<td class="num">–</td>',
+    ])
+      expect(html).toContain(said);
     // The other one's supplier stays while the order does.
     const card = place
       .rows("party.contact")

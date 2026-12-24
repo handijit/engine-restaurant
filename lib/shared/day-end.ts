@@ -20,6 +20,11 @@ type DayFigures = {
     readonly label: string;
     readonly amount: number;
   }[];
+  /** How the tips were paid: only those in cash are in the till. */
+  readonly tipsByTender: readonly {
+    readonly label: string;
+    readonly amount: number;
+  }[];
 };
 
 /** A closed day of the list. */

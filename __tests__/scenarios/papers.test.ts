@@ -44,6 +44,10 @@ it("lists every price with the day it began, and what is asked beside it", () =>
   ])
     expect(list).toContain(said);
   expect(list).not.toContain("Soğansız");
+  // The groups, what is asked beside a price and the fees share one set of columns.
+  expect(
+    list.match(/<table[^>]*>/gu)?.filter((tag) => tag.includes("prices"))
+  ).toHaveLength(4);
   // No packets, no fee.
   const cafe = venue("cafe");
   cafe.product("Çay", 30 * TL);

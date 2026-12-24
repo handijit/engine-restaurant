@@ -15,26 +15,31 @@ import type { RestaurantWorld } from "./world";
 const PRICES_SOURCE = `{{> letterhead}}
 <h1 class="hd-title">Fiyat listesi</h1>
 <p class="hd-muted">{{date | day}} · Fiyatlara KDV dahildir.</p>
-{{#each groups as group}}<table class="hd-table">
-<thead><tr><th>{{group.name}}</th><th class="num">Fiyat</th><th class="num">Geçerli olduğu gün</th></tr></thead>
+{{#each groups as group}}<table class="hd-table prices">
+<thead><tr><th>{{group.name}}</th><th class="num">Geçerli olduğu gün</th><th class="num">Fiyat</th></tr></thead>
 <tbody>
-{{#each group.rows as row}}<tr><td>{{row.name}}</td><td class="num">{{row.price | money}}</td><td class="num">{{row.from | day}}</td></tr>
+{{#each group.rows as row}}<tr><td>{{row.name}}</td><td class="num">{{row.from | day}}</td><td class="num">{{row.price | money}}</td></tr>
 {{/each}}</tbody>
 </table>
 {{/each}}
-{{#if extras}}<table class="hd-table">
-<thead><tr><th>Seçenekler</th><th class="num">Fiyat farkı</th></tr></thead>
+{{#if extras}}<table class="hd-table prices">
+<thead><tr><th colspan="2">Seçenekler</th><th class="num">Fiyat farkı</th></tr></thead>
 <tbody>
-{{#each extras as row}}<tr><td>{{row.name}}</td><td class="num">{{row.price | money}}</td></tr>
+{{#each extras as row}}<tr><td colspan="2">{{row.name}}</td><td class="num">{{row.price | money}}</td></tr>
 {{/each}}</tbody>
 </table>{{/if}}
-{{#if fees}}<table class="hd-table">
-<thead><tr><th>Adrese teslimat</th><th class="num">Teslimat ücreti</th></tr></thead>
+{{#if fees}}<table class="hd-table prices">
+<thead><tr><th colspan="2">Adrese teslimat</th><th class="num">Teslimat ücreti</th></tr></thead>
 <tbody>
-{{#each fees as row}}<tr><td>{{row.name}}</td><td class="num">{{row.price | money}}</td></tr>
+{{#each fees as row}}<tr><td colspan="2">{{row.name}}</td><td class="num">{{row.price | money}}</td></tr>
 {{/each}}</tbody>
 </table>{{/if}}
 {{> footer}}`;
+
+/** Every group in the same columns, so that all the prices stand under each other. */
+const PRICES_CSS = `.prices{table-layout:fixed}
+.prices th:last-child{width:34mm}
+.prices th:nth-child(2):not(:last-child){width:38mm}`;
 
 /** A cup's own label: whose it is, what it is and what was asked of it. */
 const CUP_SOURCE = `{{#each labels as label}}<div class="cup">
@@ -91,7 +96,9 @@ const registerMenuPapers = ({
 }: RestaurantWorld): void => {
   outputs.register({
     code: OUTPUT.priceList,
-    layouts: { A4: layoutOf(OUTPUT.priceList, "A4", PRICES_SOURCE) },
+    layouts: {
+      A4: layoutOf(OUTPUT.priceList, "A4", PRICES_SOURCE, PRICES_CSS),
+    },
     data: (_day, company) => {
       const rows = db.raw
         .prepare(

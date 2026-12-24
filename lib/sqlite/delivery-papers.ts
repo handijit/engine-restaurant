@@ -11,6 +11,7 @@ import type {
   ReservationStatus,
 } from "@handijitcom/engine-restaurant";
 
+import { ITEMS_CSS } from "./kitchen-ticket";
 import type { RestaurantWorld } from "./world";
 
 /** Adres fişi: what the courier takes along. */
@@ -21,8 +22,8 @@ const ADDRESS_SOURCE = `{{> letterhead}}
 <p><strong>{{customer}}</strong>{{#if phone}}<br>{{phone | phone}}{{/if}}</p>
 {{#if address}}<p><strong>{{address}}</strong>{{#if addressNote}}<br>{{addressNote}}{{/if}}{{#if zone}}<br>Bölge: {{zone}}{{/if}}</p>{{/if}}
 {{#if note}}<p><strong>Not: {{note}}</strong></p>{{/if}}
-<table class="hd-table"><tbody>
-{{#each lines as line}}<tr><td class="num">{{line.qty}} x</td><td>{{line.name}}</td></tr>
+<table class="hd-table items"><tbody>
+{{#each lines as line}}<tr><td>{{line.qty}} x</td><td>{{line.name}}</td></tr>
 {{/each}}</tbody></table>
 <table class="hd-totals">
 <tr><td>Toplam (KDV dahil)</td><td>{{total | money}}</td></tr>
@@ -60,17 +61,24 @@ const RESERVATION_SOURCE = `{{> letterhead}}
 const layoutOf = (
   output: string,
   paper: string,
-  source: string
+  source: string,
+  css?: string
 ): TemplateDefinition => ({
   key: `restaurant.${output}-${paper.toLowerCase()}`,
   name: OUTPUT_NAMES[output] as string,
   kind: paper === "A4" ? "document" : "receipt",
   paper: paper as TemplateDefinition["paper"],
   source,
+  ...(css === undefined ? {} : { css }),
 });
-const layoutsOf = (output: string, papers: readonly string[], source: string) =>
+const layoutsOf = (
+  output: string,
+  papers: readonly string[],
+  source: string,
+  css?: string
+) =>
   Object.fromEntries(
-    papers.map((paper) => [paper, layoutOf(output, paper, source)])
+    papers.map((paper) => [paper, layoutOf(output, paper, source, css)])
   );
 const ROLLS = ROLL_PAPERS.map(({ value }) => value);
 
@@ -89,7 +97,7 @@ const registerDeliveryPapers = ({
 }: RestaurantWorld): void => {
   outputs.register({
     code: OUTPUT.addressSlip,
-    layouts: layoutsOf(OUTPUT.addressSlip, ROLLS, ADDRESS_SOURCE),
+    layouts: layoutsOf(OUTPUT.addressSlip, ROLLS, ADDRESS_SOURCE, ITEMS_CSS),
     title: (id) => `Adres fişi · Sipariş ${String(papers.read(id).said["no"])}`,
     data: (id, company) => {
       const { said, seq } = papers.read(id);

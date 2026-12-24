@@ -12,6 +12,7 @@ import {
   OUTPUT,
   OUTPUT_NAMES,
   restaurantError,
+  TENDER_KINDS,
 } from "@handijitcom/engine-restaurant";
 import type {
   DayBlocker,
@@ -82,6 +83,8 @@ const DAY_TILLS = `treasury_session s JOIN treasury_account a ON a.id = s.accoun
 const LINE_TOTAL =
   "CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END";
 
+const EVERY_TENDER = TENDER_KINDS.map(({ value }) => value);
+
 /** Gün sonu: what is in its way, the till's count and the day as it was then. */
 const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
   const {
@@ -127,7 +130,10 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
           FROM restaurant_order o JOIN restaurant_order_line l ON l.order_id = o.id AND l.deleted_at IS NULL
           WHERE o.business_day_id = ? AND o.status = 'paid' AND o.deleted_at IS NULL`
       )
-      .get(day) as Omit<DayFigures, "byTender" | "tips" | "voids">;
+      .get(day) as Omit<
+      DayFigures,
+      "byTender" | "tips" | "tipsByTender" | "voids"
+    >;
     return {
       ...row,
       voids: sumOf(
@@ -139,13 +145,8 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
         "SELECT COALESCE(SUM(tip), 0) AS amount FROM restaurant_payment WHERE business_day_id = ?",
         day
       ),
-      byTender: paid(day, "y.amount", [
-        "cash",
-        "card",
-        "transfer",
-        "meal_card",
-        "credit",
-      ]),
+      byTender: paid(day, "y.amount", EVERY_TENDER),
+      tipsByTender: paid(day, "y.tip", EVERY_TENDER),
     };
   };
   const openOrders: DayEnd["openOrders"] = () =>
@@ -254,7 +255,11 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
           ...line("İndirim", said.discount),
           ...line("İkram", said.comp),
           ...line("İptal", said.voids),
-          ...line("Bahşiş (satışa girmez)", said.tips),
+          // By how it was paid: only a tip in cash is in the till's own count above.
+          ...said.tipsByTender.map(({ amount, label }) => ({
+            label: `Bahşiş, ${label} (satışa girmez)`,
+            amount,
+          })),
           ...others.flatMap(({ counted, difference, name }) => [
             { label: `${name}, sayılan`, amount: counted },
             ...line(

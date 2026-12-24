@@ -35,9 +35,9 @@ const RECIPE_SOURCE = `{{> letterhead}}
 <h1 class="hd-title">{{name}}</h1>
 {{#each recipes as recipe}}<p class="hd-muted">{{recipe.title}}</p>
 <table class="hd-table">
-<thead><tr><th>Malzeme</th><th class="num">Miktar</th><th class="num">Fire</th></tr></thead>
+<thead><tr><th>Malzeme</th><th class="num">Miktar</th>{{#if recipe.hasWaste}}<th class="num">Fire</th>{{/if}}</tr></thead>
 <tbody>
-{{#each recipe.lines as line}}<tr><td>{{line.name}}</td><td class="num">{{line.qty}}</td><td class="num">{{line.waste}}</td></tr>
+{{#each recipe.lines as line}}<tr><td>{{line.name}}</td><td class="num">{{line.qty}}</td>{{#if recipe.hasWaste}}<td class="num">{{line.waste}}</td>{{/if}}</tr>
 {{/each}}</tbody>
 </table>
 {{/each}}`;
@@ -45,10 +45,11 @@ const RECIPE_SOURCE = `{{> letterhead}}
 const BUY_SOURCE = `{{> letterhead}}
 <h1 class="hd-title">Alınacaklar</h1>
 <p class="hd-muted">{{date | day}} · {{count}} malzeme</p>
+<p>{{how}}</p>
 <table class="hd-table">
-<thead><tr><th>Malzeme</th><th>Son alınan yer</th><th class="num">Stok</th><th class="num">Kritik seviye</th><th class="num">Alınacak</th></tr></thead>
+<thead><tr><th>Malzeme</th><th>Son alınan yer</th><th class="num">Stok</th><th class="num">Kritik seviye</th><th class="num">Son 7 günde kullanılan</th>{{#if hasOrdered}}<th class="num">Siparişte</th>{{/if}}<th class="num">Alınacak</th></tr></thead>
 <tbody>
-{{#each rows as row}}<tr><td>{{row.name}}</td><td>{{row.supplier}}</td><td class="num">{{row.stock}}</td><td class="num">{{row.critical}}</td><td class="num"><strong>{{row.suggested}}</strong></td></tr>
+{{#each rows as row}}<tr><td>{{row.name}}</td><td>{{row.supplier}}</td><td class="num">{{row.stock}}</td><td class="num">{{row.critical}}</td><td class="num">{{row.weekly}}</td>{{#if hasOrdered}}<td class="num">{{row.ordered}}</td>{{/if}}<td class="num"><strong>{{row.suggested}}</strong></td></tr>
 {{/each}}</tbody>
 </table>`;
 
@@ -128,6 +129,7 @@ const registerStockPapers = (world: RestaurantWorld): void => {
           ]
             .filter(Boolean)
             .join(" · "),
+          hasWaste: lines.some(({ waste }) => waste !== 0),
           lines: lines.map((line) => ({
             name: line.name,
             qty: smallText(line.qty, line.unit),
@@ -175,15 +177,21 @@ const registerStockPapers = (world: RestaurantWorld): void => {
     layouts: onA4(OUTPUT.toBuy, BUY_SOURCE),
     data: (_day, company) => {
       const rows = whatToBuy(world);
+      const hasOrdered = rows.some(({ ordered }) => ordered !== 0);
       return {
         company,
         date: clock.today(),
         count: rows.length,
+        // The sum behind the last column, so that the paper explains itself.
+        how: `Alınacak miktar, stoğu kritik seviyeye tamamlar ve bir haftalık kullanımı ekler${hasOrdered ? "; siparişte olan düşülür" : ""}.`,
+        hasOrdered,
         rows: rows.map((row) => ({
           name: row.name,
           supplier: row.supplier ?? "",
           stock: qtyText(row.stock, row.unit),
           critical: qtyText(row.critical, row.unit),
+          weekly: qtyText(row.weekly, row.unit),
+          ordered: row.ordered === 0 ? "–" : qtyText(row.ordered, row.unit),
           suggested: qtyText(row.suggested, row.unit),
         })),
       };

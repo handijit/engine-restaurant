@@ -26,14 +26,17 @@ type TicketRow = {
 /** What the law wants on a slip that is no receipt (YASAL.md). */
 const NO_RECEIPT = "MALİ DEĞERİ YOKTUR - FİŞ YERİNE GEÇMEZ";
 
+/** How many stands at the paper's left edge, as wide as it is; the name and its details after it. */
+const ITEMS_CSS = `.items td:first-child:not(:last-child){width:1%;white-space:nowrap;vertical-align:top}`;
+
 /** The kitchen's slip: whose, what and how; never a price. */
 const SOURCE = `<div class="hd-section">{{station}} · {{what}}</div>
 <div class="hd-field hd-field--key"><span class="hd-field__label">{{kind}}</span><span class="hd-field__value">{{name}}</span></div>
 {{#if from}}<p><strong>{{from}} masasından taşındı</strong></p>{{/if}}
 <p class="hd-muted">No {{no}} · {{at | datetime}}{{#if waiter}} · {{waiter}}{{/if}}{{#if guests}} · {{guests}} kişi{{/if}}{{#if again}} · yeniden basıldı{{/if}}</p>
 {{#if note}}<p><strong>Not: {{note}}</strong></p>{{/if}}
-{{#if lines}}<table class="hd-table"><tbody>
-{{#each lines as line}}{{#if line.course}}<tr><td colspan="2"><strong>{{line.course}}</strong></td></tr>{{/if}}<tr><td class="num"><strong>{{line.qty}}</strong></td><td><strong>{{line.name}}</strong>{{#each line.options as option}}<br>{{#if option.isRemoved}}<strong>{{option.label}}</strong>{{else}}{{option.label}}{{/if}}{{/each}}{{#if line.note}}<br>Not: {{line.note}}{{/if}}</td></tr>
+{{#if lines}}<table class="hd-table items"><tbody>
+{{#each lines as line}}{{#if line.course}}<tr><td colspan="2"><strong>{{line.course}}</strong></td></tr>{{/if}}<tr><td><strong>{{line.qty}}</strong></td><td><strong>{{line.name}}</strong>{{#each line.options as option}}<br>{{#if option.isRemoved}}<strong>{{option.label}}</strong>{{else}}{{option.label}}{{/if}}{{/each}}{{#if line.note}}<br>Not: {{line.note}}{{/if}}</td></tr>
 {{/each}}</tbody></table>{{/if}}
 <p class="hd-note hd-center">${NO_RECEIPT}</p>`;
 
@@ -43,6 +46,7 @@ const layoutOf = (paper: string): TemplateDefinition => ({
   kind: "receipt",
   paper: paper as TemplateDefinition["paper"],
   source: SOURCE,
+  css: ITEMS_CSS,
 });
 
 /** Registers the kitchen's slip; it is printed from what the ticket kept, never from the order. */
@@ -110,4 +114,4 @@ const registerKitchenTicket = ({ db, outputs }: RestaurantWorld): void => {
   });
 };
 
-export { NO_RECEIPT, registerKitchenTicket };
+export { ITEMS_CSS, NO_RECEIPT, registerKitchenTicket };

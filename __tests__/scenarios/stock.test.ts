@@ -925,7 +925,10 @@ describe("the store room's papers", () => {
     expect(card.title).toBe("Reçete · Pilav");
     for (const said of ["150 g", "%5", "200 ml", "Yarım · Çıkan miktar: 1"])
       expect(card.html).toContain(said);
+    expect(card.html).toContain("Fire");
+    // Nothing is lost of the broth: no empty column.
     expect(paper("recipe-card", broth.id).html).toContain("5 lt");
+    expect(paper("recipe-card", broth.id).html).not.toContain("Fire");
     const { id } = place.call<{ id: string }>("inventory.count.start");
     expect(paper("count-sheet", id).html).toContain("................");
     place.call("inventory.count.set", {
@@ -937,6 +940,10 @@ describe("the store room's papers", () => {
     place.call("inventory.count.post", { count: id });
     expect(paper("count-sheet", id).html).toMatch(/Fazla çıkan.*120,00/s);
     place.call("inventory.adjust", { material: rice.id, stock: 0 });
-    expect(paper("to-buy", "2026-12-23").html).toMatch(/Pirinç.*1 kg/s);
+    const toBuy = paper("to-buy", "2026-12-23").html;
+    expect(toBuy).toMatch(/Pirinç.*1 kg/s);
+    // The paper says how its last column is reckoned, and nothing of orders when there are none.
+    expect(toBuy).toContain("Son 7 günde kullanılan");
+    expect(toBuy).not.toContain("Siparişte");
   });
 });
