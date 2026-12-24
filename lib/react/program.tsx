@@ -147,7 +147,8 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
   const face = useMemo(() => program.forKind(kind ?? null), [kind, program]);
   const items = useMemo(
     () =>
-      face.menu.map((id) => {
+      // Until the kind is read the sidebar is empty: another kind's items would come and go.
+      (kind === undefined ? [] : face.menu).map((id) => {
         const item = MENU[id];
         return id === face.start
           ? {
@@ -157,7 +158,7 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
             }
           : { id, ...item };
       }),
-    [face]
+    [face, kind]
   );
   const tours = useMemo(() => toursOf(face), [face]);
   const help = useMemo(() => helpOf(face), [face]);
