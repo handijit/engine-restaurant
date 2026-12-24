@@ -434,7 +434,7 @@ const detailOf = ({ capacity, order, reserved }: PlanTable): ReactElement =>
       {order.status === "bill_requested"
         ? "Hesap istendi"
         : order.hasReady
-          ? "Yemeği hazır"
+          ? "Siparişi hazır"
           : reserved === null
             ? minutesText(order.minutes)
             : `Rezerve ${reserved.at}`}
@@ -445,7 +445,7 @@ const detailOf = ({ capacity, order, reserved }: PlanTable): ReactElement =>
 const LEGEND = [
   { tone: "neutral", label: "Boş" },
   { tone: "info", label: "Dolu" },
-  { tone: "success", label: "Yemeği hazır" },
+  { tone: "success", label: "Siparişi hazır" },
   { tone: "warning", label: "Hesap istendi" },
   { tone: "danger", label: "Uzun süredir açık" },
 ] as const;

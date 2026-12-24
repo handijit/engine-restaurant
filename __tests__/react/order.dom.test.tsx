@@ -251,7 +251,7 @@ it("holds a course back, writes who serves and marks what is ready as served", a
   await takeBack("Servis edildi.");
   await screen.findByRole("button", { name: "Servis edildi: Kebap" });
   fireEvent.click(screen.getByRole("link", { name: "Masalar" }));
-  await screen.findByRole("button", { name: /^Masa 1.*Yemeği hazır/ });
+  await screen.findByRole("button", { name: /^Masa 1.*Siparişi hazır/ });
   await click(/^Masa 1/);
   await click("Hazırlar servis edildi");
   await waitFor(() =>

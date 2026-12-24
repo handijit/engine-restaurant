@@ -172,6 +172,10 @@
   flex: 1;
   min-width: 0;
 }
+/* Kept for what it will say, without a gap of its own while it says nothing. */
+.restaurant-products__find > :empty {
+  position: absolute;
+}
 .restaurant-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
