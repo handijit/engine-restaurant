@@ -192,7 +192,8 @@ const registerStockPapers = (world: RestaurantWorld): void => {
           critical: qtyText(row.critical, row.unit),
           weekly: qtyText(row.weekly, row.unit),
           ordered: row.ordered === 0 ? "–" : qtyText(row.ordered, row.unit),
-          suggested: qtyText(row.suggested, row.unit),
+          suggested:
+            row.suggested === 0 ? "–" : qtyText(row.suggested, row.unit),
         })),
       };
     },
