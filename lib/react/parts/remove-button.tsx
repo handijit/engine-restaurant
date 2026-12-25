@@ -11,6 +11,7 @@ const RemoveButton = ({
   channel,
   row,
   name,
+  done = `${name} silindi.`,
   onChanged,
 }: {
   /** The record's channel (`core.reason`). */
@@ -18,15 +19,18 @@ const RemoveButton = ({
   readonly row: ListedRow;
   /** What the button's name and the message call it. */
   readonly name: string;
+  /** What is said when it is done. Default: "<name> silindi." */
+  readonly done?: string;
   /** After the removal, and after it is taken back. */
   readonly onChanged: () => void;
 }): ReactElement => {
-  const run = useRun();
+  const { isBusy, run } = useRun();
   return (
     <WriteButton
       type="button"
       variant={UIVariant.GHOST}
       size={UISize.SMALL}
+      isLoading={isBusy}
       aria-label={`Sil: ${name}`}
       onClick={(event) => {
         // The row under it opens on a click.
@@ -34,7 +38,7 @@ const RemoveButton = ({
         void run(
           `${channel}:remove`,
           { id: row.id, version: row.version },
-          { done: `${name} silindi.`, onUndone: onChanged }
+          { done, onUndone: onChanged }
         ).then(onChanged);
       }}
     >

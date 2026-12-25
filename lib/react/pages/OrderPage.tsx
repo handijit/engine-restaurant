@@ -260,7 +260,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
   const { call, term } = useEngine();
   const navigation = useNavigation<Route>();
   const open = useOpen<Route>();
-  const run = useRun();
+  const { run } = useRun();
   const printPaper = usePrintPaper();
   const [tab, setTab] = useState("summary");
   const [dialog, setDialog] = useState<Dialog | null>(null);

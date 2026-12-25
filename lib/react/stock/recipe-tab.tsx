@@ -34,6 +34,7 @@ import { moneyText, useRun, useWrite } from "../kit";
 import { missingOf, RecipeLinesField } from "./recipe-lines";
 import type { DraftLine } from "./recipe-lines";
 import { readOnly, useCellWrite } from "../parts/cells";
+import { RemoveButton } from "../parts/remove-button";
 
 /** The recipe every portion shares; "" marks an empty box. */
 const EVERY = "every";
@@ -291,7 +292,7 @@ const RecipeTab = ({
 }): ReactElement => {
   const { call, print } = useEngine();
   const write = useCellWrite();
-  const run = useRun();
+  const { isBusy, run } = useRun();
   const [dialog, setDialog] = useState<{ recipe: RecipeView | null } | null>(
     null
   );
@@ -328,14 +329,6 @@ const RecipeTab = ({
       },
       refresh
     );
-  const remove = async ({ id, version }: RecipeView): Promise<void> => {
-    await run(
-      "recipes.recipe:remove",
-      { id, version },
-      { done: "Reçete silindi.", onUndone: refresh }
-    );
-    refresh();
-  };
   const countAsIs = async (): Promise<void> => {
     await run(
       "recipes.resale",
@@ -376,6 +369,7 @@ const RecipeTab = ({
                     <WriteButton
                       type="button"
                       variant={UIVariant.SECONDARY}
+                      isLoading={isBusy}
                       onClick={() => void countAsIs()}
                     >
                       Olduğu gibi satılıyor, stoktan say
@@ -408,15 +402,13 @@ const RecipeTab = ({
                         >
                           Düzenle
                         </WriteButton>
-                        <WriteButton
-                          type="button"
-                          size={UISize.SMALL}
-                          variant={UIVariant.GHOST}
-                          aria-label={`Sil: ${title}`}
-                          onClick={() => void remove(recipe)}
-                        >
-                          Sil
-                        </WriteButton>
+                        <RemoveButton
+                          channel="recipes.recipe"
+                          row={recipe}
+                          name={title}
+                          done="Reçete silindi."
+                          onChanged={refresh}
+                        />
                       </>
                     }
                   >

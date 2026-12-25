@@ -230,7 +230,7 @@ const PurchaseOrderEditPage: FC<{ readonly id?: string }> = ({ id }) => {
 const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
   const { call, print } = useEngine();
   const navigation = useNavigation<Route>();
-  const run = useRun();
+  const { run } = useRun();
   const write = useWrite();
   const cell = useCellWrite();
   const [dialog, setDialog] = useState<

@@ -6,7 +6,7 @@ import {
 } from "@handijitcom/app-kit/program-react";
 import { FormGridItem, ReadOnlyValue as Value, toast } from "@handijitcom/ui";
 import type { ReactElement, ReactNode } from "react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 /** A record list's page as `<record>:list` answers it. */
 type Page<Row> = {
@@ -119,30 +119,40 @@ const useWrite = (): (<T>(
 
 /**
  * Runs a write from a button: one at a time, its refusal said in a message, its result returned
- * (undefined when it was refused).
+ * (undefined when it was refused). `isBusy` from the press until it is said: the button that was
+ * pressed shows it (`isLoading`).
  */
-const useRun = (): (<T>(
-  channel: string,
-  input?: unknown,
-  options?: RunOptions
-) => Promise<T | undefined>) => {
-  const write = useWrite();
-  const running = useRef(false);
-  return async <T,>(
+const useRun = (): {
+  readonly isBusy: boolean;
+  readonly run: <T>(
     channel: string,
     input?: unknown,
-    options: RunOptions = {}
-  ) => {
-    if (running.current) return undefined;
-    running.current = true;
-    try {
-      return await write<T>(channel, input, options);
-    } catch (error) {
-      toast.error(sayError(error));
-      return undefined;
-    } finally {
-      running.current = false;
-    }
+    options?: RunOptions
+  ) => Promise<T | undefined>;
+} => {
+  const write = useWrite();
+  const [isBusy, setBusy] = useState(false);
+  const running = useRef(false);
+  return {
+    isBusy,
+    run: async <T,>(
+      channel: string,
+      input?: unknown,
+      options: RunOptions = {}
+    ) => {
+      if (running.current) return undefined;
+      running.current = true;
+      setBusy(true);
+      try {
+        return await write<T>(channel, input, options);
+      } catch (error) {
+        toast.error(sayError(error));
+        return undefined;
+      } finally {
+        running.current = false;
+        setBusy(false);
+      }
+    },
   };
 };
 

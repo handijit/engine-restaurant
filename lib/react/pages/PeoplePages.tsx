@@ -424,7 +424,7 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
 }) => {
   const { call, has, term } = useEngine();
   const navigation = useNavigation<Route>();
-  const run = useRun();
+  const { run } = useRun();
   const [current, setCurrent] = useState<string>(tab);
   const [dialog, setDialog] = useState<
     Card | "collect" | "merge" | "remove" | "unmerge" | null

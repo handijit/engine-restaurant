@@ -766,7 +766,7 @@ const CountDialog = ({
 const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
-  const run = useRun();
+  const { run } = useRun();
   const places = usePlaces();
   const [isAsking, setAsking] = useState(false);
   const states = useLoad(() => call<States>("inventory.states"), [tab]);

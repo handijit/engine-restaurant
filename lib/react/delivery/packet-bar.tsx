@@ -144,6 +144,7 @@ const PacketBar = ({
           <WriteButton
             type="button"
             variant={UIVariant.SECONDARY}
+            isLoading={next.isBusy}
             onClick={next.act}
           >
             {next.label}

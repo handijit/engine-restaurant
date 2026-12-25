@@ -280,7 +280,7 @@ const ReservedNote = ({
   readonly reserved: Reserved;
   readonly onSeated: () => void;
 }): ReactElement => {
-  const run = useRun();
+  const { isBusy, run } = useRun();
   return (
     <Alert
       tone="info"
@@ -290,6 +290,7 @@ const ReservedNote = ({
           type="button"
           size={UISize.SMALL}
           variant={UIVariant.SECONDARY}
+          isLoading={isBusy}
           onClick={() => {
             void run<unknown>(
               "reservations.seat",

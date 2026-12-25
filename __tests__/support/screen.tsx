@@ -75,6 +75,7 @@ const openProgram = async (
     kitchen = () => ({ isOpen: true }),
     path = "/",
     heard = () => undefined,
+    until: held,
   }: {
     readonly venue?: Venue;
     readonly sheet?: readonly (readonly string[])[];
@@ -88,6 +89,8 @@ const openProgram = async (
     readonly path?: string;
     /** Is given what tells the page that another window wrote. */
     readonly heard?: (tell: () => void) => void;
+    /** What a channel's answer waits for; nothing: it answers at once. */
+    readonly until?: (channel: string) => Promise<void> | undefined;
     /** What main says of a paper of the till ("drawer": of the drawer). */
     readonly till?: (output: string, record?: string) => unknown;
   } = {}
@@ -101,7 +104,8 @@ const openProgram = async (
     invoke: (channel: string, input?: unknown): Promise<unknown> => {
       if (channel === "program:invoke") {
         const asked = input as { channel: string; input?: unknown };
-        return Promise.resolve(venue.answer(asked.channel, asked.input));
+        const answer = () => venue.answer(asked.channel, asked.input);
+        return held?.(asked.channel)?.then(answer) ?? Promise.resolve(answer());
       }
       if (channel === "program:info")
         return Promise.resolve({

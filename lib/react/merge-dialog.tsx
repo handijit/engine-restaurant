@@ -42,7 +42,7 @@ let offered: number | null = null;
 
 /** Takes a merge back: the card that closed opens again with what was its own. */
 const useUnmerge = (onDone: () => void): ((merge: string) => Promise<void>) => {
-  const run = useRun();
+  const { run } = useRun();
   const takenBack = useTakenBack();
   return async (merge) => {
     const back = await run<Card>("party.duplicates.unmerge", { merge });

@@ -339,7 +339,7 @@ const CampaignsPage: FC<{ readonly tab?: CampaignTab }> = ({
 const CampaignPage: FC<{ readonly id: string }> = ({ id }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
-  const run = useRun();
+  const { isBusy, run } = useRun();
   const [dialog, setDialog] = useState<Section | "remove" | null>(null);
   const load = useLoad(async () => {
     const campaign = await call<Campaign>("pricing.promotion:get", id);
@@ -416,6 +416,7 @@ const CampaignPage: FC<{ readonly id: string }> = ({ id }) => {
         nextStep={{
           label: active ? "Kampanyayı kapat" : "Kampanyayı aç",
           isWrite: true,
+          isLoading: isBusy,
           onClick: () => void toggle(),
         }}
         secondaryActions={[

@@ -41,9 +41,12 @@ type Dialog =
   | { readonly kind: "message"; readonly detail: DeliveryDetail };
 type PacketActions = {
   /** What is done with it next; null when nothing is. */
-  readonly nextOf: (
-    packet: Packet
-  ) => { readonly label: string; readonly act: () => void } | null;
+  readonly nextOf: (packet: Packet) => {
+    readonly label: string;
+    readonly act: () => void;
+    /** It was pressed and has not answered yet. */
+    readonly isBusy: boolean;
+  } | null;
   readonly giveOut: (packet: Packet) => void;
   readonly giveBack: (packet: Packet) => void;
   readonly edit: (detail: DeliveryDetail) => void;
@@ -234,13 +237,14 @@ const usePacketActions = (
   onArrived = onDone
 ): PacketActions => {
   const { call } = useEngine();
-  const run = useRun();
+  const { run } = useRun();
   const write = useWrite();
   const print = usePrintSlips();
   const openDrawer = useDrawer();
   const [open, setOpen] = useState<Dialog | null>(null);
+  const [arriving, setArriving] = useState<string | null>(null);
   const close = (): void => setOpen(null);
-  const arrive = async ({ isPickup, orderId }: Packet): Promise<void> => {
+  const handOver = async ({ isPickup, orderId }: Packet): Promise<void> => {
     const order = await call<OrderView>("orders.get", { order: orderId });
     // What is not paid is asked for first.
     if (order.closedAt === null) {
@@ -253,6 +257,10 @@ const usePacketActions = (
       { done: isPickup ? "Teslim alındı." : "Teslim edildi.", onUndone: onDone }
     );
     if (done !== undefined) onArrived();
+  };
+  const arrive = (packet: Packet): void => {
+    setArriving(packet.orderId);
+    void handOver(packet).finally(() => setArriving(null));
   };
   const giveOut = (packet: Packet): void => setOpen({ kind: "out", packet });
   const dialogOf = (shown: Dialog): ReactElement => {
@@ -307,14 +315,15 @@ const usePacketActions = (
   };
   return {
     nextOf: (packet) => {
-      const { isPickup, status } = packet;
+      const { isPickup, orderId, status } = packet;
+      const isBusy = arriving === orderId;
       if (status === "on_the_way")
-        return { label: "Teslim edildi", act: () => void arrive(packet) };
+        return { label: "Teslim edildi", act: () => arrive(packet), isBusy };
       if (status !== "preparing" && status !== "ready" && status !== "returned")
         return null;
       return isPickup
-        ? { label: "Müşteri aldı", act: () => void arrive(packet) }
-        : { label: "Kuryeye ver", act: () => giveOut(packet) };
+        ? { label: "Müşteri aldı", act: () => arrive(packet), isBusy }
+        : { label: "Kuryeye ver", act: () => giveOut(packet), isBusy };
     },
     giveOut,
     giveBack: ({ orderId }) => {

@@ -29,16 +29,54 @@ import { useRepeat } from "../use-repeat";
 const ALL = "all";
 const EVERY_SECONDS = 10;
 
+/** Marks dishes of a card as ready, or as served once they are. */
+const MarkButton = ({
+  dish,
+  isReady,
+  lines,
+  onMarked,
+}: {
+  /** The one dish it marks; left out, it marks them all. */
+  readonly dish?: string;
+  readonly isReady: boolean;
+  readonly lines: BoardCard["lines"];
+  readonly onMarked: () => void;
+}): ReactElement => {
+  const { isBusy, run } = useRun();
+  const label = isReady ? "Servis edildi" : "Hazır";
+  return (
+    <WriteButton
+      type="button"
+      variant={UIVariant.SECONDARY}
+      isLoading={isBusy}
+      {...(dish === undefined
+        ? {}
+        : { size: UISize.SMALL, "aria-label": `${label}: ${dish}` })}
+      onClick={() => {
+        void run(
+          "kitchen.mark",
+          {
+            lines: lines.map(({ id }) => id),
+            status: isReady ? "served" : "ready",
+          },
+          { done: `${label}.`, onUndone: onMarked }
+        ).then(onMarked);
+      }}
+    >
+      {dish === undefined
+        ? `Hepsi ${isReady ? "servis edildi" : "hazır"}`
+        : label}
+    </WriteButton>
+  );
+};
+
 /** One order at one place: its dishes, each marked ready with a press. */
 const Card = ({
   card: { lines, minutes, name, station, targetMin },
-  onMark,
+  onMarked,
 }: {
   readonly card: BoardCard;
-  readonly onMark: (
-    lines: readonly string[],
-    status: "ready" | "served"
-  ) => void;
+  readonly onMarked: () => void;
 }): ReactElement => {
   const cooking = lines.filter(({ status }) => status === "sent");
   const isLate =
@@ -63,8 +101,9 @@ const Card = ({
         </StatusBadge>
       </header>
       <ul>
-        {lines.map(
-          ({ id, name: dish, note, options, portion, qty, status }) => (
+        {lines.map((line) => {
+          const { id, name: dish, note, options, portion, qty, status } = line;
+          return (
             <li key={id} data-ready={status === "ready"}>
               <div>
                 <strong>
@@ -77,38 +116,21 @@ const Card = ({
                 ))}
                 {note !== "" && <span>{`Not: ${note}`}</span>}
               </div>
-              <WriteButton
-                type="button"
-                size={UISize.SMALL}
-                variant={UIVariant.SECONDARY}
-                aria-label={`${status === "ready" ? "Servis edildi" : "Hazır"}: ${dish}`}
-                onClick={() =>
-                  onMark([id], status === "ready" ? "served" : "ready")
-                }
-              >
-                {status === "ready" ? "Servis edildi" : "Hazır"}
-              </WriteButton>
+              <MarkButton
+                dish={dish}
+                isReady={status === "ready"}
+                lines={[line]}
+                onMarked={onMarked}
+              />
             </li>
-          )
-        )}
+          );
+        })}
       </ul>
-      <WriteButton
-        type="button"
-        variant={UIVariant.SECONDARY}
-        onClick={() =>
-          cooking.length === 0
-            ? onMark(
-                lines.map(({ id }) => id),
-                "served"
-              )
-            : onMark(
-                cooking.map(({ id }) => id),
-                "ready"
-              )
-        }
-      >
-        {cooking.length === 0 ? "Hepsi servis edildi" : "Hepsi hazır"}
-      </WriteButton>
+      <MarkButton
+        isReady={cooking.length === 0}
+        lines={cooking.length === 0 ? lines : cooking}
+        onMarked={onMarked}
+      />
     </article>
   );
 };
@@ -117,7 +139,6 @@ const Card = ({
 const KitchenPage: FC<{ readonly station?: string }> = ({ station = ALL }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
-  const run = useRun();
   const print = usePrintSlips();
   const openWindow = useKitchenWindow();
   // The same screen is drawn in the program and in the window of its own.
@@ -136,16 +157,6 @@ const KitchenPage: FC<{ readonly station?: string }> = ({ station = ALL }) => {
   }, [station]);
   useRepeat(EVERY_SECONDS, load.reload);
   const { data } = load;
-  const mark = (lines: readonly string[], status: "ready" | "served"): void => {
-    void run(
-      "kitchen.mark",
-      { lines, status },
-      {
-        done: status === "ready" ? "Hazır." : "Servis edildi.",
-        onUndone: load.reload,
-      }
-    ).then(load.reload);
-  };
   return (
     <Page
       title="Mutfak ekranı"
@@ -217,7 +228,7 @@ const KitchenPage: FC<{ readonly station?: string }> = ({ station = ALL }) => {
                   <Card
                     key={`${card.orderId}:${card.stationId}`}
                     card={card}
-                    onMark={mark}
+                    onMarked={load.reload}
                   />
                 ))}
               </div>

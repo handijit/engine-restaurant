@@ -75,7 +75,7 @@ const ManyTablesDialog = ({
   readonly onClose: () => void;
   readonly onDone: () => void;
 }): ReactElement => {
-  const run = useRun();
+  const { run } = useRun();
   const [form, setForm] = useState(FIRST_TABLES);
   const [isTried, setTried] = useState(false);
   const { capacity, count, first, prefix, shape } = form;
@@ -197,13 +197,14 @@ const UseButton = ({
   readonly isRetired?: boolean;
   readonly onChanged: () => void;
 }): ReactElement => {
-  const run = useRun();
+  const { isBusy, run } = useRun();
   const label = isRetired ? "Kullanıma al" : "Kullanımdan kaldır";
   return (
     <WriteButton
       type="button"
       size={UISize.SMALL}
       variant={UIVariant.GHOST}
+      isLoading={isBusy}
       aria-label={`${label}: ${name}`}
       onClick={() => {
         void run(
@@ -269,7 +270,7 @@ const Layout = ({
   readonly onDialog: (dialog: Dialog) => void;
 }): ReactElement => {
   const { call } = useEngine();
-  const run = useRun();
+  const { run } = useRun();
   const [hallId, setHallId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const hall =

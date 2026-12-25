@@ -352,6 +352,35 @@ const TransferDialog = ({
   );
 };
 
+/** "Geri al" of one movement. */
+const TakeBackButton = ({
+  movement: { id, label },
+  onDone,
+}: {
+  readonly movement: StockMovement;
+  readonly onDone: () => void;
+}): ReactElement => {
+  const { isBusy, run } = useRun();
+  return (
+    <WriteButton
+      type="button"
+      size={UISize.SMALL}
+      variant={UIVariant.GHOST}
+      isLoading={isBusy}
+      aria-label={`Geri al: ${label}`}
+      onClick={() => {
+        void run(
+          "inventory.entry.reverse",
+          { movement: id },
+          { done: "Hareket geri alındı." }
+        ).then(onDone);
+      }}
+    >
+      Geri al
+    </WriteButton>
+  );
+};
+
 const Movements = ({
   hasPlaces,
   material,
@@ -363,14 +392,8 @@ const Movements = ({
   readonly hasPlaces: boolean;
   readonly onChanged: () => void;
 }): ReactElement => {
-  const run = useRun();
   const load = useMoreList<StockMovement>("inventory.movements", { material });
-  const takeBack = async (movement: string): Promise<void> => {
-    await run(
-      "inventory.entry.reverse",
-      { movement },
-      { done: "Hareket geri alındı." }
-    );
+  const refresh = (): void => {
     load.reload();
     onChanged();
   };
@@ -423,18 +446,10 @@ const Movements = ({
             key: "back",
             srLabel: "Geri al",
             align: "end",
-            render: ({ canReverse, id, isReversed, label }) =>
-              canReverse ? (
-                <WriteButton
-                  type="button"
-                  size={UISize.SMALL}
-                  variant={UIVariant.GHOST}
-                  aria-label={`Geri al: ${label}`}
-                  onClick={() => void takeBack(id)}
-                >
-                  Geri al
-                </WriteButton>
-              ) : isReversed ? (
+            render: (movement) =>
+              movement.canReverse ? (
+                <TakeBackButton movement={movement} onDone={refresh} />
+              ) : movement.isReversed ? (
                 "Geri alındı"
               ) : null,
           },
@@ -450,7 +465,7 @@ type Lot = MaterialDetail["lots"][number];
 const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
-  const run = useRun();
+  const { run } = useRun();
   const [dialog, setDialog] = useState<
     Card | "adjust" | "remove" | "transfer" | "waste" | null
   >(null);

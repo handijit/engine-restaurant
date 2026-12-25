@@ -226,7 +226,7 @@ const ProductPage: FC<{
 }> = ({ id, isMenu = false, tab = "summary" }) => {
   const navigation = useNavigation<Route>();
   const { call } = useEngine();
-  const run = useRun();
+  const { isBusy, run } = useRun();
   const write = useCellWrite();
   const [current, setCurrent] = useState<string>(tab);
   const [dialog, setDialog] = useState<Section | "close" | "remove" | null>(
@@ -337,6 +337,7 @@ const ProductPage: FC<{
               nextStep: {
                 label: product.sold_out ? "Yeniden satışa aç" : "Tükendi",
                 isWrite: true,
+                isLoading: isBusy,
                 onClick: () => void setSoldOut(!product.sold_out),
               },
             }
@@ -344,6 +345,7 @@ const ProductPage: FC<{
               nextStep: {
                 label: "Satışa aç",
                 isWrite: true,
+                isLoading: isBusy,
                 onClick: () => void setActive(true),
               },
             })}

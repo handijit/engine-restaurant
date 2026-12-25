@@ -274,6 +274,7 @@ const Packets = ({
                     type="button"
                     size={UISize.SMALL}
                     variant={UIVariant.SECONDARY}
+                    isLoading={next.isBusy}
                     aria-label={`${next.label}: ${packet.contact}`}
                     onClick={(event) => {
                       // The row under it opens on a click.

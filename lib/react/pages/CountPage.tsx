@@ -44,7 +44,7 @@ const valueText = ({ value }: Line): string =>
 const CountPage: FC<{ readonly id: string }> = ({ id }) => {
   const { call, print } = useEngine();
   const navigation = useNavigation<Route>();
-  const run = useRun();
+  const { run } = useRun();
   const [search, setSearch] = useState("");
   const [now, setNow] = useState<CountDetail | null>(null);
   const [dialog, setDialog] = useState<"cancel" | "post" | "reverse" | null>(
