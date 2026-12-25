@@ -152,8 +152,8 @@ const channels = (term: Term): ReportDefinition =>
           SELECT o.id AS id, b.business_date AS day, o.no AS number, ${labelSql("o.kind", ORDER_KINDS)} AS kind,
             CASE o.channel WHEN '' THEN 'Doğrudan' ELSE o.channel END AS channel, o.external_ref AS ref,
             ${IS_SALE} AS orders, SUM(${LINE_TOTAL}) AS total,
-            COALESCE((SELECT SUM(CAST(ROUND((y.amount + y.tip) * t.commission / 10000.0) AS INTEGER))
-              FROM restaurant_payment y JOIN restaurant_tender t ON t.id = y.tender_id WHERE y.order_id = o.id), 0) AS commission
+            COALESCE((SELECT SUM(CAST(ROUND((y.amount + y.tip) * y.commission / 10000.0) AS INTEGER))
+              FROM restaurant_payment y WHERE y.order_id = o.id), 0) AS commission
           FROM ${PAID_ORDERS} JOIN ${LIVE_LINES} WHERE b.business_date BETWEEN ? AND ? GROUP BY o.id)`,
       params: [...periodDays(values)],
     }),
@@ -235,7 +235,7 @@ const kitchen = (term: Term): ReportDefinition =>
       sql: `SELECT station_id || '|' || product AS id, station, dish, COUNT(*) AS count,
           CAST(ROUND(AVG(minutes)) AS INTEGER) AS average, MAX(minutes) AS longest, SUM(minutes > target) AS late
         FROM (SELECT l.station_id AS station_id, l.product_id AS product, s.name AS station, p.name AS dish,
-            ${minutesSql("l.sent_at", "l.ready_at")} AS minutes, COALESCE(s.target_min, 15) AS target
+            ${minutesSql("l.sent_at", "l.ready_at")} AS minutes, COALESCE(l.target_min, 15) AS target
           FROM restaurant_order_line l JOIN restaurant_order o ON o.id = l.order_id AND o.deleted_at IS NULL
           JOIN restaurant_business_day b ON b.id = o.business_day_id
           JOIN restaurant_station s ON s.id = l.station_id JOIN product_product p ON p.id = l.product_id

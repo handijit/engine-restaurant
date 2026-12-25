@@ -194,7 +194,7 @@ const createWorld = (
     stockroom,
   });
   const recipes = createRecipes(data, { days, now: clock.now, stockroom });
-  const stamps = createStamps(data, { now: clock.now, orders });
+  const stamps = createStamps(data, { days, now: clock.now, orders });
   followers.push(["recipes", recipes.follow], ["loyalty", stamps.follow]);
   const world: Omit<RestaurantWorld, "dayEnd"> = {
     ...engine,

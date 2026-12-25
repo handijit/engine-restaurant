@@ -265,9 +265,12 @@ const createDishes = ({
   return { costed, dish, netOf, portions };
 };
 
-/** What the materials' recipes say was used in the days, and what is really gone. */
+/**
+ * What the materials' recipes say was used in the days, and what is really gone, worth what it cost
+ * when it was counted. A material no longer kept is still in the days it was used on.
+ */
 const varianceOf = (
-  { data: { db }, stockroom }: RestaurantWorld,
+  { data: { db } }: RestaurantWorld,
   from: string,
   to: string
 ): readonly VarianceRow[] =>
@@ -282,13 +285,18 @@ const varianceOf = (
                       WHERE m.variant_id = v.id AND m.kind = 'scrap' AND m.date BETWEEN ?1 AND ?2), 0) AS waste,
                     COALESCE((SELECT -SUM(m.direction * m.quantity) FROM stock_movement m
                       WHERE m.variant_id = v.id AND m.kind IN ('count_surplus','count_shortage')
-                        AND m.date BETWEEN ?1 AND ?2), 0) AS missing
+                        AND m.date BETWEEN ?1 AND ?2), 0) AS missing,
+                    COALESCE((SELECT CAST(ROUND(SUM(-m.direction * m.quantity * 1.0 * COALESCE(
+                      (SELECT c.unit_cost FROM restaurant_count_line c WHERE c.count_id = m.source_id
+                        AND c.material_id = p.id AND c.deleted_at IS NULL), m.unit_cost)) / 1000000.0) AS INTEGER)
+                      FROM stock_movement m
+                      WHERE m.variant_id = v.id AND m.kind IN ('count_surplus','count_shortage')
+                        AND m.date BETWEEN ?1 AND ?2), 0) AS value
                   FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
                   JOIN product_unit u ON u.id = p.base_unit_id
-                  JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
-                  WHERE f.is_made = 0 AND f.deleted_at IS NULL ORDER BY p.name_sort, p.id`
+                  JOIN product_variant v ON v.product_id = p.id ORDER BY p.name_sort, p.id`
       )
-      .all(from, to) as Omit<VarianceRow, "actual" | "value">[]
+      .all(from, to) as Omit<VarianceRow, "actual">[]
   )
     .filter(
       ({ missing, planned, waste }) =>
@@ -297,7 +305,6 @@ const varianceOf = (
     .map((row) => ({
       ...row,
       actual: row.planned + row.waste + row.missing,
-      value: stockroom.worth(stockroom.material(row.id), row.missing),
     }));
 
 /** Every dish's portions, each with its price and what it costs by its recipe. */

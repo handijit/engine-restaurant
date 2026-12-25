@@ -149,10 +149,10 @@ const gifts = (term: Term): ReportDefinition =>
         CASE s.kind WHEN 'spent' THEN 1 WHEN 'given_back' THEN -1 ELSE 0 END AS gifts,
         CASE s.kind WHEN 'spent' THEN l.amount WHEN 'given_back' THEN -l.amount ELSE 0 END AS worth,
         CASE s.kind WHEN 'spent' THEN (SELECT SUM(k.cost) FROM restaurant_consumption k
-          WHERE k.order_line_id = l.id) END AS cost
+          WHERE k.order_line_id = l.id AND k.business_day_id = b.id) END AS cost
       FROM restaurant_stamp s JOIN restaurant_stamp_rule r ON r.id = s.rule_id
-      JOIN party_contact c ON c.id = s.contact_id JOIN restaurant_order o ON o.id = s.order_id
-      JOIN restaurant_business_day b ON b.id = o.business_day_id
+      JOIN party_contact c ON c.id = s.contact_id
+      JOIN restaurant_business_day b ON b.id = s.business_day_id
       LEFT JOIN restaurant_order_line l ON l.id = s.line_id`,
     rowKey: "id",
     columns: [

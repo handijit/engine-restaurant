@@ -122,8 +122,10 @@ const loyaltyModule = (world: RestaurantWorld): OperationTable => {
         }),
         run: ({ limit, offset, search }) => {
           const found = searchClause("c.search", search);
-          const from = `FROM (SELECT contact_id, rule_id, SUM(delta) AS stamps, MAX(at) AS last
-              FROM restaurant_stamp GROUP BY contact_id, rule_id HAVING SUM(delta) > 0) s
+          const from = `FROM (SELECT m.contact_id AS contact_id, m.rule_id AS rule_id, SUM(m.delta) AS stamps,
+                MAX(d.business_date) AS last
+              FROM restaurant_stamp m JOIN restaurant_business_day d ON d.id = m.business_day_id
+              GROUP BY m.contact_id, m.rule_id HAVING SUM(m.delta) > 0) s
             JOIN party_contact c ON c.id = s.contact_id AND c.deleted_at IS NULL
             JOIN restaurant_stamp_rule r ON r.id = s.rule_id AND r.deleted_at IS NULL
             ${found.sql === "" ? "" : `WHERE ${found.sql}`}`;

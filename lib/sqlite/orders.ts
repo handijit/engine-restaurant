@@ -700,6 +700,9 @@ const createOrders = (
     return { orderId: id, name, no, kind, guests, waiter: waiterName, note };
   };
 
+  const targetOf = db.prepare(
+    "SELECT target_min AS target FROM restaurant_station WHERE id = ?"
+  );
   const send: Orders["send"] = (id, course) => {
     editable(id);
     const at = now();
@@ -718,7 +721,13 @@ const createOrders = (
         prep_status: line.station_id === null ? "served" : "sent",
         sent_at: at,
         held: false,
-        ...(line.station_id === null ? { served_at: at } : {}),
+        ...(line.station_id === null
+          ? { served_at: at }
+          : {
+              target_min: (
+                targetOf.get(line.station_id) as { target: number | null }
+              ).target,
+            }),
       });
       emit({ type: "restaurant.line.sent", lineId: line.id });
     }

@@ -240,6 +240,7 @@ type Holder = {
   readonly card: string;
   readonly stamps: number;
   readonly needed: number;
+  /** The business day of the last stamp. */
   readonly last: string;
 };
 
@@ -291,7 +292,7 @@ const Holders = ({ frame }: { readonly frame: Frame }): ReactElement => {
           {
             key: "last",
             label: "Son damga",
-            render: ({ last }) => formatDate(last.slice(0, 10)),
+            render: ({ last }) => formatDate(last),
           },
         ])}
       />

@@ -29,6 +29,7 @@ type PaymentRow = {
   readonly tender_id: string;
   readonly amount: number;
   readonly tip: number;
+  readonly commission: number;
   readonly given: number;
   readonly share: string;
   readonly account_id: string | null;
@@ -258,6 +259,7 @@ const createPayments = (
       tender_id: tender.id,
       amount,
       tip,
+      commission: tender.commission,
       given: handed,
       share: share.trim(),
       account_id: account,
@@ -297,6 +299,7 @@ const createPayments = (
       tender_id: row.tender_id,
       amount: 0 - row.amount,
       tip: 0 - row.tip,
+      commission: row.commission,
       given: 0,
       share: row.share,
       account_id: row.account_id,
@@ -444,6 +447,7 @@ const createPayments = (
         write({
           ...none,
           tender_id: (credit as PaymentRow).tender_id,
+          commission: (credit as PaymentRow).commission,
           amount: 0 - off,
           account_id: movement.accountId,
           treasury_movement_id: null,
@@ -461,6 +465,7 @@ const createPayments = (
         write({
           ...none,
           tender_id: tender.id,
+          commission: tender.commission,
           amount: 0 - left,
           account_id: null,
           treasury_movement_id: move("sale_return", tender, left, back),

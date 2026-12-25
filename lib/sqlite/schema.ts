@@ -352,6 +352,8 @@ const TABLES = {
       ordered_at: instant,
       prep_status: choice(PREP_STATUS_IDS, "draft"),
       sent_at: optionalInstant,
+      // Its station's target when it was sent: a target set later is of later dishes.
+      target_min: optionalWhole("$ BETWEEN 1 AND 240"),
       ready_at: optionalInstant,
       served_at: optionalInstant,
       void_of_id: optionalRef("restaurant_order_line"),
@@ -413,6 +415,8 @@ const TABLES = {
       amount: signed("kurus"),
       // The staff's money: no part of what the order comes to.
       tip: signed("kurus"),
+      // What the way to pay kept of it when it was taken (`Pct2`): a rate set later is of later payments.
+      commission: whole("$ BETWEEN 0 AND 10000", 0),
       // The cash handed over; the rest of it is the change.
       given: scaled("kurus"),
       // Whose share of a divided bill it is.
@@ -712,8 +716,12 @@ const TABLES = {
       is_recorded: flag(true),
       at: instant,
     },
-    // The cost beside the line: a report of the dishes asks it of every line sold.
-    index: [["order_line_id", "cost"], ["material_id"], ["business_day_id"]],
+    // The cost beside the line and its day: a report of the dishes asks it of every line sold.
+    index: [
+      ["order_line_id", "cost"],
+      ["material_id"],
+      ["business_day_id", "order_line_id", "cost"],
+    ],
   },
   // loyalty
   stamp_rule: {
@@ -738,6 +746,8 @@ const TABLES = {
   stamp: {
     class: "ledger",
     columns: {
+      // The day it was written on: what a refund takes back is not of the sale's day.
+      business_day_id: ref("restaurant_business_day"),
       contact_id: ref("party_contact"),
       rule_id: ref("restaurant_stamp_rule"),
       order_id: ref("restaurant_order"),
@@ -747,7 +757,12 @@ const TABLES = {
       delta: signed(),
       at: instant,
     },
-    index: [["contact_id", "rule_id"], ["order_id"], ["rule_id"]],
+    index: [
+      ["contact_id", "rule_id"],
+      ["order_id"],
+      ["rule_id"],
+      ["business_day_id"],
+    ],
     raw: whenSet("line_id"),
   },
 } satisfies Readonly<Record<string, SchemaTable>>;

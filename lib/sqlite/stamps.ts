@@ -3,6 +3,7 @@ import type { DataContext } from "@handijitcom/data/sqlite";
 import { omit, ONE, restaurantError } from "@handijitcom/engine-restaurant";
 import type { StampCard, StampHistory } from "@handijitcom/engine-restaurant";
 
+import type { BusinessDays } from "./business-day";
 import type { LineEvent, NewLine, Orders } from "./orders";
 import { RESTAURANT_TABLE } from "./schema";
 
@@ -29,12 +30,24 @@ type Stamps = {
 /** The stamp cards: a ledger, whose sum is what a customer has. */
 const createStamps = (
   data: DataContext,
-  { now, orders }: { readonly now: () => string; readonly orders: Orders }
+  {
+    days,
+    now,
+    orders,
+  }: {
+    readonly days: BusinessDays;
+    readonly now: () => string;
+    readonly orders: Orders;
+  }
 ): Stamps => {
   const { db } = data;
   const ledger = createStore<StampRow>(data, RESTAURANT_TABLE.stamp);
   const write = (row: Omit<StampRow, "id">): void => {
-    ledger.insert({ ...row, at: now() });
+    ledger.insert({
+      ...row,
+      business_day_id: days.need().id,
+      at: now(),
+    } as never);
   };
   const cards: Stamps["cards"] = (contact) =>
     (

@@ -429,7 +429,8 @@ const whatToBuy = ({
     .prepare(
       `SELECT p.id AS id, p.name AS name, u.symbol AS unit, COALESCE(s.quantity, 0) AS stock,
                   o.min_qty AS critical, COALESCE((SELECT SUM(k.qty) FROM restaurant_consumption k
-                    WHERE k.material_id = p.id AND k.at >= ?1), 0) AS weekly,
+                    WHERE k.material_id = p.id AND k.business_day_id IN
+                      (SELECT d.id FROM restaurant_business_day d WHERE d.business_date >= ?1)), 0) AS weekly,
                   (SELECT g.contact_id FROM restaurant_goods_line l JOIN restaurant_goods g ON g.id = l.goods_id
                     WHERE l.material_id = p.id AND g.kind = 'receipt' AND g.reversed_at IS NULL
                       AND g.contact_id IS NOT NULL ORDER BY g.date DESC, g.created_at DESC LIMIT 1) AS supplierId
@@ -441,7 +442,7 @@ const whatToBuy = ({
                 WHERE f.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'active'
                   AND COALESCE(s.quantity, 0) <= o.min_qty ORDER BY p.name_sort, p.id`
     )
-    .all(`${addDays(clock.today(), -7)}T00:00:00.000Z`) as Omit<
+    .all(addDays(clock.today(), -7)) as Omit<
     ToBuy,
     "amount" | "ordered" | "suggested" | "supplier"
   >[];

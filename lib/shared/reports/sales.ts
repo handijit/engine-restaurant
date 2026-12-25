@@ -104,7 +104,10 @@ const payments = defineReport({
   sort: { key: "day", direction: "desc" },
 });
 
-/** What was sold of each dish, and what its materials cost (R02). */
+/**
+ * What was sold of each dish, and what its materials cost (R02). What a dish given back later puts
+ * back is of the day it came back on.
+ */
 const dishes = defineReport({
   id: "dishes",
   group: "billing",
@@ -115,16 +118,21 @@ const dishes = defineReport({
   source: (values) => ({
     sql: `SELECT *, net - cost AS profit FROM (
         SELECT COALESCE(s.product_id, '') || s.portion AS id, COALESCE(p.name, s.name) AS name, s.portion AS portion,
-          COALESCE(g.name, '–') AS group_name, s.qty AS qty, s.given AS given, s.total AS total, s.net AS net, s.cost AS cost
+          COALESCE(g.name, '–') AS group_name, s.qty AS qty, s.given AS given, s.total AS total, s.net AS net, c.cost AS cost
         FROM (SELECT l.product_id AS product_id, l.portion AS portion, MAX(l.name) AS name,
             SUM(CASE l.is_comp WHEN 1 THEN 0 ELSE l.qty END) AS qty,
             SUM(CASE l.is_comp WHEN 1 THEN l.qty ELSE 0 END) AS given,
-            SUM(${LINE_TOTAL}) AS total, SUM(${LINE_NET}) AS net,
-            SUM((SELECT SUM(k.cost) FROM restaurant_consumption k WHERE k.order_line_id = l.id)) AS cost
+            SUM(${LINE_TOTAL}) AS total, SUM(${LINE_NET}) AS net
           FROM ${PAID_ORDERS} JOIN ${LIVE_LINES}
           WHERE b.business_date BETWEEN ? AND ? GROUP BY l.product_id, l.portion) s
+        LEFT JOIN (SELECT l.product_id AS product_id, l.portion AS portion, SUM(k.cost) AS cost
+          FROM restaurant_business_day b CROSS JOIN restaurant_consumption k ON k.business_day_id = b.id
+          JOIN restaurant_order_line l ON l.id = k.order_line_id AND l.deleted_at IS NULL
+          JOIN restaurant_order o ON o.id = l.order_id AND o.status = 'paid' AND o.deleted_at IS NULL
+          WHERE b.business_date BETWEEN ? AND ? GROUP BY l.product_id, l.portion) c
+          ON c.product_id = s.product_id AND c.portion = s.portion
         LEFT JOIN product_product p ON p.id = s.product_id LEFT JOIN product_group g ON g.id = p.group_id)`,
-    params: [...periodDays(values)],
+    params: [...periodDays(values), ...periodDays(values)],
   }),
   rowKey: "id",
   columns: [

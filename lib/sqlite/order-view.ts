@@ -60,6 +60,7 @@ type LineRow = {
   readonly ordered_at: string;
   readonly prep_status: PrepStatus;
   readonly sent_at: string | null;
+  readonly target_min: number | null;
   readonly ready_at: string | null;
   readonly served_at: string | null;
   readonly void_of_id: string | null;
