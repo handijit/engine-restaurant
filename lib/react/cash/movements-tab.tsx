@@ -241,6 +241,7 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const add = {
     label: "Kasa giriş ve çıkış",
     isWrite: true,
+    isNew: true,
     onClick: () => setDialog("entry"),
   };
   return (

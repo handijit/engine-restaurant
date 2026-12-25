@@ -181,6 +181,16 @@ it("counts what is on the shelf and says what is to be bought", async () => {
   await screen.findByText("Vazgeçildi");
 });
 
+it("starts a count with Ctrl+N, though the button is not called new", async () => {
+  const place = larder();
+  place.material("Bulgur");
+  await openProgram("Stok", { venue: place });
+  await tab(/^Sayım/);
+  await screen.findByRole("button", { name: "Sayım başlat" });
+  fireEvent.keyDown(document.body, { key: "n", code: "KeyN", ctrlKey: true });
+  await screen.findByText("0 / 1 malzeme sayıldı");
+});
+
 it("writes a dish's recipe and its options' materials, and shows what it costs", async () => {
   const place = larder();
   const milk = place.material("Süt", {

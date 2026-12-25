@@ -78,10 +78,12 @@ const payments = defineReport({
   description:
     "Alınan ve geri verilen ödemeler, ödeme türüne göre. Bahşiş satışa girmez.",
   keywords: "nakit kart yemek kartı veresiye havale bahşiş",
-  source: `SELECT y.id AS id, b.business_date AS day, t.name AS tender, o.no AS number,
+  // The order's number is looked up for the rows that show it; the sums need neither it nor the row.
+  source: `SELECT y.id AS id, b.business_date AS day, t.name AS tender,
+      (SELECT o.no FROM restaurant_order o WHERE o.id = y.order_id) AS number,
       y.amount AS amount, y.tip AS tip, y.amount + y.tip AS total
     FROM restaurant_business_day b CROSS JOIN restaurant_payment y ON y.business_day_id = b.id
-    JOIN restaurant_tender t ON t.id = y.tender_id JOIN restaurant_order o ON o.id = y.order_id`,
+    JOIN restaurant_tender t ON t.id = y.tender_id`,
   rowKey: "id",
   columns: [
     reportColumn.day("day", "Gün"),
@@ -214,7 +216,8 @@ const exceptions = (term: Term): ReportDefinition =>
 
 /**
  * What the campaigns took off, and what was sold with them (R13). Opened over every day, it reads the
- * campaigns' lines from their own index; without its name SQLite reads every line ever sold.
+ * orders and the campaigns' lines from their indexes alone; without the names SQLite reads the wide
+ * rows of every order and line ever sold.
  */
 const campaigns = (term: Term): ReportDefinition =>
   defineReport({
@@ -226,7 +229,9 @@ const campaigns = (term: Term): ReportDefinition =>
     keywords: "indirim mutlu saat iki al bir öde",
     source: `SELECT l.id AS id, b.business_date AS day, l.campaign AS campaign, l.name AS dish, o.no AS number,
         l.qty AS qty, l.amount AS listed, l.campaign_amount AS taken, ${LINE_TOTAL} AS total
-      FROM ${PAID_ORDERS} JOIN restaurant_order_line l INDEXED BY restaurant_order_line_campaign_idx
+      FROM restaurant_business_day b CROSS JOIN restaurant_order o INDEXED BY restaurant_order_i1_idx
+        ON o.status = 'paid' AND o.business_day_id = b.id AND o.deleted_at IS NULL
+      JOIN restaurant_order_line l INDEXED BY restaurant_order_line_campaign_idx
         ON l.order_id = o.id AND l.deleted_at IS NULL WHERE l.campaign_amount <> 0`,
     rowKey: "id",
     columns: [

@@ -10,6 +10,9 @@ import { checkWorlds, runWorld } from "@handijitcom/engine-kit/testing";
 import type { Invariant, WorldStep } from "@handijitcom/engine-kit/testing";
 import { describe, expect, it } from "vitest";
 
+import { claims } from "../../lib/shared/reports/cash";
+import { campaigns, payments } from "../../lib/shared/reports/sales";
+
 const ONE = 10_000;
 const DAY_MS = 86_400_000;
 const START = Date.parse("2026-11-02T09:00:00Z");
@@ -503,6 +506,32 @@ const none = (name: string, sql: string): Invariant<World> => ({
   check: (world) => all(world, sql).map((row) => JSON.stringify(row)),
 });
 
+/** What a report over the whole file must say, in the plainest words, whatever indexes it reads by. */
+const PLAIN: readonly (readonly [{ readonly source: unknown }, string])[] = [
+  [
+    payments,
+    `SELECT p.id, d.business_date, t.name, o.no, p.amount, p.tip, p.amount + p.tip
+     FROM restaurant_payment p, restaurant_business_day d, restaurant_tender t, restaurant_order o
+     WHERE d.id = p.business_day_id AND t.id = p.tender_id AND o.id = p.order_id`,
+  ],
+  [
+    campaigns((key) => key),
+    `SELECT l.id, d.business_date, l.campaign, l.name, o.no, l.qty, l.amount, l.campaign_amount, ${TOTAL}
+     FROM restaurant_order_line l, restaurant_order o, restaurant_business_day d
+     WHERE o.id = l.order_id AND d.id = o.business_day_id AND o.status = 'paid'
+       AND o.deleted_at IS NULL AND l.deleted_at IS NULL AND l.campaign_amount <> 0`,
+  ],
+];
+/** The card payments that count: neither of a pair one day and one account wrote and took back. */
+const CARD_MONEY = `SELECT m.id, m.date, m.amount FROM treasury_movement m, treasury_account a
+  WHERE a.id = m.account_id AND a.kind = 'pos' AND a.owner_type = 'restaurant.tender' AND m.method = 'card'
+    AND (m.amount > 0 OR EXISTS (SELECT 1 FROM treasury_movement f WHERE f.amount > 0
+      AND (f.id = m.reversal_of OR (f.id = m.document_ref_id AND m.kind IN ('refund', 'adjustment')))))
+    AND NOT EXISTS (SELECT 1 FROM treasury_movement f WHERE f.account_id = m.account_id AND f.date = m.date
+      AND f.amount = -m.amount AND (f.id IN (m.reversed_by, m.reversal_of)
+        OR (f.id = m.document_ref_id AND m.kind IN ('refund', 'adjustment'))
+        OR (f.document_ref_id = m.id AND f.kind IN ('refund', 'adjustment'))))`;
+
 const INVARIANTS: readonly Invariant<World>[] = [
   // 2: what was paid is what the order comes to; a tip is in neither.
   none(
@@ -631,6 +660,31 @@ const INVARIANTS: readonly Invariant<World>[] = [
       ].flatMap(({ id, now }) =>
         same(world, id, now) ? [] : [`${id}: ${now}`]
       ),
+  },
+  {
+    name: "a report and the list of orders say what the tables hold, row by row",
+    check: (world) => {
+      const differing = (one: string, other: string): readonly string[] =>
+        [`${one} EXCEPT ${other}`, `${other} EXCEPT ${one}`].flatMap((sql) =>
+          all(world, sql).map((row) => JSON.stringify(row))
+        );
+      const { rows, total } = world.host.call<{
+        rows: readonly unknown[];
+        total: number;
+      }>("orders.list", { limit: 500 });
+      return [
+        ...PLAIN.flatMap(([{ source }, plain]) =>
+          differing(`SELECT * FROM (${String(source)})`, plain)
+        ),
+        ...differing(
+          `SELECT id, day, amount FROM (${String(claims.source)})`,
+          CARD_MONEY
+        ),
+        ...(rows.length === total
+          ? []
+          : [`${String(rows.length)} orders are listed of ${String(total)}`]),
+      ];
+    },
   },
   {
     name: "the day end takes the count the program itself expects",

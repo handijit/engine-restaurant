@@ -246,6 +246,7 @@ const TodayPage: FC = () => {
           })}
       primaryAction={{
         label: "Hızlı satış",
+        isNew: true,
         onClick: to({ view: "sale" }),
       }}
       tiles={[

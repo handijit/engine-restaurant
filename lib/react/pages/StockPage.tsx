@@ -463,6 +463,7 @@ const Buying = ({ frame }: { readonly frame: Frame }): ReactElement => {
         primaryAction={{
           label: hasWanted ? "Sipariş hazırla" : "Yeni sipariş",
           isWrite: true,
+          isNew: true,
           onClick: () =>
             hasWanted
               ? setOrdering(true)
@@ -814,6 +815,7 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
             primaryAction={{
               label: "Sayım başlat",
               isWrite: true,
+              isNew: true,
               onClick: () =>
                 places.length > 1 ? setAsking(true) : count(null),
             }}

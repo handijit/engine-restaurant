@@ -99,7 +99,12 @@ const createOrderList =
     return {
       total: (
         db
-          .prepare(`SELECT COUNT(*) AS total ${FROM} ${filter}`)
+          .prepare(
+            // Who and which day are of the rows shown: the count reads the orders' index alone.
+            `SELECT COUNT(*) AS total FROM restaurant_order o
+              ${from === undefined && to === undefined ? "" : "JOIN restaurant_business_day d ON d.id = o.business_day_id"}
+              ${filter}`
+          )
           .get(...params) as {
           total: number;
         }

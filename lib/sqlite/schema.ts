@@ -294,7 +294,11 @@ const TABLES = {
       refund_of_id: optionalRef("restaurant_order"),
     },
     unique: [["business_day_id", "no"]],
-    index: [["status"], ["opened_at", "no"]],
+    // The first has what counting the orders of years asks: a wide row is read only to be shown.
+    index: [
+      ["status", "business_day_id", "deleted_at", "id", "no"],
+      ["opened_at", "no"],
+    ],
     raw: [
       ...whenSet("contact_id", "refund_of_id"),
       "CREATE UNIQUE INDEX $_external_idx ON $ (channel, external_ref) WHERE external_ref <> '' AND deleted_at IS NULL",
@@ -434,7 +438,8 @@ const TABLES = {
       reason: text,
       at: instant,
     },
-    index: [["order_id"], ["business_day_id"]],
+    // The second has what the report of the ways to pay adds up: it reads no payment itself.
+    index: [["order_id"], ["business_day_id", "tender_id", "amount", "tip"]],
     raw: [
       ...whenSet("reverses_id", "account_id"),
       // What the staff still wait for is summed over every year the place has been open.

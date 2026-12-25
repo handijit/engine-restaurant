@@ -1,6 +1,7 @@
 import { watchScans } from "@handijitcom/engine-kit/testing";
 import { expect, it } from "vitest";
 
+import { campaigns, payments } from "../../lib/shared/reports/sales";
 import { larder } from "../support/larder";
 import { TL } from "../support/shop";
 
@@ -124,4 +125,26 @@ it("finds a card's own row by its index, whatever asks for it", () => {
   place.call("inventory.detail", { material: meat.id });
   place.call("delivery.couriers", {});
   expect(watch.findings()).toEqual([]);
+});
+
+it("adds up the payments, the campaigns and the orders of years from their indexes alone", () => {
+  const place = larder();
+  const { db } = place.engine().data;
+  const asked = [payments, campaigns((key) => key)].map(
+    ({ source }) =>
+      `SELECT COUNT(*), SUM(r.total) FROM (${String(source)}) AS r`
+  );
+  const prepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    asked.push(sql);
+    return prepare(sql);
+  };
+  place.call("orders.list", {});
+  const wide = asked
+    .filter((sql) => sql.includes("COUNT(*)"))
+    .flatMap((sql) => prepare(`EXPLAIN QUERY PLAN ${sql}`).all())
+    .map((step) => String((step as { detail: string }).detail))
+    .filter((step) => /^(?:SCAN|SEARCH) [oy] /u.test(step));
+  expect(wide).toHaveLength(3);
+  for (const step of wide) expect(step).toContain("USING COVERING INDEX");
 });
