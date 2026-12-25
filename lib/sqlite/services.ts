@@ -133,10 +133,10 @@ const createServices = (
     onEvent,
   });
   const alcohol = data.db.prepare(
-    `SELECT 1 FROM restaurant_product_profile WHERE product_id = ? AND is_alcohol = 1`
+    `SELECT 1 FROM restaurant_product_profile WHERE product_id = ? AND is_alcohol = 1 AND deleted_at IS NULL`
   );
   const materials = data.db.prepare(
-    "SELECT 1 FROM restaurant_material_profile WHERE product_id = ?"
+    "SELECT 1 FROM restaurant_material_profile WHERE product_id = ? AND deleted_at IS NULL"
   );
   const products = createProductService(data, {
     companyRate: () => companyVatRate(settings) as Pct2 | null,

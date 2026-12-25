@@ -336,7 +336,7 @@ const createOrders = (
   };
   const cardOf = db.prepare(
     `SELECT p.group_id AS groupId, f.has_portions AS hasPortions FROM product_product p
-      JOIN restaurant_product_profile f ON f.product_id = p.id WHERE p.id = ?`
+      JOIN restaurant_product_profile f ON f.product_id = p.id AND f.deleted_at IS NULL WHERE p.id = ?`
   );
   /** Counts the campaigns of an order again: what two for one takes off changes with every line. */
   const reprice = (order: string): void => {

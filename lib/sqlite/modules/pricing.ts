@@ -48,7 +48,8 @@ const pricingModule = ({
 }: RestaurantWorld): OperationTable => {
   const facts = data.db.prepare(
     `SELECT p.name AS name, f.is_menu AS isMenu, f.is_alcohol AS isAlcohol, f.has_portions AS hasPortions
-      FROM product_product p JOIN restaurant_product_profile f ON f.product_id = p.id WHERE p.id = ?`
+      FROM product_product p
+      JOIN restaurant_product_profile f ON f.product_id = p.id AND f.deleted_at IS NULL WHERE p.id = ?`
   );
   const factsOf = (id: string) =>
     facts.get(id) as {

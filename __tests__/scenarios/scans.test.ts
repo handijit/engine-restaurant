@@ -90,3 +90,38 @@ it("reads no growing table whole in a day's work", { timeout: 60_000 }, () => {
 
   expect(watch.findings()).toEqual([]);
 });
+
+it("finds a card's own row by its index, whatever asks for it", () => {
+  const place = larder({ kind: "cafe" });
+  const meat = place.material("Kıyma");
+  place.receive([{ material: meat.id, qty: 10_000, unitPrice: 1_000 }]);
+  const dish = place.product("Köfte", 100 * TL);
+  const courier = place.save("staff.employee", {
+    name: "Can",
+    duty: "courier",
+  });
+  expect(courier.id).not.toBe("");
+  const watch = watchScans(place.engine().data.db, [
+    "restaurant_material_profile",
+    "restaurant_product_profile",
+    "treasury_account",
+  ]);
+  place.recipe(dish, [[meat, 1_000]]);
+  place.call("recipes.of", { product: dish.id });
+  place.save("pricing.promotion", {
+    name: "Öğle",
+    kind: "percent",
+    percent: 1_000,
+    products: [dish.id],
+  });
+  place.save("loyalty.rule", {
+    name: "Köfte kartı",
+    groups: [place.group()],
+    stamps: 2,
+    reward: dish.id,
+  });
+  place.order({ product: dish.id, qty: 10_000 });
+  place.call("inventory.detail", { material: meat.id });
+  place.call("delivery.couriers", {});
+  expect(watch.findings()).toEqual([]);
+});

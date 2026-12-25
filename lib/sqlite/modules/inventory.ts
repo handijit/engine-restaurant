@@ -549,7 +549,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
               FROM restaurant_recipe_line l
               JOIN restaurant_recipe r ON r.id = l.recipe_id AND r.deleted_at IS NULL
               JOIN product_product p ON p.id = r.product_id AND p.deleted_at IS NULL
-              LEFT JOIN restaurant_material_profile m ON m.product_id = p.id
+              LEFT JOIN restaurant_material_profile m ON m.product_id = p.id AND m.deleted_at IS NULL
               WHERE l.material_id = ? AND l.deleted_at IS NULL ORDER BY p.name_sort`
           )
           .all(material) as { id: string; name: string; isMaterial: number }[]

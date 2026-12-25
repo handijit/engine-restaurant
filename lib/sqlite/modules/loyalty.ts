@@ -41,7 +41,7 @@ const ruleRecord = ({ data }: RestaurantWorld): RecordService =>
       const product = data.db
         .prepare(
           `SELECT p.name AS name, f.is_alcohol AS isAlcohol FROM product_product p
-            JOIN restaurant_product_profile f ON f.product_id = p.id WHERE p.id = ?`
+            JOIN restaurant_product_profile f ON f.product_id = p.id AND f.deleted_at IS NULL WHERE p.id = ?`
         )
         .get(reward) as { name: string; isAlcohol: number };
       // Nor is alcohol ever a gift (YASAL.md).

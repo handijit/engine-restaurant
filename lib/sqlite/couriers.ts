@@ -125,7 +125,7 @@ const createCouriers = (
               s.name_sort AS sort, s.status = 'active' AND s.title = ?1 AS isCourier,
               COALESCE((SELECT SUM(m.amount) FROM treasury_movement m
                 JOIN treasury_account a ON a.id = m.account_id
-                WHERE a.owner_type = ?2 AND a.owner_id = s.id), 0) AS cash,
+                WHERE a.owner_type = ?2 AND a.owner_id = s.id AND a.deleted_at IS NULL), 0) AS cash,
               (SELECT COUNT(*) FROM restaurant_delivery d JOIN restaurant_order o ON o.id = d.order_id
                 WHERE d.courier_id = s.id AND d.status = 'on_the_way' AND NOT ${OFF_SQL}
                   AND d.deleted_at IS NULL) AS onTheWay,

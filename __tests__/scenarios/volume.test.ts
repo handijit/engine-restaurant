@@ -199,14 +199,25 @@ it(
       const began = performance.now();
       ask();
       const cold = Math.round(performance.now() - began);
+      const own: number[] = [];
       const taken = Array.from({ length: cold > 5_000 ? 1 : 5 }, () => {
         const start = performance.now();
+        const before = process.cpuUsage();
         ask();
+        const { system, user } = process.cpuUsage(before);
+        own.push((user + system) / 1_000);
         return performance.now() - start;
-      }).sort((a, b) => a - b);
-      times[name] = Math.round(taken[Math.floor(taken.length / 2)] as number);
+      });
+      const middle = (values: readonly number[]): number =>
+        Math.round(
+          values.toSorted((a, b) => a - b)[
+            Math.floor(values.length / 2)
+          ] as number
+        );
+      times[name] = middle(taken);
+      // The processor's own time too: on a busy machine the clock counts the others' work.
       process.stderr.write(
-        `${name}: ${String(times[name])} ms (first ${String(cold)})\n`
+        `${name}: ${String(times[name])} ms (own ${String(middle(own))}, first ${String(cold)})\n`
       );
       expect.soft(times[name], name).toBeLessThanOrEqual(limit);
     };

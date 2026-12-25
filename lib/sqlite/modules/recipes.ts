@@ -127,8 +127,9 @@ const recipeRecord = ({
           `SELECT COALESCE(f.is_menu, 0) AS isMenu, m.is_made AS isMade,
               EXISTS (SELECT 1 FROM restaurant_recipe r WHERE r.product_id = p.id
                 AND r.portion_id IS ?2 AND r.id <> ?3 AND r.deleted_at IS NULL) AS isTaken
-            FROM product_product p LEFT JOIN restaurant_product_profile f ON f.product_id = p.id
-            LEFT JOIN restaurant_material_profile m ON m.product_id = p.id
+            FROM product_product p
+            LEFT JOIN restaurant_product_profile f ON f.product_id = p.id AND f.deleted_at IS NULL
+            LEFT JOIN restaurant_material_profile m ON m.product_id = p.id AND m.deleted_at IS NULL
             WHERE p.id = ?1 AND p.deleted_at IS NULL`
         )
         .get(product, portion, previous?.id ?? "") as
@@ -222,7 +223,7 @@ const createDishes = ({
       .prepare(
         `SELECT p.id AS id, p.name AS name, m.is_made AS isMade, u.symbol AS unit
           FROM product_product p JOIN product_unit u ON u.id = p.base_unit_id
-          LEFT JOIN restaurant_material_profile m ON m.product_id = p.id
+          LEFT JOIN restaurant_material_profile m ON m.product_id = p.id AND m.deleted_at IS NULL
           WHERE p.id = ? AND p.deleted_at IS NULL`
       )
       .get(product) as
@@ -424,7 +425,7 @@ const recipesModule = (world: RestaurantWorld): OperationTable => {
           const known = db
             .prepare(
               `SELECT p.id AS id FROM product_product p JOIN restaurant_material_profile f
-                ON f.product_id = p.id WHERE p.name = ? AND p.deleted_at IS NULL AND f.is_made = 0`
+                ON f.product_id = p.id AND f.deleted_at IS NULL WHERE p.name = ? AND p.deleted_at IS NULL AND f.is_made = 0`
             )
             .get(name) as { id: string } | undefined;
           const material =
