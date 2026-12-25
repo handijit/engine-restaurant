@@ -170,7 +170,11 @@ describe("a report of a day gone by", () => {
       call("inventory.count.post", { count: id });
       return id;
     };
-    let [first, counted] = [{ id: "", line: "" }, ""];
+    let [first, owed, counted] = [
+      { id: "", line: "" },
+      { id: "", line: "" },
+      "",
+    ];
     const days: readonly ((day: string) => void)[] = [
       // Sold and given a gift, brought and tipped, counted short.
       (day) => {
@@ -220,7 +224,14 @@ describe("a report of a day gone by", () => {
         place.save("treasury.tender", { commission: 900 }, card);
         place.save("kitchen.station", { target_min: 60 }, grill);
         buy(900);
-        sell("credit", `${day}T13:00`);
+        owed = sell("credit", `${day}T13:00`);
+      },
+      // A part of what is owed for comes back: the debtors of the day before keep the whole debt.
+      (day) => {
+        refund(owed);
+        expect(
+          call("party.account.state", { contact: contactId })
+        ).toMatchObject({ debts: [{ date: addDays(day, -1) }] });
       },
       // The debt is paid, the count was wrong.
       () => {

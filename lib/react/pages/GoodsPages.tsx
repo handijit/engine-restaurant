@@ -547,7 +547,10 @@ const GoodsPage: FC<{ readonly id: string }> = ({ id }) => {
                     <Fact span={12} label="Not" value={goods.note} />
                   </FormGrid>
                 </ContentCard>
-                <TableCard title="Malzemeler">
+                <TableCard
+                  title="Malzemeler"
+                  totals={<PaperTotals {...goods} />}
+                >
                   <DataTable<GoodsLine>
                     label="Malzemeler"
                     rows={[...goods.lines]}
@@ -596,7 +599,6 @@ const GoodsPage: FC<{ readonly id: string }> = ({ id }) => {
                       },
                     ])}
                   />
-                  <PaperTotals {...goods} />
                 </TableCard>
                 {goods.returns.length > 0 && (
                   <TableCard title="Bu mal kabulden iadeler">

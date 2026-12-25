@@ -430,7 +430,10 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                     <Fact span={12} label="Not" value={order.note} />
                   </FormGrid>
                 </ContentCard>
-                <TableCard title="Malzemeler">
+                <TableCard
+                  title="Malzemeler"
+                  totals={<PaperTotals {...order} />}
+                >
                   <DataTable<Line>
                     label="Malzemeler"
                     rows={[...order.lines]}
@@ -502,7 +505,6 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                       },
                     ])}
                   />
-                  <PaperTotals {...order} />
                 </TableCard>
                 {order.goods.length > 0 && (
                   <TableCard title="Bu siparişten gelenler">

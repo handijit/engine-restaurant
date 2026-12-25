@@ -307,6 +307,8 @@ task({
   },
   run: async (page) => {
     await more(page, "Fatura hazırla");
+    // Whom it is written to is asked, the order's customer standing there.
+    await button(dialog(page), "Taslağı hazırla").click();
     await button(page, "Faturayı kes").click();
     await said(page, "Fatura kesildi.");
     await button(page, "e-Fatura XML olarak kaydet").click();

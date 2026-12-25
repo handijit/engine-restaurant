@@ -449,7 +449,7 @@ const readOnly = RESTAURANT.filter(({ name }) => !WRITING.includes(name)).map(
 const LANDINGS: readonly (readonly [RegExp, string])[] = [
   // The question before a changed page is left: what was under it stays.
   [/^Kaydetmeden devam et$/u, "Masalar"],
-  [/^Açık (?:adisyon|sipariş)\b/u, "Masalar"],
+  [/^Açık (?:adisyon|sipariş)(?=,|\s|$)/u, "Masalar"],
   [/^Teslim edilecek paket\b/u, "Paket servis"],
   [/^Beklenen rezervasyon\b/u, "Rezervasyonlar"],
   [/^Vadesi geçen borçlu\b/u, "Müşteriler"],

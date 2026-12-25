@@ -138,7 +138,10 @@ const createPayments = (
   const debtsOf = (order: string) =>
     party.ledger.sourceDebts({ sourceType: ORDER_SOURCE, sourceId: order });
 
-  /** Sets an order's one debt on an account again, from its payments and what was given back. */
+  /**
+   * Sets an order's one debt on an account again, from its payments and what was given back. A later
+   * change is written on its own business day: what was owed on the days before stays as it was.
+   */
   const postDebt = (
     { date, id, no }: OrderView,
     account: string,
@@ -157,6 +160,7 @@ const createPayments = (
       sourceId: id,
       amount,
       date,
+      reversedOn: days.need().date,
       reference: String(no),
       ...(dueOn === undefined ? {} : { dueOn }),
     });
