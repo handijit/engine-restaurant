@@ -242,6 +242,8 @@ scenario("S11: a table is kept, and its guests are seated", async (page) => {
   await menu(page, "Rezervasyonlar");
   await button(page, "Yeni rezervasyon").click();
   await contact(page, "Mehmet Kaya");
+  // The day's last minute: never past, whatever the hour the test runs at.
+  await dialog(page).getByLabel(/^Saat/).fill("23:59");
   await field(dialog(page), /^Kişi/).fill("6");
   await button(dialog(page), /^Masa 3/).click();
   await button(dialog(page), /^Masa 4/).click();

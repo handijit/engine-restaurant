@@ -1,7 +1,7 @@
 import { today } from "@handijitcom/date";
 import type { ReservationView } from "@handijitcom/engine-restaurant";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { click, fill, openProgram, takeBack } from "../support/screen";
 import { shop } from "../support/shop";
@@ -47,11 +47,31 @@ const book = (place: Shop, time: string, tables: readonly string[] = []) =>
     tables,
   });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it.each([
+  ["10:00", "20:00"],
+  ["21:00", ""],
+])("at %s a new one starts with the hour '%s'", async (now, hour) => {
+  vi.useFakeTimers({
+    now: new Date(`2026-12-22T${now}:00+03:00`),
+    toFake: ["Date"],
+  });
+  await openProgram("Rezervasyonlar", { venue: evening(now) });
+  await click("Yeni rezervasyon");
+  expect(await screen.findByLabelText(/^Saat/)).toHaveProperty("value", hour);
+});
+
 it("keeps two tables for the evening, confirms them and seats the guests", async () => {
   const place = evening("19:40");
   await openProgram("Rezervasyonlar", { venue: place });
   await click("Yeni rezervasyon");
   await choose(/^Müşteri/, "Demir Ailesi");
+  fireEvent.change(await screen.findByLabelText(/^Saat/), {
+    target: { value: "20:00" },
+  });
   await fill(/^Kişi/, "6");
   await press(/^Masa 1/);
   await press(/^Masa 2/);

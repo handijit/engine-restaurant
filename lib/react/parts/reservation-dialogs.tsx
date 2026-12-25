@@ -1,4 +1,5 @@
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
+import { instantToZonedTime } from "@handijitcom/date";
 import { SETTING } from "@handijitcom/engine-restaurant";
 import type {
   FloorPlan,
@@ -78,6 +79,12 @@ const TablesField = ({
   );
 };
 
+/** The hour a new one starts with: the evening's, or none once that has passed on its day. */
+const usualHour = (day: string): string => {
+  const { date, time } = instantToZonedTime(new Date());
+  return `${day}T20:00` > `${date}T${time}` ? "20:00" : "";
+};
+
 /** Rezervasyon: for whom, when, how many, and on which tables. */
 const BookDialog = ({
   day,
@@ -105,7 +112,7 @@ const BookDialog = ({
   const [first] = useState({
     contactId: reservation?.contactId ?? null,
     date: reservation?.startsAt.slice(0, 10) ?? day,
-    time: reservation?.startsAt.slice(11) ?? "20:00",
+    time: reservation?.startsAt.slice(11) ?? usualHour(day),
     guests: (reservation?.guests ?? 2) as number | null,
     minutes: reservation?.minutes ?? null,
     tables: (reservation?.tables ?? []).map(({ id }) => id),
