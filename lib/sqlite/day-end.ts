@@ -119,6 +119,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
           GROUP BY t.id HAVING SUM(${of}) <> 0 ORDER BY t.sort, t.id`
       )
       .all(day) as Line[];
+  // `+`: the day's orders are looked for by their day, not among all that were ever paid.
   const figures: DayEnd["figures"] = (day) => {
     const row = db
       .prepare(
@@ -128,7 +129,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
             COALESCE(SUM(CASE WHEN o.refund_of_id IS NULL AND l.is_comp = 1 THEN l.amount END), 0) AS comp,
             0 - COALESCE(SUM(CASE WHEN o.refund_of_id IS NOT NULL THEN ${LINE_TOTAL} END), 0) AS refunds
           FROM restaurant_order o JOIN restaurant_order_line l ON l.order_id = o.id AND l.deleted_at IS NULL
-          WHERE o.business_day_id = ? AND o.status = 'paid' AND o.deleted_at IS NULL`
+          WHERE o.business_day_id = ? AND +o.status = 'paid' AND o.deleted_at IS NULL`
       )
       .get(day) as Omit<
       DayFigures,

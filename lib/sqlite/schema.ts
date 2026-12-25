@@ -371,7 +371,12 @@ const TABLES = {
       "(qty < 0) = (void_of_id IS NOT NULL)",
       "prep_status = 'draft' OR sent_at IS NOT NULL",
     ],
-    raw: whenSet("void_of_id", "menu_line_id"),
+    raw: [
+      ...whenSet("void_of_id", "menu_line_id"),
+      // A campaign takes off few of the lines: their report reads those alone, and only here.
+      `CREATE INDEX $_campaign_idx ON $ (order_id, campaign, name, qty, amount, discount, campaign_amount, is_comp)
+        WHERE campaign_amount <> 0 AND deleted_at IS NULL`,
+    ],
   },
   // kitchen
   kitchen_ticket: {

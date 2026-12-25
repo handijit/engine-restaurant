@@ -278,9 +278,7 @@ const varianceOf = (
     db
       .prepare(
         `SELECT p.id AS id, p.name AS name, u.symbol AS unit,
-                    COALESCE((SELECT SUM(k.qty) FROM restaurant_consumption k
-                      JOIN restaurant_business_day d ON d.id = k.business_day_id
-                      WHERE k.material_id = p.id AND d.business_date BETWEEN ?1 AND ?2), 0) AS planned,
+                    COALESCE(used.qty, 0) AS planned,
                     COALESCE((SELECT -SUM(m.direction * m.quantity) FROM stock_movement m
                       WHERE m.variant_id = v.id AND m.kind = 'scrap' AND m.date BETWEEN ?1 AND ?2), 0) AS waste,
                     COALESCE((SELECT -SUM(m.direction * m.quantity) FROM stock_movement m
@@ -294,7 +292,11 @@ const varianceOf = (
                         AND m.date BETWEEN ?1 AND ?2), 0) AS value
                   FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
                   JOIN product_unit u ON u.id = p.base_unit_id
-                  JOIN product_variant v ON v.product_id = p.id ORDER BY p.name_sort, p.id`
+                  JOIN product_variant v ON v.product_id = p.id
+                  LEFT JOIN (SELECT k.material_id AS material_id, SUM(k.qty) AS qty
+                    FROM restaurant_business_day d CROSS JOIN restaurant_consumption k ON k.business_day_id = d.id
+                    WHERE d.business_date BETWEEN ?1 AND ?2 GROUP BY k.material_id) used ON used.material_id = p.id
+                  ORDER BY p.name_sort, p.id`
       )
       .all(from, to) as Omit<VarianceRow, "actual">[]
   )

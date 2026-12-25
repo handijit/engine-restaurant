@@ -55,9 +55,11 @@ const LINE_NET = `CAST(ROUND((${LINE_TOTAL}) * 10000.0 / (10000 + l.tax_rate)) A
 /**
  * Paid orders `o` of the day `b`; what gives a part back is an order of its own day. The days come
  * first (`CROSS JOIN` keeps the order it is written in): a report reads its period, not every year.
+ * `+` keeps the status out of the choice of an index: no program gathers statistics, and without them
+ * SQLite may look for a day's orders among all that were ever paid.
  */
 const PAID_ORDERS = `restaurant_business_day b CROSS JOIN restaurant_order o ON o.business_day_id = b.id
-  AND o.status = 'paid' AND o.deleted_at IS NULL`;
+  AND +o.status = 'paid' AND o.deleted_at IS NULL`;
 const LIVE_LINES =
   "restaurant_order_line l ON l.order_id = o.id AND l.deleted_at IS NULL";
 const IS_SALE = "o.refund_of_id IS NULL";

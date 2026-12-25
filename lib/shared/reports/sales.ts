@@ -212,7 +212,10 @@ const exceptions = (term: Term): ReportDefinition =>
     sort: { key: "day", direction: "desc" },
   });
 
-/** What the campaigns took off, and what was sold with them (R13). */
+/**
+ * What the campaigns took off, and what was sold with them (R13). Opened over every day, it reads the
+ * campaigns' lines from their own index; without its name SQLite reads every line ever sold.
+ */
 const campaigns = (term: Term): ReportDefinition =>
   defineReport({
     id: "campaigns",
@@ -223,7 +226,8 @@ const campaigns = (term: Term): ReportDefinition =>
     keywords: "indirim mutlu saat iki al bir öde",
     source: `SELECT l.id AS id, b.business_date AS day, l.campaign AS campaign, l.name AS dish, o.no AS number,
         l.qty AS qty, l.amount AS listed, l.campaign_amount AS taken, ${LINE_TOTAL} AS total
-      FROM ${PAID_ORDERS} JOIN ${LIVE_LINES} WHERE l.campaign_amount <> 0`,
+      FROM ${PAID_ORDERS} JOIN restaurant_order_line l INDEXED BY restaurant_order_line_campaign_idx
+        ON l.order_id = o.id AND l.deleted_at IS NULL WHERE l.campaign_amount <> 0`,
     rowKey: "id",
     columns: [
       reportColumn.day("day", "Gün"),

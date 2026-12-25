@@ -236,8 +236,8 @@ const kitchen = (term: Term): ReportDefinition =>
           CAST(ROUND(AVG(minutes)) AS INTEGER) AS average, MAX(minutes) AS longest, SUM(minutes > target) AS late
         FROM (SELECT l.station_id AS station_id, l.product_id AS product, s.name AS station, p.name AS dish,
             ${minutesSql("l.sent_at", "l.ready_at")} AS minutes, COALESCE(l.target_min, 15) AS target
-          FROM restaurant_order_line l JOIN restaurant_order o ON o.id = l.order_id AND o.deleted_at IS NULL
-          JOIN restaurant_business_day b ON b.id = o.business_day_id
+          FROM restaurant_business_day b CROSS JOIN restaurant_order o ON o.business_day_id = b.id AND o.deleted_at IS NULL
+          CROSS JOIN restaurant_order_line l ON l.order_id = o.id
           JOIN restaurant_station s ON s.id = l.station_id JOIN product_product p ON p.id = l.product_id
           WHERE l.sent_at IS NOT NULL AND l.ready_at IS NOT NULL AND l.qty > 0 AND l.deleted_at IS NULL
             AND b.business_date BETWEEN ? AND ?)

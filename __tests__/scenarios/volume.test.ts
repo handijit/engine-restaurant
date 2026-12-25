@@ -164,6 +164,10 @@ it(
               sent_at: time,
               served_at: time,
               prep_status: "served",
+              // One dish in five is sold in a campaign.
+              ...(which % 5 === 0
+                ? { campaign: "Öğle", campaign_amount: TL, discount: TL }
+                : {}),
             });
             write.dish({
               business_day_id: today,
@@ -184,7 +188,7 @@ it(
           });
         }
       });
-    db.exec("ANALYZE");
+    // No ANALYZE: no program runs one, and with its statistics SQLite reads the file another way.
     place.at(`${TODAY}T19:30`);
     if (process.env["VOLUME_COPY"] !== undefined)
       db.prepare("VACUUM INTO ?").run(process.env["VOLUME_COPY"]);

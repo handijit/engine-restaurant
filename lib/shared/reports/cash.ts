@@ -44,9 +44,13 @@ const dayEnds = defineReport({
   sort: { key: "day", direction: "desc" },
 });
 
-/** What a payout took out of the account of the card's movement `m`. */
-const PAYOUT = `treasury_movement x WHERE x.group_id = m.settlement_id AND x.account_id = m.account_id
-  AND x.kind IN ('pos_settlement', 'commission') AND x.reversed_by IS NULL AND x.reversal_of IS NULL`;
+/**
+ * What each payout took out of a card's account, added up once: a payout is of thousands of payments.
+ */
+const PAYOUTS = `SELECT group_id, account_id, MAX(date) AS paid_on, SUM(amount) AS taken,
+    SUM(CASE kind WHEN 'commission' THEN amount ELSE 0 END) AS commission
+  FROM treasury_movement WHERE group_id IS NOT NULL AND kind IN ('pos_settlement', 'commission')
+    AND reversed_by IS NULL AND reversal_of IS NULL GROUP BY group_id, account_id`;
 
 /** What the cards' companies took, and what they still owe (R11). */
 const claims = defineReport({
@@ -62,11 +66,11 @@ const claims = defineReport({
     FROM (SELECT m.id AS id, m.date AS day, a.name AS tender, m.amount AS amount,
         CASE WHEN m.settlement_id IS NULL THEN 'waiting' ELSE 'paid' END AS status,
         CASE WHEN m.settlement_id IS NULL THEN 'Bekliyor' ELSE 'Yattı' END AS status_name,
-        (SELECT MAX(x.date) FROM ${PAYOUT}) AS paid_on,
+        x.paid_on AS paid_on,
         CAST(ROUND(CASE WHEN m.settlement_id IS NULL THEN m.amount * COALESCE(a.commission_ppm, 0) / 1000000.0
-          ELSE COALESCE((SELECT m.amount * 1.0 * SUM(CASE x.kind WHEN 'commission' THEN x.amount ELSE 0 END) / SUM(x.amount)
-            FROM ${PAYOUT}), 0) END) AS INTEGER) AS commission
+          ELSE COALESCE(m.amount * 1.0 * x.commission / x.taken, 0) END) AS INTEGER) AS commission
       FROM treasury_account a CROSS JOIN treasury_movement m ON m.account_id = a.id
+      LEFT JOIN (${PAYOUTS}) x ON x.group_id = m.settlement_id AND x.account_id = m.account_id
       WHERE a.kind = 'pos' AND a.owner_type = 'restaurant.tender' AND m.method = 'card' AND m.amount > 0
         AND m.reversed_by IS NULL AND m.reversal_of IS NULL)`,
   rowKey: "id",
