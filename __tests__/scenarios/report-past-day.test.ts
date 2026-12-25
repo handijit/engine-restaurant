@@ -19,17 +19,17 @@ const REPORTS = restaurantReports({
   dishCosts: () => [],
   variance: () => [],
 });
-/** The filter of the days a report is of, or of the one day it is as of. */
+/** The filter of the days a report is of. */
 const dayFilter = ({ filters = [] }: ReportDefinition) =>
-  filters.find(({ type }) => type === "date" || type === "dateRange");
+  filters.find(({ type }) => type === "dateRange");
 
 /** What each says of a day is what was written by its end. */
 const OF_THE_DAY = [
   "campaigns",
+  "cash-day",
   "channels",
   "daily-sales",
   "day-ends",
-  "debtors",
   "deliveries",
   "dishes",
   "exceptions",
@@ -41,35 +41,30 @@ const OF_THE_DAY = [
   "waiters",
 ];
 /** Their days choose the rows; each row says how it stands now, or leaves with what took it back. */
-const AS_IT_STANDS_NOW = ["card-claims", "cash-day", "reservations"];
+const AS_IT_STANDS_NOW = ["card-claims", "reservations"];
 
 const open = () => {
   const place = larder({ kind: "cafe", at: `${DAY}T12:00` });
   const { call } = place;
+  /** The rows of a report over one day. */
+  const rowsOf = (id: string, day: string): readonly Values[] => {
+    const { key } = dayFilter(
+      REPORTS.find((report) => report.id === id) as ReportDefinition
+    ) as { key: string };
+    return call<{ rows: readonly { values: Values }[] }>(
+      "dashboard.report.page",
+      { id, request: { filters: { [key]: { from: day, to: day } } } }
+    ).rows.map(({ values }) => values);
+  };
   /** Every report of a day, each row whatever its order. */
   const say = (day: string): Readonly<Record<string, readonly string[]>> =>
     Object.fromEntries(
-      REPORTS.filter(({ id }) => OF_THE_DAY.includes(id)).map((report) => {
-        const { key, type } = dayFilter(report) as {
-          key: string;
-          type: string;
-        };
-        const { rows } = call<{ rows: readonly { values: Values }[] }>(
-          "dashboard.report.page",
-          {
-            id: report.id,
-            request: {
-              filters: {
-                [key]: type === "date" ? day : { from: day, to: day },
-              },
-            },
-          }
-        );
-        return [
-          report.id,
-          rows.map(({ values }) => JSON.stringify(values)).sort(),
-        ];
-      })
+      OF_THE_DAY.map((id) => [
+        id,
+        rowsOf(id, day)
+          .map((values) => JSON.stringify(values))
+          .sort(),
+      ])
     );
   const endDay = (): void => {
     const { summary } = call<{
@@ -81,7 +76,7 @@ const open = () => {
   };
   const only = (record: string, name: string): AnyRow =>
     place.rows(record).find((row) => row["name"] === name) as AnyRow;
-  return { ...place, endDay, only, say };
+  return { ...place, endDay, only, rowsOf, say };
 };
 
 describe("a report of a day gone by", () => {
@@ -95,7 +90,8 @@ describe("a report of a day gone by", () => {
 
   it("is what it said at that day's end, whatever was written after it", () => {
     const place = open();
-    const { call, endDay, only, order, pay, reason, say, tender } = place;
+    const { call, endDay, only, order, pay, reason, rowsOf, say, tender } =
+      place;
     const grill = place.save("kitchen.station", {
       name: "Izgara",
       target_min: 10,
@@ -170,11 +166,18 @@ describe("a report of a day gone by", () => {
       call("inventory.count.post", { count: id });
       return id;
     };
+    const collect = (kind: "card" | "cash"): string =>
+      call<{ id: string }>("billing.collect", {
+        contact: contactId,
+        amount: 50 * TL,
+        tender: tender(kind),
+      }).id;
     let [first, owed, counted] = [
       { id: "", line: "" },
       { id: "", line: "" },
       "",
     ];
+    let collected: readonly string[] = [];
     const days: readonly ((day: string) => void)[] = [
       // Sold and given a gift, brought and tipped, counted short.
       (day) => {
@@ -225,9 +228,12 @@ describe("a report of a day gone by", () => {
         place.save("kitchen.station", { target_min: 60 }, grill);
         buy(900);
         owed = sell("credit", `${day}T13:00`);
+        collected = [collect("cash"), collect("card")];
       },
-      // A part of what is owed for comes back: the debtors of the day before keep the whole debt.
+      // A part of what is owed for comes back, and what was collected is taken back.
       (day) => {
+        for (const movement of collected)
+          call("billing.collect.reverse", { movement, reason: "Yanlış kişi" });
         refund(owed);
         expect(
           call("party.account.state", { contact: contactId })
@@ -267,6 +273,14 @@ describe("a report of a day gone by", () => {
     ).toEqual([]);
     for (const { day, reports } of said)
       expect({ day, reports: say(day) }).toEqual({ day, reports });
+    // The card's company owed it on the day it was collected, and no more from the day it was not.
+    expect(
+      [2, 3].map((index) =>
+        rowsOf("card-claims", addDays(DAY, index)).filter(
+          ({ amount }) => Math.abs(Number(amount)) === 50 * TL
+        )
+      )
+    ).toMatchObject([[{ amount: 50 * TL }], [{ amount: -50 * TL }]]);
   });
 
   it("counts what is written past midnight on the business day it belongs to", () => {

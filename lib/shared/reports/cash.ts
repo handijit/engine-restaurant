@@ -1,4 +1,8 @@
-import { cashDayReport } from "@handijitcom/domain-treasury";
+import {
+  cashDayReport,
+  countedMovementSql,
+  takesBackSql,
+} from "@handijitcom/domain-treasury";
 import { defineReport, reportColumn, reportFilter } from "@handijitcom/report";
 import type { ReportDefinition } from "@handijitcom/report";
 
@@ -46,6 +50,7 @@ const dayEnds = defineReport({
 
 /**
  * What each payout took out of a card's account, added up once: a payout is of thousands of payments.
+ * It says which payments are paid out as things stand, so a payout taken back is none.
  */
 const PAYOUTS = `SELECT group_id, account_id, MAX(date) AS paid_on, SUM(amount) AS taken,
     SUM(CASE kind WHEN 'commission' THEN amount ELSE 0 END) AS commission
@@ -61,7 +66,8 @@ const claims = defineReport({
     "Kartla ve yemek kartıyla alınan ödemeler; yatanın kesilen, bekleyenin beklenen komisyonu.",
   keywords: "banka pos yemek kartı multinet sodexo ticket komisyon",
   // A payout's commission is shared out over the payments it came for: what left the card's account
-  // in it, the net and the commission, is what they were together.
+  // in it, the net and the commission, is what they were together. A payment taken back on a later
+  // day is seen on both: it was the company's debt on its own day, and is taken off on that one.
   source: `SELECT id, day, tender, status, status_name, amount, commission, amount - commission AS net, paid_on
     FROM (SELECT m.id AS id, m.date AS day, a.name AS tender, m.amount AS amount,
         CASE WHEN m.settlement_id IS NULL THEN 'waiting' ELSE 'paid' END AS status,
@@ -71,8 +77,10 @@ const claims = defineReport({
           ELSE COALESCE(m.amount * 1.0 * x.commission / x.taken, 0) END) AS INTEGER) AS commission
       FROM treasury_account a CROSS JOIN treasury_movement m ON m.account_id = a.id
       LEFT JOIN (${PAYOUTS}) x ON x.group_id = m.settlement_id AND x.account_id = m.account_id
-      WHERE a.kind = 'pos' AND a.owner_type = 'restaurant.tender' AND m.method = 'card' AND m.amount > 0
-        AND m.reversed_by IS NULL AND m.reversal_of IS NULL)`,
+      WHERE a.kind = 'pos' AND a.owner_type = 'restaurant.tender' AND m.method = 'card'
+        AND (m.amount > 0 OR EXISTS (SELECT 1 FROM treasury_movement paid
+          WHERE paid.id = ${takesBackSql("m")} AND paid.amount > 0))
+        AND ${countedMovementSql("m")})`,
   rowKey: "id",
   fields: ["status"],
   columns: [

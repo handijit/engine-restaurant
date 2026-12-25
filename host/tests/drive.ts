@@ -23,7 +23,7 @@ export const leaveTo = (page: Page, name: string): Promise<void> =>
   leave(page as unknown as QaPage, name);
 
 export const settings = async (page: Page, section: string): Promise<void> => {
-  await menu(page, "Ayarlar");
+  await leaveTo(page, "Ayarlar");
   await page
     .getByRole("navigation", { name: "Ayar bölümleri" })
     .getByRole("button", { name: section, exact: true })

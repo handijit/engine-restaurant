@@ -205,6 +205,25 @@ test("what is typed on a page is not dropped without a question", async () => {
   await app.close();
 });
 
+test("a changed Ayarlar asks once when it is left by the menu, and is then as it was", async () => {
+  const { app, page } = await launchHost();
+  await passFirstStart(page, { company: "Demir Lokantası", isSample: true });
+  const question = page.getByRole("dialog");
+  const name = page.getByRole("textbox", { name: /Firma adı/ });
+  await settings(page, "Firma");
+  await name.fill("Yeni ad");
+  await menu(page, "Kasa");
+  await expect(question).toHaveCount(1);
+  await button(page, "Kaydetmeden devam et").click();
+  await closed(page);
+  await at(page, "Kasa");
+  // What was not saved is gone, so nothing is asked again.
+  await menu(page, "Ayarlar");
+  await expect(name).toHaveValue("Demir Lokantası");
+  await closed(page);
+  await app.close();
+});
+
 test("a choice of a dish is asked again when it is missing", async () => {
   const { app, page } = await launchHost();
   await passFirstStart(page, {

@@ -91,8 +91,8 @@ All notable changes to this package are documented here. The format follows
 - Raporlar: reports on sales, payments, dishes, exceptions, staff, tips, the kitchen, delivery,
   reservations, stock, recipes, campaigns, gifts, debts and the till, on paper and in Excel.
   A day gone by stays as it was: a dish or a stamp given back later is of the day it came back on, and a
-  commission, a kitchen's target and a material's cost are those of that day. What is written past
-  midnight is of the business day it belongs to.
+  commission, a kitchen's target and a material's cost are those of that day. Money collected and given
+  back later is seen on both days. What is written past midnight is of the business day it belongs to.
 - The price list, the labels of cups and boxes, and a code for each table that opens the menu.
 - Ctrl+K finds a guest, a dish, a table, an order's number, a material and an invoice; F2–F9 open the
   sale, delivery, tables and till and send, bill and pay the order on the screen.

@@ -30,11 +30,7 @@ const asPage = (page: QaPage): Page => page as unknown as Page;
 
 const section = (name: string) => ({
   name: `Ayarlar: ${name}`,
-  // An earlier press may have changed the form: the program asks before the section is reached.
-  open: async (page: QaPage): Promise<void> => {
-    await leaveTo(asPage(page), "Ayarlar");
-    await settings(asPage(page), name);
-  },
+  open: (page: QaPage): Promise<void> => settings(asPage(page), name),
 });
 
 const click = (page: Page, name: string | RegExp) =>
@@ -481,6 +477,7 @@ const allow = [
   /^Bankaya yattı: Kart$/u,
   /^Kart: bankaya yatan$/u,
   /^Sil: Kart$/u,
+  /^Kart silindi\.$/u,
   /^Sonradan değişmez\. Her kart cihazı/u,
   // What the guests owe for their order; never a customer (TASARIM section 9).
   /^(?:[\d.]+,\d\d TL )?Hesap istendi$/u,

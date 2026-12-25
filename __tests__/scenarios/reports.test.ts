@@ -11,7 +11,7 @@ type Values = Readonly<Record<string, unknown>>;
 const WEEK = { period: { from: "2026-12-21", to: "2026-12-27" } };
 /** What is asked about without its days. */
 const DAYS: Readonly<Record<string, object>> = new Proxy(
-  { stock: {}, "recipe-costs": {}, debtors: { as_of: "2026-12-23" } },
+  { stock: {}, "recipe-costs": {}, debtors: {} },
   { get: (known, id) => Reflect.get(known, id) ?? WEEK }
 );
 const reporter =

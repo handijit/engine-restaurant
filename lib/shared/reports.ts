@@ -54,6 +54,7 @@ const restaurantReports = (ports: ReportPorts): readonly ReportDefinition[] => {
       id: "debtors",
       group: "party",
       partyLabel: term("contact"),
+      today: ports.today,
       texts: PARTY_TEXTS,
     }),
     waiters(term),
