@@ -44,7 +44,6 @@ it("closes the day after what is in its way is done, and prints its paper", asyn
   await click("Gün sonu yap");
   await fill(/Sayılan/, "349,00");
   await fill(/Kart/, "100,00");
-  await click(/İleri|Devam/);
   await fill(/^Fark nedeni/, "Para üstü");
   await click("Kasayı kapat");
   await waitFor(() =>
@@ -76,11 +75,10 @@ it("counts a second till with the first and names what each was off by", async (
   await openProgram("Kasa", { venue });
   await tab("Gün sonu");
   await click("Gün sonu yap");
-  await fill(/Sayılan/, "299,00");
-  await click(/İleri|Devam/);
-  await screen.findByRole("heading", { name: "Bar kasası" });
-  await fill(/Sayılan/, "5,00");
-  await click(/İleri|Devam/);
+  // The tills stand one under another, each field with its till's name.
+  await screen.findByRole("group", { name: "Bar kasası" });
+  await fill(/^Sayılan.*· Kasa/, "299,00");
+  await fill(/^Sayılan.*· Bar kasası/, "5,00");
   for (const why of await screen.findAllByRole("textbox", {
     name: /^Fark nedeni/,
   }))

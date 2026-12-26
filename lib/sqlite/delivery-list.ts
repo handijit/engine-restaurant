@@ -46,17 +46,22 @@ const STATUS_SQL = `CASE WHEN ${OFF_SQL} THEN 'cancelled'
   WHEN d.status <> 'waiting' THEN d.status
   WHEN NOT ${dishes("l.prep_status <> 'draft'")} THEN 'new'
   WHEN ${dishes("l.prep_status IN ('draft', 'sent')")} THEN 'preparing' ELSE 'ready' END`;
-/** What is going on, and what arrived on the open day; the rest is under "Tümü". */
+/**
+ * What is going on, and what arrived on the open day; the rest is under "Tümü". `step` is what is
+ * written of it, and has an index: the few that are going on are found without reading every order
+ * there ever was.
+ */
 const TAB_SQL: Readonly<Record<DeliveryTab, string>> = {
-  new: "status = 'new'",
-  preparing: "status IN ('preparing', 'ready')",
-  on_the_way: "status IN ('on_the_way', 'returned')",
+  new: "step = 'waiting' AND status = 'new'",
+  preparing: "step = 'waiting' AND status IN ('preparing', 'ready')",
+  on_the_way:
+    "step IN ('on_the_way', 'returned') AND status IN ('on_the_way', 'returned')",
   delivered:
-    "status = 'delivered' AND day IN (SELECT id FROM restaurant_business_day WHERE status = 'open')",
+    "step = 'delivered' AND status = 'delivered' AND day IN (SELECT id FROM restaurant_business_day WHERE status = 'open')",
   all: "1 = 1",
 };
 const ROWS = `(SELECT d.id AS id, o.id AS orderId, o.no AS no, o.kind = 'pickup' AS isPickup,
-    ${STATUS_SQL} AS status, d.business_day_id AS day,
+    d.status AS step, ${STATUS_SQL} AS status, d.business_day_id AS day,
     c.id AS contactId, c.name AS contact, NULLIF(c.phone_e164, '') AS phone,
     c.search || ' ' || CAST(o.no AS TEXT) || ' ' || lower(o.external_ref) AS search,
     d.address_id AS addressId, d.address AS address, d.address_note AS addressNote,
@@ -77,6 +82,7 @@ const ROWS = `(SELECT d.id AS id, o.id AS orderId, o.no AS no, o.kind = 'pickup'
 type Raw = Omit<DeliveryView, "due" | "hasUnsent" | "isLate" | "isPickup"> & {
   readonly day: string;
   readonly search: string;
+  readonly step: string;
   readonly paid: number;
   readonly isPickup: number;
   readonly hasUnsent: number;
@@ -88,7 +94,7 @@ const createDeliveryList = (
   now: () => string
 ): DeliveryList => {
   const viewOf = (row: Raw): DeliveryView => ({
-    ...omit(row, "day", "paid", "search"),
+    ...omit(row, "day", "paid", "search", "step"),
     isPickup: row.isPickup === 1,
     hasUnsent: row.hasUnsent === 1,
     due: row.total - row.paid,
@@ -134,9 +140,9 @@ const createDeliveryList = (
           `SELECT ${DELIVERY_TABS.filter((tab) => tab !== "all")
             .map(
               (tab) =>
-                `COALESCE(SUM(CASE WHEN ${TAB_SQL[tab]} THEN 1 ELSE 0 END), 0) AS ${tab}`
+                `(SELECT COUNT(*) FROM ${ROWS} WHERE ${TAB_SQL[tab]}) AS ${tab}`
             )
-            .join(", ")} FROM ${ROWS}`
+            .join(", ")}`
         )
         .get() as Record<string, number>,
   };

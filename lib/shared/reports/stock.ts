@@ -164,7 +164,7 @@ const gifts = (term: Term): ReportDefinition =>
       money("worth", "Ödülün fiyatı"),
       money("cost", "Malzeme"),
     ],
-    filters: [reportFilter.period("day")],
+    filters: [reportFilter.period("day", { default: "month" })],
     groupings: [
       { key: "rule", label: "Karta göre", columns: ["rule"] },
       { key: "contact", label: "Müşteriye göre", columns: ["contact"] },

@@ -44,7 +44,7 @@ const dayEnds = defineReport({
     money("over", "Fazla"),
     reportColumn.text("note", "Farkın nedeni", { width: 30 }),
   ],
-  filters: [reportFilter.period("day")],
+  filters: [reportFilter.period("day", { default: "month" })],
   sort: { key: "day", direction: "desc" },
 });
 
@@ -53,9 +53,17 @@ const dayEnds = defineReport({
  * It says which payments are paid out as things stand, so a payout taken back is none.
  */
 const PAYOUTS = `SELECT group_id, account_id, MAX(date) AS paid_on, SUM(amount) AS taken,
-    SUM(CASE kind WHEN 'commission' THEN amount ELSE 0 END) AS commission
+    SUM(CASE kind WHEN 'commission' THEN amount ELSE 0.0 END) AS commission
   FROM treasury_movement WHERE group_id IS NOT NULL AND kind IN ('pos_settlement', 'commission')
     AND reversed_by IS NULL AND reversal_of IS NULL GROUP BY group_id, account_id`;
+
+/**
+ * A payment nothing was ever done to, which nearly every one is: it counts, and is told so without
+ * looking for what took it back.
+ */
+const UNTOUCHED = `m.amount > 0 AND m.reversed_by IS NULL AND m.reversal_of IS NULL AND m.document_ref_id IS NULL
+          AND m.id NOT IN (SELECT document_ref_id FROM treasury_movement
+            WHERE document_ref_type = 'treasury.movement' AND document_ref_id IS NOT NULL)`;
 
 /** What the cards' companies took, and what they still owe (R11). */
 const claims = defineReport({
@@ -73,14 +81,14 @@ const claims = defineReport({
         CASE WHEN m.settlement_id IS NULL THEN 'waiting' ELSE 'paid' END AS status,
         CASE WHEN m.settlement_id IS NULL THEN 'Bekliyor' ELSE 'Yattı' END AS status_name,
         x.paid_on AS paid_on,
-        CAST(ROUND(CASE WHEN m.settlement_id IS NULL THEN m.amount * COALESCE(a.commission_ppm, 0) / 1000000.0
-          ELSE COALESCE(m.amount * 1.0 * x.commission / x.taken, 0) END) AS INTEGER) AS commission
+        CAST(ROUND(COALESCE(m.amount * x.commission / x.taken, CASE WHEN m.settlement_id IS NULL
+          THEN m.amount * COALESCE(a.commission_ppm, 0) / 1000000.0 ELSE 0 END)) AS INTEGER) AS commission
       FROM treasury_account a CROSS JOIN treasury_movement m ON m.account_id = a.id
       LEFT JOIN (${PAYOUTS}) x ON x.group_id = m.settlement_id AND x.account_id = m.account_id
       WHERE a.kind = 'pos' AND a.owner_type = 'restaurant.tender' AND m.method = 'card'
-        AND (m.amount > 0 OR EXISTS (SELECT 1 FROM treasury_movement paid
+        AND ((${UNTOUCHED}) OR ((m.amount > 0 OR EXISTS (SELECT 1 FROM treasury_movement paid
           WHERE paid.id = ${takesBackSql("m")} AND paid.amount > 0))
-        AND ${countedMovementSql("m")})`,
+        AND ${countedMovementSql("m")})))`,
   rowKey: "id",
   fields: ["status"],
   columns: [
@@ -93,7 +101,7 @@ const claims = defineReport({
     money("net", "Kalan"),
   ],
   filters: [
-    reportFilter.period("day"),
+    reportFilter.period("day", { default: "month" }),
     reportFilter.choice("status", "Durum", {
       column: "status",
       options: [

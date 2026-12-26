@@ -310,3 +310,25 @@ it("adds what the customer on the phone ordered last", async () => {
     ).toBe(500 * TL)
   );
 });
+
+it("says on Bugün which packets are late, the one promised first before the others", async () => {
+  const place = shop({ at: "2026-12-22T12:00" });
+  const names = ["Ayşe Yılmaz", "Veli Kaya"];
+  // The one ordered first is promised last.
+  for (const [index, minutes] of [40, 20].entries()) {
+    const { id } = place.customer(
+      names[index] as string,
+      `0532 111 22 4${String(index)}`
+    );
+    const order = place.bring(id, { address: place.address(id).id }).id;
+    place.call("delivery.update", { order, minutes });
+    place.call("orders.send", { order });
+  }
+  place.at("2026-12-22T13:00");
+  await openProgram("Bugün", { venue: place });
+  const late = await screen.findAllByText(/söz verilen/);
+  expect(late.map(({ textContent }) => textContent)).toEqual([
+    expect.stringContaining("söz verilen 12:20"),
+    expect.stringContaining("söz verilen 12:40"),
+  ]);
+});

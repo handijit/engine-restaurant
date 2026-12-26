@@ -38,9 +38,6 @@ type Debtor = {
   readonly overdueDays: number;
 };
 
-/** How many of each kind stand in the waiting list. */
-const WAITING = 5;
-
 /** Bugün (TASARIM section 3): how the day goes, what waits for somebody and the main action. */
 const TodayPage: FC = () => {
   const { call, has, lower, term } = useEngine();
@@ -82,8 +79,7 @@ const TodayPage: FC = () => {
         }),
       materials: () =>
         call<Readonly<Record<StockState, number>>>("inventory.states"),
-      debtors: () =>
-        call<Page<Debtor>>("party.debtors", { overdue: true, limit: WAITING }),
+      debtors: () => readAll<Debtor>(call, "party.debtors", { overdue: true }),
       company: () =>
         call<{ address: string | null; phone: string | null }>(
           COMPANY_CHANNELS.get
@@ -113,6 +109,7 @@ const TodayPage: FC = () => {
       ? 0
       : materials.critical + materials.out + materials.expired;
   const unprinted = data?.unprinted?.length ?? 0;
+  // By how soon it is wanted: what runs late now, today's guests, then the debts.
   const nextUp: HomeListItem[] = [
     ...(day?.isOverdue === true
       ? [
@@ -136,7 +133,7 @@ const TodayPage: FC = () => {
             onOpen: to({ view: "kitchen" }),
           },
         ]),
-    ...late.slice(0, WAITING).map((card): HomeListItem => ({
+    ...late.map((card): HomeListItem => ({
       id: `${card.orderId}-${card.stationId}`,
       title: card.name,
       meta: `${card.station} · ${minutesText(card.minutes)} önce gönderildi`,
@@ -145,7 +142,10 @@ const TodayPage: FC = () => {
     })),
     ...(data?.packets ?? [])
       .filter(({ isLate }) => isLate)
-      .slice(0, WAITING)
+      // On the way or being prepared: the one promised first has waited longest.
+      .toSorted((one, other) =>
+        (one.dueAt as string).localeCompare(other.dueAt as string)
+      )
       .map((packet): HomeListItem => ({
         id: packet.id,
         title: packet.contact,
@@ -159,7 +159,7 @@ const TodayPage: FC = () => {
         status: { label: "Gecikti", tone: "danger" },
         onOpen: to({ view: "packet", id: packet.orderId }),
       })),
-    ...guests.slice(0, WAITING).map((guest): HomeListItem => ({
+    ...guests.map((guest): HomeListItem => ({
       id: guest.id,
       title: guest.contact,
       meta: [
@@ -178,7 +178,7 @@ const TodayPage: FC = () => {
       },
       onOpen: to({ view: "reservations" }),
     })),
-    ...(data?.debtors?.rows ?? []).map((debtor): HomeListItem => ({
+    ...(data?.debtors ?? []).map((debtor): HomeListItem => ({
       id: debtor.id,
       title: debtor.name,
       meta: formatDebt(debtor),
@@ -283,7 +283,7 @@ const TodayPage: FC = () => {
           : {
               id: "debtors",
               label: "Vadesi geçen borçlu",
-              count: data?.debtors?.total ?? 0,
+              count: data?.debtors?.length ?? 0,
               tone: "danger",
               onOpen: to({ view: "people", tab: "debtors" }),
             },

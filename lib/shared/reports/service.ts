@@ -95,7 +95,10 @@ const tips = defineReport({
     reportColumn.text("rule", "Dağıtım", { width: 24 }),
     money("amount", "Tutar"),
   ],
-  filters: [reportFilter.period("day"), staffFilter("Çalışan")],
+  filters: [
+    reportFilter.period("day", { default: "month" }),
+    staffFilter("Çalışan"),
+  ],
   groupings: [
     { key: "staff", label: "Kişiye göre", columns: ["staff"] },
     BY_DAY,
@@ -129,7 +132,10 @@ const deliveries = (term: Term): ReportDefinition =>
       reportColumn.integer("late", "Geciken", "sum"),
       money("total", "Tutar"),
     ],
-    filters: [reportFilter.period("day"), staffFilter("Kurye")],
+    filters: [
+      reportFilter.period("day", { default: "month" }),
+      staffFilter("Kurye"),
+    ],
     groupings: [
       { key: "zone", label: "Bölgeye göre", columns: ["zone"] },
       { key: "courier", label: "Kuryeye göre", columns: ["courier"] },
@@ -205,7 +211,7 @@ const reservations = defineReport({
     money("total", "Tutar"),
   ],
   filters: [
-    reportFilter.period("day"),
+    reportFilter.period("day", { default: "month" }),
     reportFilter.choice("status", "Durum", {
       column: "status",
       options: RESERVATION_STATUSES,

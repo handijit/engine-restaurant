@@ -202,7 +202,6 @@ scenario("S08: the day waits for its open bills, then closes", async (page) => {
   await tab(page, /^Gün sonu/);
   await button(page, "Gün sonu yap").click();
   await field(page, /Sayılan/).fill("1.000,00");
-  await button(page, "İleri").click();
   // A difference is not closed without a word on it.
   await field(page, /^Fark nedeni/).fill("Bankaya yatırıldı");
   await button(page, "Kasayı kapat").click();

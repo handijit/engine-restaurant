@@ -229,6 +229,10 @@ const createOrders = (
     today: () => days.need().date,
   });
 
+  const isDayOver = db.prepare(
+    `SELECT 1 FROM restaurant_order o JOIN restaurant_business_day d ON d.id = o.business_day_id
+      WHERE o.id = ? AND d.status = 'closed'`
+  );
   const read = createOrderView(data);
   const orderOf = (id: string): OrderRow => {
     const order = orders.get(id);
@@ -1358,6 +1362,12 @@ const createOrders = (
           line.prep_status === "draft"
         )
           throw restaurantError("NOT_FOUND", "Satır bulunamadı.");
+        // Its dishes were made on that day: a screen left open does not write today's hour on them.
+        if (isDayOver.get(line.order_id) !== undefined)
+          throw restaurantError(
+            "PERIOD_LOCKED",
+            "Bu siparişin günü kapandı; hazır işareti değişmez."
+          );
         for (const row of [line, ...partsOf(id)])
           patch(row, {
             prep_status: status,

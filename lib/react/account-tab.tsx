@@ -64,10 +64,10 @@ const AccountTab = ({
   const write = useCellWrite();
   const statement = useLoad(
     () =>
-      call<{ rows: readonly StatementLine[] }>("party.account.statement", {
-        contact,
-        ...range,
-      }),
+      call<{ opening: number; rows: readonly StatementLine[] }>(
+        "party.account.statement",
+        { contact, ...range }
+      ),
     // A payment changes the balance: the statement is read again with it.
     [contact, range, account]
   );
@@ -154,6 +154,7 @@ const AccountTab = ({
             },
           };
         })}
+        opening={statement.data?.opening ?? 0}
         range={range}
         onRangeChange={setRange}
         onPrint={() => void print(paper)}

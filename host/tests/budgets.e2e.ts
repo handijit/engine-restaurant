@@ -232,7 +232,7 @@ const settleAll = async (page: Page): Promise<void> => {
 
 task({
   name: "A8: the day is closed and its paper printed",
-  budget: 5,
+  budget: 4,
   ready: async (page) => {
     await settleAll(page);
     await menu(page, "Kasa");
@@ -241,7 +241,6 @@ task({
     await tab(page, /^Gün sonu/);
     await button(page, "Gün sonu yap").click();
     await field(page, /Sayılan/).fill("60.000,00");
-    await button(page, "İleri").click();
     await field(page, /^Fark nedeni/).fill("Sayım farkı");
     await button(page, "Kasayı kapat").click();
     await button(page, "Tutanağı yazdır").click();

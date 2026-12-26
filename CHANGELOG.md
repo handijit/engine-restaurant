@@ -4,6 +4,32 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-26
+
+### Fixed
+
+- Everything that waits on Bugün can be seen: past the tenth line "Daha fazla göster" brings the rest. Of each
+  kind (late dishes, late packets, guests, late debts) only five were listed and nothing said so.
+- Bugün, Gün sonu and Paket servis find the packets that are going on by themselves; they read every order there
+  ever was, a third of a second and more after a year.
+- "Paket servis", "Garson performansı", "Kampanya etkisi" and "Kart alacakları ve komisyon" answer in time over years:
+  an order's sum and its campaigns are read from an index alone (migration step 2). "Gün sonu kasa özeti" does too:
+  report 1.8.2 reads a grouped report's rows once.
+- Late packets stand by the hour they were promised for, the earliest first.
+- A debt late in part is one badge in "Hesap durumu", its late part in red beside it.
+- The statement on the screen starts with what was owed before its first day, "Önceki dönemden devreden", as the
+  printed one does; the first movement's balance had no beginning.
+- A day that is over keeps its papers and its marks. An invoice cancelled on a later day stays on the statement of
+  its own day and has a line on the day it was cancelled, "Fatura … iptal edildi"; it vanished from its own.
+- A dish of a day that was closed is not marked ready or served any more: the kitchen's screen left open wrote
+  the hour of the next day on it, and changed "Mutfak süreleri" of its own.
+
+### Changed
+
+- The reports that opened on every day there is open on this month, as the others do; the period is cleared for all.
+- Gün sonu is one screen (domain-treasury 3.18): the count, the difference as it is typed, a reason only where
+  something differs, one button.
+
 ## [1.0.1] - 2026-12-26
 
 ### Fixed

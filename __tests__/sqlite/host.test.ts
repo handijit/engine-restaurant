@@ -36,6 +36,32 @@ describe("the migration chain", () => {
       )
     ).toBe(true);
   });
+
+  it("brings a file of the first version forward, its orders added up from an index alone", () => {
+    const db = new DatabaseSync(":memory:");
+    migrateModules(
+      db,
+      RESTAURANT_MIGRATION_CHAIN.map((module) =>
+        module.name === "restaurant"
+          ? { ...module, steps: module.steps.slice(0, 1) }
+          : module
+      )
+    );
+    const plan = (): string =>
+      db
+        .prepare(
+          `EXPLAIN QUERY PLAN SELECT SUM(amount - discount) FROM restaurant_order_line
+            WHERE order_id = 'x' AND deleted_at IS NULL AND is_comp = 0`
+        )
+        .all()
+        .map((row) => String(row["detail"]))
+        .join();
+    expect(plan()).not.toContain("COVERING");
+    migrateModules(db, RESTAURANT_MIGRATION_CHAIN);
+    expect(plan()).toContain(
+      "COVERING INDEX restaurant_order_line_sum_idx (order_id=?)"
+    );
+  });
 });
 
 describe("the data process", () => {

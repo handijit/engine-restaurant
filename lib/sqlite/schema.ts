@@ -777,15 +777,24 @@ const TABLES = {
   },
 } satisfies Readonly<Record<string, SchemaTable>>;
 
-/**
- * The engine's tables (engine document section 3.1) as one migration step. Until the engine is
- * published this step may change; once a program has shipped, every change is a new step.
- */
+/** The engine's tables (engine document section 3.1), as they were published: this step never changes. */
 const {
   sql: RESTAURANT_SCHEMA_V1_SQL,
   table: RESTAURANT_TABLE,
   tables: RESTAURANT_TABLES,
 } = defineSchema(ENGINE.prefix, TABLES);
+
+/**
+ * What an order came to, and what its campaigns took off, are read from the indexes of its lines
+ * alone: a report over a year would fetch the lines themselves from all over the file.
+ */
+const RESTAURANT_SCHEMA_V2_SQL = `DROP INDEX ${ENGINE.prefix}order_line_i1_idx;
+CREATE INDEX ${ENGINE.prefix}order_line_sum_idx ON ${ENGINE.prefix}order_line
+  (order_id, sort, deleted_at, is_comp, amount, discount, campaign_amount, tax_rate);
+DROP INDEX ${ENGINE.prefix}order_line_campaign_idx;
+CREATE INDEX ${ENGINE.prefix}order_line_campaign_idx ON ${ENGINE.prefix}order_line
+  (order_id, campaign, name, qty, amount, discount, campaign_amount, is_comp, deleted_at, id)
+  WHERE campaign_amount <> 0 AND deleted_at IS NULL;`;
 
 const SETTING_TABLE = RESTAURANT_TABLE.setting;
 
@@ -793,6 +802,7 @@ export {
   IS_OPEN,
   ENGINE,
   RESTAURANT_SCHEMA_V1_SQL,
+  RESTAURANT_SCHEMA_V2_SQL,
   RESTAURANT_TABLE,
   RESTAURANT_TABLES,
   SETTING_TABLE,

@@ -6,6 +6,7 @@ import type { ReportDefinition } from "@handijitcom/report";
 import { describe, expect, it } from "vitest";
 
 import { KG, larder } from "../support/larder";
+import { restAfterNinetyDays } from "../support/rest";
 import type { AnyRow } from "../support/restaurant";
 import { TL } from "../support/shop";
 
@@ -281,6 +282,138 @@ describe("a report of a day gone by", () => {
         )
       )
     ).toMatchObject([[{ amount: 50 * TL }], [{ amount: -50 * TL }]]);
+  });
+
+  it("keeps its names, its marks and its papers when they are changed, cancelled or deleted", () => {
+    const place = open();
+    const { call, endDay, order, pay, reason, refusal, say, tender } = place;
+    const { id: contact } = place.customer("Ece Kaya");
+    const supplier = place.save("party.contact", {
+      name: "Hal",
+      kind: "supplier",
+      phone: "0532 999 11 22",
+    });
+    const grill = place.save("kitchen.station", {
+      name: "Izgara",
+      target_min: 10,
+    });
+    const meat = place.material("Kıyma");
+    const goods = [500, 510].map((unitPrice) =>
+      place.receive(
+        [{ material: meat.id, qty: 50 * KG, unitPrice: unitPrice * LIRA4 }],
+        { supplier: supplier.id, docNo: `F${String(unitPrice)}` }
+      )
+    );
+    const kofte = place.product("Köfte", 300 * TL, { station: grill.id });
+    place.recipe(kofte, [[meat, 2_000]]);
+    const waiter = place.save("staff.employee", {
+      name: "Veli",
+      duty: "waiter",
+    });
+    const sell = (isMarked: boolean) => {
+      const sold = place.send(
+        order({ product: kofte.id, qty: 2 * KG }, null, {
+          kind: "counter",
+          contactId: contact,
+        }).id
+      );
+      const lines = sold.lines.map(({ id }) => id);
+      call("orders.update", { order: sold.id, waiterId: waiter.id });
+      if (isMarked) call("kitchen.mark", { lines, status: "ready" });
+      pay(sold, {
+        payments: [{ tender: tender("credit"), amount: sold.due }],
+        contactId: contact,
+      });
+      return { id: sold.id, lines };
+    };
+    const [marked, unmarked] = [sell(true), sell(false)];
+    const cut = (of: string): { id: string; number: string } => {
+      const { id, version } = call<AnyRow>("billing.invoice.draft", {
+        order: of,
+        contact,
+      });
+      return call("billing.invoice.issue", { invoice: id, version });
+    };
+    // Cut to the wrong one and cancelled at once: it never was.
+    call("billing.invoice.cancel", { invoice: cut(unmarked.id).id });
+    const invoice = cut(marked.id);
+    call("treasury.entry", {
+      kind: "cash_in",
+      tender: tender("cash"),
+      amount: 500 * TL,
+      description: "Bozuk",
+    });
+    const spent = call<{ id: string }>("treasury.entry", {
+      kind: "expense",
+      tender: tender("cash"),
+      amount: 30 * TL,
+      description: "Buz",
+    });
+    endDay();
+    const statement = (days: Values) =>
+      call<{ rows: readonly { date: string; label: string }[] }>(
+        "party.account.statement",
+        { contact, ...days }
+      );
+    const read = () => ({
+      reports: say(DAY),
+      statement: statement({ from: DAY, to: DAY }),
+      supplier: call("party.account.statement", {
+        contact: supplier.id,
+        from: DAY,
+        to: DAY,
+      }),
+    });
+    const was = read();
+    expect(
+      was.statement.rows.filter(({ label }) => label.startsWith("Fatura"))
+    ).toMatchObject([{ label: `Fatura ${invoice.number}` }]);
+
+    const later = addDays(DAY, 2);
+    place.at(`${later}T12:00`);
+    const done = (channel: string, input: Values): void => {
+      call(channel, input);
+      expect({ channel, ...read() }).toEqual({ channel, ...was });
+    };
+    const remove = (record: string, { id }: AnyRow): void => {
+      const version = place.rows(record).find((row) => row.id === id)?.version;
+      done(`${record}:remove`, { id, version });
+    };
+    // The kitchen's screen was left open since: the dishes were made on their own day.
+    for (const status of ["ready", "served", "sent"])
+      for (const { lines } of [marked, unmarked])
+        expect(refusal("kitchen.mark", { lines, status })).toBe(
+          "PERIOD_LOCKED"
+        );
+    done("billing.invoice.cancel", { invoice: invoice.id });
+    // One not issued yet is on no day.
+    done("billing.invoice.draft", { order: unmarked.id, contact });
+    // It is in the days of its cancelling, also when the statement begins after it was cut.
+    for (const days of [{ from: later }, {}])
+      expect(
+        statement(days).rows.filter(
+          ({ date, label }) => date === later && label.startsWith("Fatura")
+        )
+      ).toMatchObject([{ label: `Fatura ${invoice.number} iptal edildi` }]);
+    done("billing.refund", {
+      order: marked.id,
+      lines: [{ line: marked.lines[0], qty: KG }],
+      tender: tender("credit"),
+      reason: { reasonId: reason("refund") },
+    });
+    done("treasury.movement.reverse", { movement: spent.id, reason: "Yanlış" });
+    done("inventory.goods.reverse", {
+      goods: goods[0]?.id,
+      reason: "Yanlış",
+    });
+    remove("staff.employee", waiter);
+    remove("catalog.product", kofte);
+    remove("kitchen.station", grill);
+    // Nor does the journal's old part going into blocks change it.
+    restAfterNinetyDays(place.engine(), () => {
+      place.at(`${addDays(later, 91)}T12:00`);
+    });
+    expect(read()).toEqual(was);
   });
 
   it("counts what is written past midnight on the business day it belongs to", () => {

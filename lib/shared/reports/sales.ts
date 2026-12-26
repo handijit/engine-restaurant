@@ -93,7 +93,7 @@ const payments = defineReport({
     money("tip", "Bahşiş"),
     money("total", "Toplam"),
   ],
-  filters: [reportFilter.period("day")],
+  filters: [reportFilter.period("day", { default: "month" })],
   groupings: [
     { key: "tender", label: "Ödeme türüne göre", columns: ["tender"] },
     {
@@ -191,7 +191,7 @@ const exceptions = (term: Term): ReportDefinition =>
       money("amount", "Tutar"),
     ],
     filters: [
-      reportFilter.period("day"),
+      reportFilter.period("day", { default: "month" }),
       reportFilter.choice("action", "İşlem", {
         column: "action",
         options: LISTED_ACTIONS,
@@ -244,7 +244,7 @@ const campaigns = (term: Term): ReportDefinition =>
       money("taken", "Kampanya indirimi"),
       money("total", "Satış"),
     ],
-    filters: [reportFilter.period("day")],
+    filters: [reportFilter.period("day", { default: "month" })],
     groupings: [
       {
         key: "campaign",

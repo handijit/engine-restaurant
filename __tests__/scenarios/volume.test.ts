@@ -15,6 +15,11 @@ import { shop, TL } from "../support/shop";
 const DAYS = Number(process.env["VOLUME_DAYS"] ?? 365);
 const ORDERS = 2_000;
 const PRODUCTS = 400;
+/** Customers whose debt is late: what Bugün lists among its waiting jobs. */
+const DEBTORS = 600;
+/** One order in so many is brought to the customer, and so many wait on the day itself. */
+const BROUGHT = 10;
+const WAITING = 20;
 const TODAY = "2026-12-22";
 
 type Values = Readonly<Record<string, unknown>>;
@@ -85,6 +90,25 @@ it(
       order: id,
       payments: [{ tender: place.tender("card"), amount: order.due }],
     });
+    for (let no = 1; no <= DEBTORS; no += 1) {
+      const owed = add(null, no % PRODUCTS).order;
+      place.call("billing.pay", {
+        order: owed.id,
+        payments: [{ tender: place.tender("credit"), amount: owed.due }],
+        contactId: place.customer(
+          `Müşteri ${String(no)}`,
+          `0532 200 ${String(1_000 + no)}`
+        ).id,
+        dueOn: addDays(TODAY, -DAYS),
+      });
+    }
+    const { id: contact } = place.customer("Paket Müşterisi", "0532 300 1000");
+    const { id: address } = place.address(contact, "Moda");
+    const brought = place.bring(contact, { address });
+    place.call("orders.cancel", {
+      order: brought.id,
+      reasonId: place.reason("cancel"),
+    });
     const { summary } = place.call<{
       tills: readonly [
         { summary: { expected: number; session: { id: string } } },
@@ -100,7 +124,7 @@ it(
       db.prepare(sql).get(...params) as Row;
     const day = only<{ id: string }>("SELECT id FROM restaurant_business_day");
     const payment = only<{ id: string; movement: string }>(
-      "SELECT id, treasury_movement_id AS movement FROM restaurant_payment"
+      "SELECT id, treasury_movement_id AS movement FROM restaurant_payment WHERE treasury_movement_id IS NOT NULL"
     );
     const write = {
       day: copier(db, "restaurant_business_day", day.id),
@@ -115,6 +139,11 @@ it(
         only<{ id: string }>("SELECT id FROM restaurant_consumption").id
       ),
       movement: copier(db, "treasury_movement", payment.movement),
+      parcel: copier(
+        db,
+        "restaurant_delivery",
+        only<{ id: string }>("SELECT id FROM restaurant_delivery").id
+      ),
     };
     for (let back = DAYS; back > 0; back -= 1)
       data.transaction(() => {
@@ -152,7 +181,17 @@ it(
             no,
             opened_at: time,
             closed_at: time,
+            ...(no % BROUGHT === 0
+              ? { kind: "delivery", contact_id: contact }
+              : {}),
           });
+          if (no % BROUGHT === 0)
+            write.parcel({
+              business_day_id: today,
+              order_id: own,
+              status: "delivered",
+              delivered_at: time,
+            });
           for (const [index, line] of write.lines.entries()) {
             const which = (no * 7 + index * 31 + back) % PRODUCTS;
             const sold = line({
@@ -226,6 +265,10 @@ it(
       const open = add(null, table, table).order.id;
       place.call("orders.send", { order: open });
     }
+    for (let no = 0; no < WAITING; no += 1)
+      place.call("orders.send", {
+        order: place.bring(contact, { address }).id,
+      });
     const { id: open } = add(null, 2, 0).order;
     measure("a line on the order", 100, () => add(open, 3));
     measure("the hall's plan", 300, () => place.call("floor.plan"));
@@ -241,6 +284,28 @@ it(
       place.call("kitchen.board", { station })
     );
     measure("today", 300, () => place.call("dashboard.today"));
+    // Every one of them, page by page, as the page reads them.
+    let late = 0;
+    measure("today's late debts", 300, () => {
+      late = 0;
+      for (let total = 1; late < total;) {
+        const page = place.call<{ rows: unknown[]; total: number }>(
+          "party.debtors",
+          { overdue: true, offset: late, limit: 200 }
+        );
+        if (page.rows.length === 0) break;
+        late += page.rows.length;
+        total = page.total;
+      }
+    });
+    expect(late).toBe(DEBTORS);
+    measure("the parcels, with the tabs' counts", 300, () => {
+      expect(
+        place.call<{ rows: unknown[] }>("delivery.list", { tab: "preparing" })
+          .rows
+      ).toHaveLength(WAITING);
+      place.call("delivery.counts");
+    });
     measure("the till", 300, () => place.call("treasury.state"));
     measure("the day end", 1_000, () => place.call("treasury.session.read"));
     measure("the card claims", 1_000, () => place.call("treasury.claims"));
@@ -262,12 +327,22 @@ it(
         id: report,
       });
       const filters = initialValues(definition, TODAY);
-      measure(`report ${report}`, 1_000, () =>
-        place.call("dashboard.report.page", {
-          id: report,
-          request: { filters },
-        })
+      const ask = (name: string, asked: Values): void => {
+        measure(name, 1_000, () =>
+          place.call("dashboard.report.page", {
+            id: report,
+            request: { filters: asked },
+          })
+        );
+      };
+      ask(`report ${report}`, filters);
+      // The period can be cleared: one is asked of every day there is too, whatever it opens on.
+      const { period, ...rest } = filters;
+      const isOpen = definition.filters?.some(
+        ({ key, required }) => key === "period" && required !== true
       );
+      if (period !== undefined && isOpen === true)
+        ask(`report ${report}, every day`, rest);
     }
     const [counts] = place.read(
       `SELECT (SELECT COUNT(*) FROM restaurant_order) AS orders,

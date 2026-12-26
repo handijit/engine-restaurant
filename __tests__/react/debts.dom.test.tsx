@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { openProgram } from "../support/screen";
+import { click, openProgram } from "../support/screen";
 import { shop, TL } from "../support/shop";
 import type { Shop } from "../support/shop";
 
@@ -92,4 +92,41 @@ it("says it so among the debtors and on each one's page", async () => {
     });
     expect(words(card).includes("gecik")).toBe(name !== SOON);
   }
+});
+
+it("lists ten of what waits and brings the rest when asked", async () => {
+  const place = shop({ at: "2026-12-10T12:00" });
+  for (let index = 1; index <= 15; index += 1)
+    owe(
+      place,
+      place.customer(`Borçlu ${String(index)}`, "0532 111 22 33").id,
+      100 + index,
+      "2026-12-10"
+    );
+  place.at("2026-12-15T12:00");
+  await openProgram("Bugün", { venue: place });
+  const list = within(
+    await screen.findByRole("region", { name: "Bekleyenler" })
+  );
+  // The day still open stands before the debts.
+  await list.findByText("Gün sonu yapılmadı");
+  expect(list.getAllByRole("listitem")).toHaveLength(10);
+  await click("Daha fazla göster");
+  expect(list.getAllByRole("listitem")).toHaveLength(16);
+  expect(list.getAllByText("Vadesi geçti")).toHaveLength(15);
+  expect(list.queryByRole("button", { name: "Daha fazla göster" })).toBeNull();
+});
+
+it("starts the statement with what was owed before its first day", async () => {
+  const place = shop({ at: "2026-12-10T12:00" });
+  owe(place, place.customer(LATE).id, 500, "2026-12-10");
+  place.at("2027-01-15T12:00");
+  vi.setSystemTime(new Date("2027-01-15T12:00:00+03:00"));
+  await openProgram("Müşteriler", { venue: place });
+  fireEvent.click(await screen.findByText(LATE));
+  fireEvent.click(await screen.findByRole("tab", { name: "Hesap dökümü" }));
+  const carried = (await screen.findByText("Önceki dönemden devreden")).closest(
+    "tr"
+  ) as HTMLElement;
+  expect(words(carried)).toContain("500,00 TL borçlu");
 });
