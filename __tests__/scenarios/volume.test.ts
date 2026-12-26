@@ -1,11 +1,10 @@
-import { newId } from "@handijitcom/data";
 import { addDays } from "@handijitcom/date";
 import type { OrderAnswer } from "@handijitcom/engine-restaurant";
-import type { RestaurantWorld } from "@handijitcom/engine-restaurant/sqlite";
 import { initialValues } from "@handijitcom/report";
 import type { OpenedReport } from "@handijitcom/report";
 import { expect, it } from "vitest";
 
+import { copier } from "../support/copier";
 import { shop, TL } from "../support/shop";
 
 /**
@@ -23,23 +22,6 @@ const WAITING = 20;
 const TODAY = "2026-12-22";
 
 type Values = Readonly<Record<string, unknown>>;
-type Db = RestaurantWorld["data"]["db"];
-
-/** Writes copies of a row that is there already, under a new id and with other values. */
-const copier = (db: Db, table: string, id: string) => {
-  const base = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as
-    Record<string, unknown> | undefined;
-  if (base === undefined) throw new Error(`${table}: no row ${id}`);
-  const columns = Object.keys(base);
-  const insert = db.prepare(
-    `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`
-  );
-  return (values: Values): string => {
-    const row: Record<string, unknown> = { ...base, id: newId(), ...values };
-    insert.run(...(columns.map((column) => row[column]) as never[]));
-    return row["id"] as string;
-  };
-};
 
 it(
   "S15: 2.000 orders a day for a year and 400 products answer at once",
@@ -327,11 +309,11 @@ it(
         id: report,
       });
       const filters = initialValues(definition, TODAY);
-      const ask = (name: string, asked: Values): void => {
+      const ask = (name: string, asked: Values, more: object = {}): void => {
         measure(name, 1_000, () =>
           place.call("dashboard.report.page", {
             id: report,
-            request: { filters: asked },
+            request: { filters: asked, ...more },
           })
         );
       };
@@ -343,6 +325,17 @@ it(
       );
       if (period !== undefined && isOpen === true)
         ask(`report ${report}, every day`, rest);
+      // Row by row, and by each choice: one of few rows must not walk through every day for them.
+      const widest = isOpen === true ? rest : filters;
+      ask(`report ${report}, row by row`, widest, { grouping: null });
+      for (const filter of definition.filters ?? [])
+        if (filter.type === "choice")
+          for (const { value } of filter.options ?? [])
+            ask(
+              `report ${report}, ${filter.key} ${String(value)}`,
+              { ...widest, [filter.key]: value },
+              { grouping: null }
+            );
     }
     const [counts] = place.read(
       `SELECT (SELECT COUNT(*) FROM restaurant_order) AS orders,

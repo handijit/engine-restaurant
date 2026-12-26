@@ -77,7 +77,9 @@ const FloorPlan = ({
             type="button"
             className="restaurant-square"
             style={placeOf(square)}
+            disabled={isBusy}
             aria-label={`Boş yer: ${String(square.y + 1)}. sıra, ${String(square.x + 1)}. yer`}
+            // eslint-disable-next-line handijit/no-dropped-press -- the plan is pale and takes no other square until the table stands there
             onClick={() => void onSquare?.(square)}
           />
         ))}

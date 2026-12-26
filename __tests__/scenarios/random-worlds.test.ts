@@ -2,6 +2,7 @@ import type {
   OrderView,
   SaleCard,
   TenderChoice,
+  TodayView,
 } from "@handijitcom/engine-restaurant";
 import type { RestaurantWorld } from "@handijitcom/engine-restaurant/sqlite";
 import { createTestWorld } from "@handijitcom/engine-restaurant/testing";
@@ -684,6 +685,41 @@ const INVARIANTS: readonly Invariant<World>[] = [
           ? []
           : [`${String(rows.length)} orders are listed of ${String(total)}`]),
       ];
+    },
+  },
+  {
+    name: "Bugün and the day end say what the open day's lines and payments hold",
+    check: (world) => {
+      const [open] = all(
+        world,
+        "SELECT id FROM restaurant_business_day WHERE status = 'open' AND deleted_at IS NULL"
+      );
+      if (open === undefined) return [];
+      const [plain] = all(
+        world,
+        `SELECT COUNT(DISTINCT CASE WHEN o.refund_of_id IS NULL THEN o.id END) AS orders, COALESCE(SUM(${TOTAL}), 0) AS sales
+         FROM restaurant_order o, restaurant_order_line l WHERE l.order_id = o.id AND l.deleted_at IS NULL
+           AND o.status = 'paid' AND o.deleted_at IS NULL AND +o.business_day_id = ?`,
+        open.id
+      );
+      const { orders, sales } = world.host.call<TodayView>("dashboard.today");
+      const [till] = world.host.call<{
+        tills: readonly [{ sales: readonly { amount: number }[] }];
+      }>("treasury.session.read").tills;
+      const [taken] = all(
+        world,
+        "SELECT COALESCE(SUM(amount), 0) AS paid FROM restaurant_payment WHERE business_day_id = ?",
+        open.id
+      );
+      const said = {
+        orders,
+        sales,
+        paid: till.sales.reduce((sum, { amount }) => sum + amount, 0),
+      };
+      const held = { ...plain, ...taken };
+      return JSON.stringify(said) === JSON.stringify(held)
+        ? []
+        : [`${JSON.stringify(said)} and ${JSON.stringify(held)}`];
     },
   },
   {

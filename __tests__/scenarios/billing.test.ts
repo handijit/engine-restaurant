@@ -821,9 +821,41 @@ describe("The invoice", () => {
         }),
       ])
     );
-    expect(
-      place.rows("billing.invoice", { filters: { "no-e-document": true } })
-    ).toHaveLength(1);
+    // A cancelled one, one without its number, one with it and a draft: as each row says itself.
+    const numbered = place.order(["Köfte", 100 * TL]);
+    place.pay(numbered.id, [
+      { tender: place.tender("cash"), amount: 100 * TL },
+    ]);
+    const paid = place.call<AnyRow>("billing.invoice.draft", {
+      order: numbered.id,
+      contact: right.id,
+    });
+    const listed = (filters: object = {}) =>
+      place.rows("billing.invoice", { filters }).map(({ id }) => id);
+    const lacking = (is: boolean) =>
+      place
+        .rows("billing.invoice")
+        .filter(({ lacks_e_document: lacks }) => lacks === is)
+        .map(({ id }) => id);
+    const each = () => {
+      for (const is of [true, false])
+        expect(listed({ "no-e-document": is })).toEqual(lacking(is));
+    };
+    each();
+    expect(lacking(true)).toEqual([second]);
+    place.call("billing.invoice.issue", {
+      invoice: paid.id,
+      version: paid.version,
+    });
+    each();
+    expect(lacking(true)).toHaveLength(2);
+    place.call("billing.invoice.eDocument", {
+      invoice: paid.id,
+      number: "EAR2026000000001",
+      uuid: "",
+    });
+    each();
+    expect(lacking(true)).toEqual([second]);
     // The order and its debt are still the first customer's; the paper says nothing of an account.
     expect(place.detail(order.id)).toMatchObject({
       owed: 200 * TL,

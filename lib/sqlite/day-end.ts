@@ -12,7 +12,6 @@ import {
   OUTPUT,
   OUTPUT_NAMES,
   restaurantError,
-  TENDER_KINDS,
 } from "@handijitcom/engine-restaurant";
 import type {
   DayBlocker,
@@ -49,8 +48,15 @@ type Closing = {
   readonly comparisons: readonly Omit<Reported, "expected">[];
   readonly note: string | null;
 };
+/** One way of paying, and what a day took by it. */
+type Tendered = Line & { readonly kind: string; readonly tip: number };
+type DaySold = Pick<
+  DayFigures,
+  "comp" | "discount" | "orders" | "refunds" | "sales"
+>;
 type DayEnd = {
-  readonly figures: (day: string) => DayFigures;
+  /** What a day sold: its orders and what they came to. */
+  readonly sold: (day: string) => DaySold;
   /** What stands open now: orders on no packet, and what they come to. */
   readonly openOrders: () => {
     readonly count: number;
@@ -83,7 +89,9 @@ const DAY_TILLS = `treasury_session s JOIN treasury_account a ON a.id = s.accoun
 const LINE_TOTAL =
   "CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END";
 
-const EVERY_TENDER = TENDER_KINDS.map(({ value }) => value);
+/** The lines of a day's paid orders. */
+const SOLD = `FROM restaurant_order o JOIN restaurant_order_line l ON l.order_id = o.id AND l.deleted_at IS NULL
+  WHERE o.business_day_id = ? AND o.status = 'paid' AND o.deleted_at IS NULL`;
 
 /** Gün sonu: what is in its way, the till's count and the day as it was then. */
 const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
@@ -102,6 +110,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
   const store = createStore<{
     readonly id: string;
     readonly version: number;
+    readonly business_date: string;
     readonly session_id: SessionId;
     readonly totals_json: string;
   }>(data, RESTAURANT_TABLE.business_day);
@@ -109,47 +118,51 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
 
   const sumOf = (sql: string, day: string): number =>
     (db.prepare(sql).get(day) as { amount: number }).amount;
-  /** What the day was paid with, the tips left out or, as a slip says it, in it. */
-  const paid = (day: string, of: string, kinds: readonly string[]) =>
+  /** What the day was paid with: read once, for everything that is said of it. */
+  const tendered = (day: string) =>
     db
       .prepare(
-        `SELECT t.name AS label, SUM(${of}) AS amount FROM restaurant_payment y
-          JOIN restaurant_tender t ON t.id = y.tender_id
-          WHERE y.business_day_id = ? AND t.kind IN (${kinds.map((kind) => `'${kind}'`).join()})
-          GROUP BY t.id HAVING SUM(${of}) <> 0 ORDER BY t.sort, t.id`
+        `SELECT t.name AS label, t.kind AS kind, y.amount AS amount, y.tip AS tip
+          FROM (SELECT tender_id, SUM(amount) AS amount, SUM(tip) AS tip FROM restaurant_payment
+            WHERE business_day_id = ? GROUP BY tender_id) y
+          JOIN restaurant_tender t ON t.id = y.tender_id ORDER BY t.sort, t.id`
       )
-      .all(day) as Line[];
-  // `+`: the day's orders are looked for by their day, not among all that were ever paid.
-  const figures: DayEnd["figures"] = (day) => {
-    const row = db
+      .all(day) as Tendered[];
+  const linesOf = (
+    paid: readonly Tendered[],
+    amountOf: (each: Tendered) => number
+  ): Line[] =>
+    paid
+      .map((each) => ({ label: each.label, amount: amountOf(each) as Kurus }))
+      .filter(({ amount }) => amount !== 0);
+  const salesOf = (day: string): number =>
+    sumOf(`SELECT COALESCE(SUM(${LINE_TOTAL}), 0) AS amount ${SOLD}`, day);
+  // By order first: a day left open for years is counted without keeping its orders aside.
+  const sold: DayEnd["sold"] = (day) =>
+    db
       .prepare(
-        `SELECT COUNT(DISTINCT CASE WHEN o.refund_of_id IS NULL THEN o.id END) AS orders,
-            COALESCE(SUM(${LINE_TOTAL}), 0) AS sales,
-            COALESCE(SUM(CASE WHEN o.refund_of_id IS NULL AND l.is_comp = 0 THEN l.discount END), 0) AS discount,
-            COALESCE(SUM(CASE WHEN o.refund_of_id IS NULL AND l.is_comp = 1 THEN l.amount END), 0) AS comp,
-            0 - COALESCE(SUM(CASE WHEN o.refund_of_id IS NOT NULL THEN ${LINE_TOTAL} END), 0) AS refunds
-          FROM restaurant_order o JOIN restaurant_order_line l ON l.order_id = o.id AND l.deleted_at IS NULL
-          WHERE o.business_day_id = ? AND +o.status = 'paid' AND o.deleted_at IS NULL`
+        `SELECT COUNT(CASE WHEN refundOf IS NULL THEN 1 END) AS orders,
+            COALESCE(SUM(sales), 0) AS sales,
+            COALESCE(SUM(CASE WHEN refundOf IS NULL THEN discount END), 0) AS discount,
+            COALESCE(SUM(CASE WHEN refundOf IS NULL THEN comp END), 0) AS comp,
+            0 - COALESCE(SUM(CASE WHEN refundOf IS NOT NULL THEN sales END), 0) AS refunds
+          FROM (SELECT o.refund_of_id AS refundOf, SUM(${LINE_TOTAL}) AS sales,
+              SUM(CASE l.is_comp WHEN 0 THEN l.discount END) AS discount,
+              SUM(CASE l.is_comp WHEN 1 THEN l.amount END) AS comp
+            ${SOLD} GROUP BY o.id)`
       )
-      .get(day) as Omit<
-      DayFigures,
-      "byTender" | "tips" | "tipsByTender" | "voids"
-    >;
-    return {
-      ...row,
-      voids: sumOf(
-        `SELECT COALESCE(SUM(amount), 0) AS amount FROM restaurant_audit_event
-          WHERE business_day_id = ? AND action IN ('void', 'cancel')`,
-        day
-      ),
-      tips: sumOf(
-        "SELECT COALESCE(SUM(tip), 0) AS amount FROM restaurant_payment WHERE business_day_id = ?",
-        day
-      ),
-      byTender: paid(day, "y.amount", EVERY_TENDER),
-      tipsByTender: paid(day, "y.tip", EVERY_TENDER),
-    };
-  };
+      .get(day) as DaySold;
+  const figures = (day: string, paid: readonly Tendered[]): DayFigures => ({
+    ...sold(day),
+    voids: sumOf(
+      `SELECT COALESCE(SUM(amount), 0) AS amount FROM restaurant_audit_event
+        WHERE business_day_id = ? AND action IN ('void', 'cancel')`,
+      day
+    ),
+    tips: paid.reduce((sum, { tip }) => sum + tip, 0),
+    byTender: linesOf(paid, ({ amount }) => amount),
+    tipsByTender: linesOf(paid, ({ tip }) => tip),
+  });
   const openOrders: DayEnd["openOrders"] = () =>
     db
       .prepare(
@@ -205,25 +218,28 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
     if (open === null) throw restaurantError("WRONG_STATUS", NO_DAY);
     return open.id;
   };
-  const compared = (day: string): readonly Compared[] => {
-    const { sales } = figures(day);
-    return [
-      ...paid(day, "y.amount + y.tip", ["card", "meal_card"]).map(
-        ({ amount, label }) => ({ label, expected: amount })
-      ),
-      ...(sales === 0 ? [] : [{ label: Z_REPORT, expected: sales }]),
-    ];
-  };
+  /** What the slips and the register say, the tips in it as a slip has them. */
+  const compared = (
+    paid: readonly Tendered[],
+    sales: number
+  ): readonly Compared[] => [
+    ...linesOf(
+      paid.filter(({ kind }) => kind === "card" || kind === "meal_card"),
+      ({ amount, tip }) => amount + tip
+    ).map(({ amount, label }) => ({ label, expected: amount })),
+    ...(sales === 0 ? [] : [{ label: Z_REPORT, expected: sales }]),
+  ];
 
   const templates = treasuryTemplates();
   outputs.register({
     code: OUTPUT.dayEnd,
     layouts: { "receipt-80": templates.closingRoll, A4: templates.closing },
+    // By the day itself: its count is not added up again for a name.
     title: (day) => {
-      const { closingDate } = treasury.sessionSummary(
-        (store.get(day) as { session_id: SessionId }).session_id
-      ).session;
-      return `${OUTPUT_NAMES[OUTPUT.dayEnd] as string} ${(closingDate as string).split("-").reverse().join(".")}`;
+      const { business_date: date } = store.get(day) as {
+        business_date: string;
+      };
+      return `${OUTPUT_NAMES[OUTPUT.dayEnd] as string} ${date.split("-").reverse().join(".")}`;
     },
     data: (day, company) => {
       const { session_id, totals_json } = store.get(day) as {
@@ -275,7 +291,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
   });
 
   return {
-    figures,
+    sold,
     openOrders,
     packets,
     read: () => {
@@ -283,19 +299,19 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
       const [first, ...others] = till.drawers() as [DayTill, ...DayTill[]];
       const summaryOf = ({ session }: DayTill): SessionSummary =>
         treasury.sessionSummary(session.id);
-      const { byTender } = figures(day);
+      const paid = tendered(day);
       const waiting = tips.waiting();
       return {
         tills: [
           {
             accountId: first.account.id,
             summary: summaryOf(first),
-            comparisons: compared(day),
+            comparisons: compared(paid, salesOf(day)),
             lines:
               waiting === 0
                 ? []
                 : [{ label: "Dağıtılacak bahşiş", amount: waiting as Kurus }],
-            sales: byTender as readonly Line[],
+            sales: linesOf(paid, ({ amount }) => amount),
           },
           // The sales and the cards are the day's, asked once.
           ...others.map((each) => ({
@@ -314,7 +330,9 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
       const [blocker] = blockers();
       if (blocker !== undefined) throw restaurantError("BLOCKED", blocker.text);
       const { date } = days.need();
-      const expected = compared(id);
+      const paid = tendered(id);
+      const totals = figures(id, paid);
+      const expected = compared(paid, totals.sales);
       const reported = (said: Closing["comparisons"]): readonly Reported[] =>
         said.flatMap(({ label, reported: amount }) =>
           expected
@@ -353,7 +371,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
         status: "closed",
         closed_at: clock.now(),
         session_id: drawers[0],
-        totals_json: { ...figures(id) } as unknown as JsonValue,
+        totals_json: { ...totals } as unknown as JsonValue,
       } as never);
       outputs.render({ output: OUTPUT.dayEnd, record: id });
       return id;

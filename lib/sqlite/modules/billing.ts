@@ -130,9 +130,10 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
           isStanding(document) && document.eDocumentNumber === null,
       }),
       filters: {
-        "no-e-document": (row, value) =>
-          (row as unknown as Record<string, unknown>)["lacks_e_document"] ===
-          value,
+        // Asked of the documents themselves: a row is made for the page alone.
+        "no-e-document": {
+          query: (value) => ({ lacksEDocument: value === true }),
+        },
       },
     }),
     // A removed draft is prepared again from its order, which may have another invoice by then.

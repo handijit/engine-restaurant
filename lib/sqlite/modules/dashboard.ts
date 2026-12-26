@@ -50,7 +50,7 @@ const dashboardModule = (world: RestaurantWorld): OperationTable => {
       input: nothing,
       run: (): TodayView => {
         const { date, open } = days.state();
-        const { orders, sales } = dayEnd.figures(open?.id ?? "");
+        const { orders, sales } = dayEnd.sold(open?.id ?? "");
         return {
           date,
           openedAt: open?.openedAt ?? null,

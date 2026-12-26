@@ -63,8 +63,8 @@ const RefundDialog = ({
           reason: reasonOf(given),
         });
         toast.success(`${moneyText(amount)} iade edildi.`);
-        if (inMoney > 0 && way?.opensDrawer === true) void openDrawer();
         onRefunded(id);
+        if (inMoney > 0 && way?.opensDrawer === true) await openDrawer();
       }}
     >
       {(problem) => (

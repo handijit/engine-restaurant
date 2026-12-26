@@ -115,6 +115,7 @@ const ProductGrid = ({
               className="restaurant-product"
               disabled={product.isSoldOut || isReadOnly}
               data-adding={pendingOf(product.id) > 0}
+              // eslint-disable-next-line handijit/no-dropped-press -- quick presses are all meant: the dish shows each at once and none is refused
               onClick={() => void choose(product)}
             >
               <span className="restaurant-product__name">{product.name}</span>

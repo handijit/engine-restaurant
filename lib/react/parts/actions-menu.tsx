@@ -45,6 +45,7 @@ const ActionsMenu = ({
       items={items.map((item) => ({
         ...item,
         isDisabled: isWorking || item.isDisabled,
+        // eslint-disable-next-line handijit/no-dropped-press -- `start` shows the wait on ⋯ and takes no other action
         onSelect: () => void start(item.onSelect),
       }))}
     />

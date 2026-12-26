@@ -217,6 +217,7 @@ const Line = ({
             size={UISize.SMALL}
             variant={UIVariant.SECONDARY}
             aria-label={`Azalt: ${name}`}
+            // eslint-disable-next-line handijit/no-dropped-press -- quick presses are all meant: the number shows them at once and none is refused
             onClick={() => void follow(line.id, -1, () => work.less(line.id))}
           >
             <Dash aria-hidden />
@@ -231,6 +232,7 @@ const Line = ({
             variant={UIVariant.SECONDARY}
             aria-label={`Artır: ${name}`}
             onClick={() =>
+              // eslint-disable-next-line handijit/no-dropped-press -- quick presses are all meant: the number shows them at once and none is refused
               void follow(line.id, 1, () =>
                 work.attempt("orders.line.change", {
                   line: line.id,

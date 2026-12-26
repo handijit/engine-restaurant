@@ -4,6 +4,16 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.5] - 2026-12-27
+
+### Fixed
+
+- "Gün sonu" and "Bugün" open at once in a place that has not closed a day for years: the open day's orders and
+  payments are read once instead of up to four times. What they say, and what a closed day keeps, is the same.
+- "Faturalar" answers at once by every filter and order among tens of thousands: "e-Belgesi girilmemiş" is asked of
+  the documents themselves, and no longer of every invoice's customer and debt.
+- While a table goes to its square no other square is taken.
+
 ## [1.0.4] - 2026-12-26
 
 ### Fixed
