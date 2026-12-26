@@ -29,7 +29,8 @@ type Debt = {
 type Account = {
   readonly balance: number;
   readonly dueDate: string | null;
-  readonly overdue: number;
+  /** The part of the balance whose payment day is past. */
+  readonly overdueAmount: number;
   readonly debts: readonly Debt[];
 };
 type StatementLine = {

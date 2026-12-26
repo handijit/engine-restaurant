@@ -4,6 +4,20 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-26
+
+### Fixed
+
+- A debt late in part says so wherever it is told: "1.000,00 TL borç, gecikmiş 300,00 TL (5 gün)" on Bugün, among the
+  debtors and in the customer's "Hesap durumu". The whole debt was shown as late.
+- The debtors' list says how many days a debt is late beside what is owed, once, no longer in the payment day's column.
+- A table named by a word and a number ("Masa 10", "Bahçe 10") stays on one line in a window of 1280; a longer
+  name goes on to the next.
+
+### Changed
+
+- app-kit from 8.23.2, whose frame takes Ctrl+N by itself.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

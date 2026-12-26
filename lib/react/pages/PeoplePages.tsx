@@ -1,3 +1,4 @@
+import { debtParts } from "@handijitcom/app-kit";
 import {
   ListCount,
   ProgramRecordDialog,
@@ -32,6 +33,7 @@ import {
   FormGrid,
   formatDate,
   formatPhone,
+  StatusBadge,
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
@@ -80,6 +82,7 @@ type Debtor = {
   readonly phone: string | null;
   readonly balance: number;
   readonly dueDate: string | null;
+  readonly overdueAmount: number;
   readonly overdueDays: number;
 };
 
@@ -247,6 +250,26 @@ const CardList = ({
   );
 };
 
+/** What is owed in words; what of it is late stands apart in the problem colour, with its days. */
+const Owed = ({ debt }: { readonly debt: Debtor }): ReactElement => {
+  const { late, lateness, owed } = debtParts(debt);
+  return (
+    <>
+      {lateness === "whole" ? (
+        <StatusBadge tone="danger">{owed}</StatusBadge>
+      ) : (
+        owed
+      )}
+      {late !== null && (
+        <>
+          {" "}
+          <StatusBadge tone="danger">{late}</StatusBadge>
+        </>
+      )}
+    </>
+  );
+};
+
 const DebtorList = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const navigation = useNavigation<Route>();
   const list = useListed<Debtor>("party.debtors", {
@@ -273,18 +296,16 @@ const DebtorList = ({ frame }: { readonly frame: Frame }): ReactElement => {
         key: "due",
         readOnly: "page",
         label: "Ödeme tarihi",
-        render: ({ dueDate, overdueDays }) =>
-          dueDate === null
-            ? "–"
-            : `${formatDate(dueDate)}${overdueDays > 0 ? ` (${String(overdueDays)} gün geçti)` : ""}`,
+        render: ({ dueDate }) => (dueDate === null ? "–" : formatDate(dueDate)),
       },
       {
         key: "balance",
         readOnly: "computed",
         label: "Borcu",
-        isMoney: true,
+        // Words, not a bare amount: numeric for its place, not money.
+        isNumeric: true,
         isAlwaysVisible: true,
-        render: ({ balance }) => moneyText(balance),
+        render: (debtor) => <Owed debt={debtor} />,
       },
     ],
   });
@@ -546,6 +567,7 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
                     balance={{
                       balance: account.balance,
                       dueDate: account.dueDate,
+                      overdueAmount: account.overdueAmount,
                       today: today(),
                     }}
                   />

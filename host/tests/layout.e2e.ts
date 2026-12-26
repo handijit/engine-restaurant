@@ -89,6 +89,19 @@ const cutTexts = (page: Page, css: string): Promise<string[]> =>
       .map((each) => each.textContent)
   );
 
+/** The tables whose name stands on two lines; the sample's are a word and a number. */
+const brokenNames = (page: Page): Promise<string[]> =>
+  page.locator(".restaurant-table > strong").evaluateAll((names) =>
+    names
+      .filter((name) => {
+        const words = document.createRange();
+        words.selectNodeContents(name);
+        const lines = [...words.getClientRects()].map(({ top }) => top);
+        return new Set(lines).size > 1;
+      })
+      .map(({ textContent }) => textContent)
+  );
+
 for (const size of [
   { width: 1280, height: 800 },
   { width: 1920, height: 1080 },
@@ -103,8 +116,11 @@ for (const size of [
     await passFirstStart(page, { company: "Demir Lokantası", isSample: true });
 
     await test.step("a table, a dish and an order's line hold their words", async () => {
+      await table(page, "Masa 10").waitFor();
+      expect.soft(await brokenNames(page)).toEqual([]);
       await tab(page, /^Bahçe/);
-      await table(page, "Bahçe 1").waitFor();
+      await table(page, "Bahçe 10").waitFor();
+      expect.soft(await brokenNames(page)).toEqual([]);
       expect.soft(await cutTexts(page, ".restaurant-table *")).toEqual([]);
       await openTable(page, "Bahçe 1", /^Bahçe/);
       await dish(page, "Adana kebap").waitFor();

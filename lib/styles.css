@@ -15,7 +15,8 @@
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-auto-rows: minmax(76px, auto);
   gap: var(--hd-space-2);
-  min-width: 900px;
+  /* A square then holds "Bahçe 10" on one line; a narrower window scrolls. */
+  min-width: 912px;
 }
 .restaurant-plan-frame {
   overflow-x: auto;
@@ -39,7 +40,8 @@
   align-items: center;
   justify-content: center;
   gap: var(--hd-space-1);
-  padding: var(--hd-space-2);
+  /* The name is centred: its sides are kept for it. */
+  padding: var(--hd-space-2) 2px;
   color: var(--hd-text);
   text-align: center;
   background: var(--hd-bg-surface);

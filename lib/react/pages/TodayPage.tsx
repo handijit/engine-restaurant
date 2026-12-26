@@ -1,4 +1,4 @@
-import { formatDay } from "@handijitcom/app-kit";
+import { formatDay, formatDebt } from "@handijitcom/app-kit";
 import {
   loadTiles,
   readAll,
@@ -34,6 +34,7 @@ type Debtor = {
   readonly id: string;
   readonly name: string;
   readonly balance: number;
+  readonly overdueAmount: number;
   readonly overdueDays: number;
 };
 
@@ -180,7 +181,7 @@ const TodayPage: FC = () => {
     ...(data?.debtors?.rows ?? []).map((debtor): HomeListItem => ({
       id: debtor.id,
       title: debtor.name,
-      meta: `${moneyText(debtor.balance)} borç · ${String(debtor.overdueDays)} gün gecikti`,
+      meta: formatDebt(debtor),
       status: { label: "Vadesi geçti", tone: "danger" },
       onOpen: to({ view: "person", id: debtor.id, tab: "account" }),
     })),

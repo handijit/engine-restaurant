@@ -335,7 +335,6 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
       items={items}
       settings={SETTINGS_ITEM}
       shortcuts={shortcuts}
-      newRecordKey
       search={
         <ProgramSearch<Route>
           routeOf={routeOf}
