@@ -15,8 +15,6 @@ import type { OrderLine, OrderView } from "@handijitcom/engine-restaurant";
 import {
   EmptyState,
   formatNumber,
-  IconButton,
-  Menu,
   StatusBadge,
   Text,
   TotalsList,
@@ -27,8 +25,9 @@ import type { MenuItem } from "@handijitcom/ui";
 import type { ReactElement, ReactNode } from "react";
 import { useRef } from "react";
 
+import { ActionsMenu } from "../parts/actions-menu";
 import { usePending } from "./use-pending";
-import { Dash, Plus, ThreeDots } from "react-bootstrap-icons";
+import { Dash, Plus } from "react-bootstrap-icons";
 
 import { useKeys } from "../keys";
 import { moneyText } from "../kit";
@@ -58,7 +57,7 @@ const lineActions = (
   order: OrderView,
   work: OrderWork,
   onDialog: (dialog: OrderDialogOf) => void,
-  onLabel: (line: string) => void,
+  onLabel: (line: string) => Promise<void>,
   term: (key: string) => string
 ): MenuItem[] => {
   const ask = (of: Exception) => (): void =>
@@ -79,7 +78,7 @@ const lineActions = (
           {
             id: "served",
             label: "Servis edildi",
-            onSelect: () => void work.serve([line.id]),
+            onSelect: () => work.serve([line.id]),
           },
         ]
       : []),
@@ -93,7 +92,7 @@ const lineActions = (
           id: "comp",
           label: "İkramı kaldır",
           onSelect: () =>
-            void work.attempt(
+            work.attempt(
               "orders.line.comp",
               { line: line.id, reason: null },
               { text: "İkram kaldırıldı." }
@@ -108,7 +107,7 @@ const lineActions = (
                 id: "discount",
                 label: "İndirimi kaldır",
                 onSelect: () =>
-                  void work.attempt(
+                  work.attempt(
                     "orders.discount",
                     {
                       order: order.id,
@@ -146,7 +145,7 @@ const lineActions = (
           label: "Sil",
           isDanger: true,
           onSelect: () =>
-            void work.attempt(
+            work.attempt(
               "orders.line.drop",
               { line: line.id },
               { text: `${line.name} silindi.`, canTakeBack: true }
@@ -172,7 +171,7 @@ const Line = ({
   readonly order: OrderView;
   readonly work: OrderWork;
   readonly onDialog: (dialog: OrderDialogOf) => void;
-  readonly onLabel: (line: string) => void;
+  readonly onLabel: (line: string) => Promise<void>;
 }): ReactElement => {
   const { term } = useEngine();
   const { follow, pendingOf } = usePending();
@@ -269,16 +268,8 @@ const Line = ({
       {isGone || line.isFee ? (
         <span />
       ) : (
-        <Menu
+        <ActionsMenu
           label={`İşlemler: ${name}`}
-          align="end"
-          trigger={
-            <IconButton
-              label={`İşlemler: ${name}`}
-              icon={<ThreeDots />}
-              size="sm"
-            />
-          }
           items={lineActions(line, order, work, onDialog, onLabel, term)}
         />
       )}
@@ -330,8 +321,8 @@ const OrderPanel = ({
       : {}
   );
   /** The labels of an order's cups and boxes, or of one line's. */
-  const printLabels = (record: string): void =>
-    void print({ output: OUTPUT.cupLabel, record });
+  const printLabels = (record: string): Promise<void> =>
+    print({ output: OUTPUT.cupLabel, record });
   if (order === null)
     return (
       <aside className="restaurant-order" aria-label={term("order")}>
@@ -368,16 +359,8 @@ const OrderPanel = ({
         <StatusBadge tone={status?.tone ?? "neutral"}>
           {status?.label}
         </StatusBadge>
-        <Menu
+        <ActionsMenu
           label={`${term("order")} işlemleri`}
-          align="end"
-          trigger={
-            <IconButton
-              label={`${term("order")} işlemleri`}
-              icon={<ThreeDots />}
-              size="sm"
-            />
-          }
           items={[
             {
               id: "order",
@@ -392,7 +375,7 @@ const OrderPanel = ({
                   {
                     id: "repeat",
                     label: "Müşterinin son siparişini ekle",
-                    onSelect: () => void work.repeat(),
+                    onSelect: () => work.repeat(),
                   },
                 ]),
             {

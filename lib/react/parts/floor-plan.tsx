@@ -18,6 +18,7 @@ const FloorPlan = ({
   selected,
   onTable,
   onSquare,
+  isBusy = false,
   detail = ({ capacity }) => `${String(capacity)} kişi`,
   toneOf,
 }: {
@@ -26,7 +27,9 @@ const FloorPlan = ({
   readonly tables: readonly PlanTable[];
   readonly selected?: string | null;
   readonly onTable: (table: PlanTable) => void;
-  readonly onSquare?: (square: Square) => void;
+  readonly onSquare?: (square: Square) => Promise<void>;
+  /** While a table goes to the square chosen for it. */
+  readonly isBusy?: boolean;
   /** What stands under a table's name. */
   readonly detail?: (table: PlanTable) => ReactNode;
   /** The colour a table is shown in (`ux/restaurant.md` section 3). */
@@ -44,7 +47,12 @@ const FloorPlan = ({
         })).filter(({ x, y }) => !taken.has(`${String(x)}:${String(y)}`));
   return (
     <div className="restaurant-plan-frame">
-      <div className="restaurant-plan" role="group" aria-label={label}>
+      <div
+        className="restaurant-plan"
+        role="group"
+        aria-label={label}
+        aria-busy={isBusy}
+      >
         {tables.map((table) => (
           <button
             key={table.id}
@@ -70,7 +78,7 @@ const FloorPlan = ({
             className="restaurant-square"
             style={placeOf(square)}
             aria-label={`Boş yer: ${String(square.y + 1)}. sıra, ${String(square.x + 1)}. yer`}
-            onClick={() => onSquare?.(square)}
+            onClick={() => void onSquare?.(square)}
           />
         ))}
       </div>

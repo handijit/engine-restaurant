@@ -152,26 +152,26 @@ const Reservations = ({
     );
     list.reload();
   };
-  const mark = (step: string, { id }: ReservationView, done: string): void => {
-    void run(
-      `reservations.${step}`,
-      { id },
-      { done, onUndone: list.reload }
-    ).then(list.reload);
-  };
+  const mark = (
+    step: string,
+    { id }: ReservationView,
+    done: string
+  ): Promise<void> =>
+    run(`reservations.${step}`, { id }, { done, onUndone: list.reload }).then(
+      list.reload
+    );
   const actionsOf = (row: ReservationView): MenuItem[] => [
     {
       id: "seat",
       label: "Geldiler, masayı aç",
-      onSelect: () => {
-        if (row.tables.length === 0) setDialog({ kind: "seat", of: row });
-        else
-          void run(
-            "reservations.seat",
-            { id: row.id },
-            { done: "Masa açıldı.", onUndone: list.reload }
-          ).then(list.reload);
-      },
+      onSelect: () =>
+        row.tables.length === 0
+          ? setDialog({ kind: "seat", of: row })
+          : run(
+              "reservations.seat",
+              { id: row.id },
+              { done: "Masa açıldı.", onUndone: list.reload }
+            ).then(list.reload),
     },
     ...(row.status === "booked"
       ? [

@@ -127,9 +127,9 @@ const Register = ({
     onClosed();
   };
   // The kitchen marks dishes ready meanwhile.
-  const look = (): void => void work.reload().catch(() => undefined);
-  useRepeat(EVERY_SECONDS, look);
-  useOtherWindow(look);
+  const look = (): Promise<void> => work.reload().catch(() => undefined);
+  useRepeat(EVERY_SECONDS, () => void look());
+  useOtherWindow(() => void look());
   const choose = async ({ asks, id }: GridProduct): Promise<void> => {
     const count = typed.take();
     try {

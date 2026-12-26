@@ -324,7 +324,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
                 id: "invoice",
                 label: "İade faturası hazırla",
                 isWrite: true,
-                onSelect: () => void draftReturn(),
+                onSelect: draftReturn,
               },
             ]
           : [];

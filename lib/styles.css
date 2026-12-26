@@ -18,6 +18,10 @@
   /* A square then holds "Bahçe 10" on one line; a narrower window scrolls. */
   min-width: 912px;
 }
+.restaurant-plan[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
 .restaurant-plan-frame {
   overflow-x: auto;
 }

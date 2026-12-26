@@ -270,7 +270,7 @@ const Layout = ({
   readonly onDialog: (dialog: Dialog) => void;
 }): ReactElement => {
   const { call } = useEngine();
-  const { run } = useRun();
+  const { isBusy, run } = useRun();
   const [hallId, setHallId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const hall =
@@ -387,17 +387,17 @@ const Layout = ({
         columns={plan.columns}
         tables={tables}
         selected={selected}
+        isBusy={isBusy}
         onTable={({ id }) => setSelected(id === selected ? null : id)}
         {...(table === undefined
           ? {}
           : {
-              onSquare: (square) => {
-                void run(
+              onSquare: (square) =>
+                run(
                   "floor.layout.save",
                   { hall: hall.id, places: [{ id: table.id, ...square }] },
                   { done: `${table.name} taşındı.`, onUndone: onChanged }
-                ).then(onChanged);
-              },
+                ).then(onChanged),
             })}
       />
     </ContentCard>

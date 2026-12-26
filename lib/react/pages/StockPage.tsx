@@ -789,13 +789,12 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
       ],
     },
   };
-  const count = (warehouse: string | null): void => {
-    void run<{ id: string }>("inventory.count.start", { warehouse }).then(
-      (started) => {
-        if (started !== undefined)
-          navigation.navigate({ view: "count", id: started.id });
-      }
-    );
+  const count = async (warehouse: string | null): Promise<void> => {
+    const started = await run<{ id: string }>("inventory.count.start", {
+      warehouse,
+    });
+    if (started !== undefined)
+      navigation.navigate({ view: "count", id: started.id });
   };
   switch (tab) {
     case "materials":
@@ -824,7 +823,7 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
             <CountDialog
               places={places}
               onClose={() => setAsking(false)}
-              onStart={count}
+              onStart={(warehouse) => void count(warehouse)}
             />
           )}
         </>

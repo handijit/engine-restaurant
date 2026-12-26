@@ -79,15 +79,14 @@ const AccountTab = ({
   const openerOf = ({
     document,
     documentId,
-  }: StatementLine): (() => void) | undefined => {
+  }: StatementLine): (() => void | Promise<void>) | undefined => {
     switch (document) {
       case "order":
       case "invoice":
         return () => navigation.navigate({ view: document, id: documentId });
       case "collection":
       case "payment":
-        return () =>
-          void printPaper({ output: OUTPUT.receipt, record: documentId });
+        return () => printPaper({ output: OUTPUT.receipt, record: documentId });
       default:
         return undefined;
     }
@@ -157,8 +156,8 @@ const AccountTab = ({
         opening={statement.data?.opening ?? 0}
         range={range}
         onRangeChange={setRange}
-        onPrint={() => void print(paper)}
-        onExport={() => void excel(paper)}
+        onPrint={() => print(paper)}
+        onExport={() => excel(paper)}
         isLoading={statement.isLoading && statement.data === null}
         error={statement.error}
         onRetry={statement.reload}

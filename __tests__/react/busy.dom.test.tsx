@@ -142,3 +142,17 @@ it("marks a dish pressed and not yet on the order", async () => {
   await answer();
   await waitFor(() => expect(dish.dataset["adding"]).toBe("false"));
 });
+
+it("turns ⋯ until the chosen action answers, and takes no other", async () => {
+  const { answer, asked } = await openOrder("orders.line.drop");
+  const more = button("İşlemler: Ayran");
+  fireEvent.click(more);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Sil" }));
+  expect(more.getAttribute("aria-busy")).toBe("true");
+  fireEvent.click(more);
+  const again = screen.queryByRole("menuitem", { name: "Sil" });
+  if (again !== null) fireEvent.click(again);
+  await answer();
+  expect(await screen.findByText("Ayran silindi.")).toBeTruthy();
+  expect(asked).toHaveLength(1);
+});

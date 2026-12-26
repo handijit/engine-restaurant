@@ -331,7 +331,7 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
             id: "prices",
             label: "Fiyat listesini yazdır",
             onSelect: () =>
-              void print({ output: OUTPUT.priceList, record: today() }),
+              print({ output: OUTPUT.priceList, record: today() }),
           },
         ]}
         primaryAction={isMenus ? addMenu : addProduct}

@@ -48,7 +48,7 @@ type PacketActions = {
     readonly isBusy: boolean;
   } | null;
   readonly giveOut: (packet: Packet) => void;
-  readonly giveBack: (packet: Packet) => void;
+  readonly giveBack: (packet: Packet) => Promise<void>;
   readonly edit: (detail: DeliveryDetail) => void;
   readonly message: (detail: DeliveryDetail) => void;
   /** The dialog that is open. */
@@ -326,13 +326,12 @@ const usePacketActions = (
         : { label: "Kuryeye ver", act: () => giveOut(packet), isBusy };
     },
     giveOut,
-    giveBack: ({ orderId }) => {
-      void run(
+    giveBack: ({ orderId }) =>
+      run(
         "delivery.returned",
         { order: orderId },
         { done: "Sipariş geri döndü.", onUndone: onDone }
-      ).then(onDone);
-    },
+      ).then(onDone),
     edit: (detail) => setOpen({ kind: "edit", detail }),
     message: (detail) => setOpen({ kind: "message", detail }),
     dialog: open === null ? null : dialogOf(open),

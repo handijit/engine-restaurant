@@ -36,8 +36,8 @@ const ProductGrid = ({
 }): ReactElement => {
   const isReadOnly = useReadOnly() !== null;
   const { follow, pendingOf } = usePending();
-  const choose = (product: GridProduct): void =>
-    void follow(product.id, 1, () => onProduct(product));
+  const choose = (product: GridProduct): Promise<void> =>
+    follow(product.id, 1, () => onProduct(product));
   const { groups, products } = grid;
   const hasPinned = products.some(({ pinned }) => pinned);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -59,7 +59,7 @@ const ProductGrid = ({
     if (another !== undefined || only?.isSoldOut === true) return;
     setQuery("");
     if (only === undefined) onCode(query.trim());
-    else choose(only);
+    else void choose(only);
   };
   return (
     <div className="restaurant-products">
@@ -115,7 +115,7 @@ const ProductGrid = ({
               className="restaurant-product"
               disabled={product.isSoldOut || isReadOnly}
               data-adding={pendingOf(product.id) > 0}
-              onClick={() => choose(product)}
+              onClick={() => void choose(product)}
             >
               <span className="restaurant-product__name">{product.name}</span>
               <span className="restaurant-product__price">

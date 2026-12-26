@@ -303,7 +303,7 @@ const PaidPacket = ({
         order={order.id}
         seen={seenOf(order)}
         onArrived={() => navigation.navigate({ view: "delivery" })}
-        onSlip={() => void printSlip(order.id)}
+        onSlip={() => printSlip(order.id)}
         onChanged={onChanged}
       />
       <ul className="restaurant-shares">

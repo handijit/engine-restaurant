@@ -8,16 +8,14 @@ import type {
 import {
   Alert,
   formatPhone,
-  IconButton,
-  Menu,
   StatusBadge,
   Text,
   UIVariant,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { ThreeDots } from "react-bootstrap-icons";
 
 import { moneyText, timeText } from "../kit";
+import { ActionsMenu } from "../parts/actions-menu";
 import { usePacketActions } from "./actions";
 
 const PacketStatus = ({
@@ -65,7 +63,7 @@ const PacketBar = ({
   /** After it is with the customer. */
   readonly onArrived: () => void;
   /** Prints the slip, where the order's own panel does not offer it. */
-  readonly onSlip?: () => void;
+  readonly onSlip?: () => Promise<void>;
 }): ReactElement | null => {
   const { call } = useEngine();
   const load = useLoad(
@@ -151,18 +149,7 @@ const PacketBar = ({
           </WriteButton>
         )}
         {items.length > 0 && (
-          <Menu
-            label="Teslimat işlemleri"
-            align="end"
-            trigger={
-              <IconButton
-                label="Teslimat işlemleri"
-                icon={<ThreeDots />}
-                size="sm"
-              />
-            }
-            items={items}
-          />
+          <ActionsMenu label="Teslimat işlemleri" items={items} />
         )}
       </div>
       <MinimumNote

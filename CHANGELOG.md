@@ -4,6 +4,16 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.4] - 2026-12-26
+
+### Fixed
+
+- An action chosen in a menu is seen to be at work too: ⋯ of an order, of its lines and of a packet turns until the
+  answer and takes no other action ("Servis edildi", "İkramı kaldır", "Etiketleri yazdır", "Geri döndü"), and so does
+  the row of a reservation. "Yazdır" and "Excel" of a statement, a receipt opened from its row, "İade faturası
+  hazırla", "Sayım başlat" and "Fiyat listesini yazdır" say it as well.
+- While a table goes to the square chosen for it, its hall is pale until it stands there.
+
 ## [1.0.3] - 2026-12-26
 
 ### Fixed
