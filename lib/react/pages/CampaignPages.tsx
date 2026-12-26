@@ -417,7 +417,7 @@ const CampaignPage: FC<{ readonly id: string }> = ({ id }) => {
           label: active ? "Kampanyayı kapat" : "Kampanyayı aç",
           isWrite: true,
           isLoading: isBusy,
-          onClick: () => void toggle(),
+          onClick: toggle,
         }}
         secondaryActions={[
           {

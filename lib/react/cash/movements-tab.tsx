@@ -13,7 +13,6 @@ import type {
   DrawerSettings,
 } from "@handijitcom/engine-restaurant";
 import {
-  Button,
   DataTable,
   Field,
   FormGridItem,
@@ -321,20 +320,21 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                 return (
                   <div className="restaurant-actions">
                     {row.number !== null && (
-                      <Button
+                      <WriteButton
+                        isWrite={false}
                         type="button"
                         size={UISize.SMALL}
                         variant={UIVariant.GHOST}
                         aria-label={`Makbuz: ${name}`}
                         onClick={() =>
-                          void printPaper({
+                          printPaper({
                             output: OUTPUT.receipt,
                             record: row.id,
                           })
                         }
                       >
                         Makbuz
-                      </Button>
+                      </WriteButton>
                     )}
                     {(row.canReverse || row.isCollection) && (
                       <WriteButton

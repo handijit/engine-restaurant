@@ -4,6 +4,17 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] - 2026-12-26
+
+### Fixed
+
+- A button that does its work by the press alone says it is at work until the answer and takes no second press:
+  "Hesap yazdır", "Adres fişi yazdır", "Mutfağa gönder", "Hazırlar servis edildi", "Ödülü ekle", "Aynısını ekle",
+  "Faturayı kes" and every "Yazdır". Two presses of "Hesap yazdır" on a slow computer printed the bill twice, and
+  nothing on the screen said that the first was taken. F5 and F8 press the same buttons.
+- A dish pressed and not yet on the order is marked, and the number between "−" and "+" follows each press at once;
+  quick presses are still all counted.
+
 ## [1.0.2] - 2026-12-26
 
 ### Fixed

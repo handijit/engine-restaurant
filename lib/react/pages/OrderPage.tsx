@@ -406,7 +406,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
                   id: "print",
                   label: "Ödeme dökümünü yazdır",
                   onSelect: () =>
-                    void printPaper({
+                    printPaper({
                       output: OUTPUT.paymentSlip,
                       record: id,
                     }),

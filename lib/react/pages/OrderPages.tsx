@@ -193,7 +193,7 @@ const Register = ({
           count={typed.count}
           onClearCount={typed.clear}
           onCode={(code) => void read(code)}
-          onProduct={(product) => void choose(product)}
+          onProduct={choose}
         />
       </div>
       <OrderPanel
@@ -202,9 +202,7 @@ const Register = ({
         onDialog={setDialog}
         {...(opening === undefined ? {} : { opening })}
         onBill={() =>
-          void (order !== null && isAway(order)
-            ? printSlip(order.id)
-            : printBill())
+          order !== null && isAway(order) ? printSlip(order.id) : printBill()
         }
       />
       {asked !== null && (

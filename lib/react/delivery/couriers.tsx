@@ -16,7 +16,6 @@ import type {
 } from "@handijitcom/engine-restaurant";
 import {
   Alert,
-  Button,
   DataTable,
   EmptyState,
   Field,
@@ -329,20 +328,21 @@ const Couriers = (): ReactElement => {
                   render: (settlement) =>
                     settlement.isReversed ? null : (
                       <div className="restaurant-row-actions">
-                        <Button
+                        <WriteButton
+                          isWrite={false}
                           type="button"
                           size={UISize.SMALL}
                           variant={UIVariant.GHOST}
                           aria-label={`Yazdır: ${settlement.courier}`}
                           onClick={() =>
-                            void print({
+                            print({
                               output: OUTPUT.courierStatement,
                               record: settlement.id,
                             })
                           }
                         >
                           Yazdır
-                        </Button>
+                        </WriteButton>
                         <WriteButton
                           type="button"
                           size={UISize.SMALL}

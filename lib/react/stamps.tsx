@@ -98,7 +98,7 @@ const StampStrip = ({
                 size={UISize.SMALL}
                 variant={UIVariant.SECONDARY}
                 aria-label={`Ödülü ekle: ${card.reward}`}
-                onClick={() => void give(card)}
+                onClick={() => give(card)}
               >
                 Ödülü ekle
               </WriteButton>

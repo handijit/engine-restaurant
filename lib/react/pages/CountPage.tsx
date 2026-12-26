@@ -117,8 +117,7 @@ const CountPage: FC<{ readonly id: string }> = ({ id }) => {
           {
             id: "print",
             label: isOpen ? "Sayım listesini yazdır" : "Sayımı yazdır",
-            onSelect: () =>
-              void print({ output: OUTPUT.countSheet, record: id }),
+            onSelect: () => print({ output: OUTPUT.countSheet, record: id }),
           },
         ]}
         secondaryActions={[

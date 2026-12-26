@@ -1,13 +1,17 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
-import { ListPage, useNavigation } from "@handijitcom/app-kit/react";
+import {
+  ListPage,
+  useNavigation,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
 import { formatCashDifference } from "@handijitcom/domain-treasury/react";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
 import type {
   BusinessDayState,
   DayEndRow,
 } from "@handijitcom/engine-restaurant";
-import { Button, DataTable, UISize, UIVariant } from "@handijitcom/ui";
+import { DataTable, UISize, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
 import { usePrintPaper } from "../devices";
@@ -120,17 +124,18 @@ const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
             align: "end",
             isPrintHidden: true,
             render: ({ date, id }) => (
-              <Button
+              <WriteButton
+                isWrite={false}
                 type="button"
                 size={UISize.SMALL}
                 variant={UIVariant.GHOST}
                 aria-label={`Tutanağı yazdır: ${formatDay(date)}`}
                 onClick={() =>
-                  void printPaper({ output: OUTPUT.dayEnd, record: id })
+                  printPaper({ output: OUTPUT.dayEnd, record: id })
                 }
               >
                 Tutanak
-              </Button>
+              </WriteButton>
             ),
           },
         ])}

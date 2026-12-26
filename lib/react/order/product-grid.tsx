@@ -13,6 +13,7 @@ import type { KeyboardEvent, ReactElement } from "react";
 import { useState } from "react";
 
 import { moneyText } from "../kit";
+import { usePending } from "./use-pending";
 
 /** The chip before the groups: what is marked "Sık satılan". */
 const PINNED = "pinned";
@@ -31,9 +32,12 @@ const ProductGrid = ({
   /** What was typed and sent with Enter, when it is no product's name: a barcode. */
   readonly onCode: (code: string) => void;
   readonly grid: SalesGrid;
-  readonly onProduct: (product: GridProduct) => void;
+  readonly onProduct: (product: GridProduct) => Promise<void>;
 }): ReactElement => {
   const isReadOnly = useReadOnly() !== null;
+  const { follow, pendingOf } = usePending();
+  const choose = (product: GridProduct): void =>
+    void follow(product.id, 1, () => onProduct(product));
   const { groups, products } = grid;
   const hasPinned = products.some(({ pinned }) => pinned);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -55,7 +59,7 @@ const ProductGrid = ({
     if (another !== undefined || only?.isSoldOut === true) return;
     setQuery("");
     if (only === undefined) onCode(query.trim());
-    else onProduct(only);
+    else choose(only);
   };
   return (
     <div className="restaurant-products">
@@ -110,7 +114,8 @@ const ProductGrid = ({
               type="button"
               className="restaurant-product"
               disabled={product.isSoldOut || isReadOnly}
-              onClick={() => onProduct(product)}
+              data-adding={pendingOf(product.id) > 0}
+              onClick={() => choose(product)}
             >
               <span className="restaurant-product__name">{product.name}</span>
               <span className="restaurant-product__price">

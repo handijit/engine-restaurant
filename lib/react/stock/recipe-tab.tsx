@@ -13,7 +13,6 @@ import {
 } from "@handijitcom/engine-restaurant";
 import type { DishRecipe, RecipeView } from "@handijitcom/engine-restaurant";
 import {
-  Button,
   DataTable,
   EmptyState,
   Field,
@@ -420,15 +419,16 @@ const RecipeTab = ({
                 );
               })}
               <div className="restaurant-actions">
-                <Button
+                <WriteButton
+                  isWrite={false}
                   type="button"
                   variant={UIVariant.SECONDARY}
                   onClick={() =>
-                    void print({ output: OUTPUT.recipeCard, record: product })
+                    print({ output: OUTPUT.recipeCard, record: product })
                   }
                 >
                   Reçeteyi yazdır
-                </Button>
+                </WriteButton>
                 {canAdd && (
                   <WriteButton
                     type="button"

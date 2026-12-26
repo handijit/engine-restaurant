@@ -338,7 +338,7 @@ const ProductPage: FC<{
                 label: product.sold_out ? "Yeniden satışa aç" : "Tükendi",
                 isWrite: true,
                 isLoading: isBusy,
-                onClick: () => void setSoldOut(!product.sold_out),
+                onClick: () => setSoldOut(!product.sold_out),
               },
             }
           : {
@@ -346,7 +346,7 @@ const ProductPage: FC<{
                 label: "Satışa aç",
                 isWrite: true,
                 isLoading: isBusy,
-                onClick: () => void setActive(true),
+                onClick: () => setActive(true),
               },
             })}
         secondaryActions={[

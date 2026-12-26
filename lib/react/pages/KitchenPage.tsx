@@ -9,7 +9,6 @@ import { KITCHEN_WINDOW, ONE } from "@handijitcom/engine-restaurant";
 import type { BoardCard, UnprintedSlip } from "@handijitcom/engine-restaurant";
 import {
   Alert,
-  Button,
   ChipGroup,
   EmptyState,
   formatNumber,
@@ -166,13 +165,14 @@ const KitchenPage: FC<{ readonly station?: string }> = ({ station = ALL }) => {
         ? {}
         : {
             actions: (
-              <Button
+              <WriteButton
+                isWrite={false}
                 type="button"
                 variant={UIVariant.SECONDARY}
-                onClick={() => void openWindow()}
+                onClick={() => openWindow()}
               >
                 Ayrı pencerede aç
-              </Button>
+              </WriteButton>
             ),
           })}
     >
@@ -208,7 +208,7 @@ const KitchenPage: FC<{ readonly station?: string }> = ({ station = ALL }) => {
                   size={UISize.SMALL}
                   variant={UIVariant.SECONDARY}
                   onClick={() =>
-                    void print(data.unprinted.map(({ ticket }) => ticket)).then(
+                    print(data.unprinted.map(({ ticket }) => ticket)).then(
                       load.reload
                     )
                   }

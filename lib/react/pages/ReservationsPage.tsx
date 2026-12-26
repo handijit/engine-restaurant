@@ -7,6 +7,7 @@ import {
   ListPage,
   RulesPanel,
   useNavigation,
+  WriteButton,
 } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import {
@@ -19,7 +20,6 @@ import type {
   ReservationView,
 } from "@handijitcom/engine-restaurant";
 import {
-  Button,
   DataTable,
   DateField,
   formatPhone,
@@ -248,15 +248,16 @@ const Reservations = ({
                       });
                   }}
                 />
-                <Button
+                <WriteButton
+                  isWrite={false}
                   type="button"
                   variant={UIVariant.SECONDARY}
                   onClick={() =>
-                    void print({ output: OUTPUT.reservationList, record: day })
+                    print({ output: OUTPUT.reservationList, record: day })
                   }
                 >
                   Günü yazdır
-                </Button>
+                </WriteButton>
               </>
             ) : (
               <Select

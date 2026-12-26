@@ -11,6 +11,7 @@ import {
   TableCard,
   useNavigation,
   WriteFormDialog,
+  WriteButton,
 } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import {
@@ -28,7 +29,6 @@ import type {
   ToBuy,
 } from "@handijitcom/engine-restaurant";
 import {
-  Button,
   Checkbox,
   ChipGroup,
   DataTable,
@@ -427,15 +427,14 @@ const Buying = ({ frame }: { readonly frame: Frame }): ReactElement => {
         title="Alınacaklar"
         toolbar={
           rows.length === 0 ? null : (
-            <Button
+            <WriteButton
+              isWrite={false}
               type="button"
               variant={UIVariant.SECONDARY}
-              onClick={() =>
-                void print({ output: OUTPUT.toBuy, record: today() })
-              }
+              onClick={() => print({ output: OUTPUT.toBuy, record: today() })}
             >
               Listeyi yazdır
-            </Button>
+            </WriteButton>
           )
         }
       >

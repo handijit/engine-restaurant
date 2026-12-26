@@ -203,6 +203,11 @@
 .restaurant-product:hover:enabled {
   border-color: var(--hd-primary);
 }
+/* Pressed and not on the order yet. */
+.restaurant-product[data-adding="true"] {
+  background: var(--hd-bg-page);
+  border-color: var(--hd-primary);
+}
 .restaurant-product:focus-visible {
   outline: 2px solid var(--hd-focus);
   outline-offset: 2px;

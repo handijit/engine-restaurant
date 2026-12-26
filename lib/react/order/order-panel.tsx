@@ -25,6 +25,9 @@ import {
 } from "@handijitcom/ui";
 import type { MenuItem } from "@handijitcom/ui";
 import type { ReactElement, ReactNode } from "react";
+import { useRef } from "react";
+
+import { usePending } from "./use-pending";
 import { Dash, Plus, ThreeDots } from "react-bootstrap-icons";
 
 import { useKeys } from "../keys";
@@ -172,6 +175,7 @@ const Line = ({
   readonly onLabel: (line: string) => void;
 }): ReactElement => {
   const { term } = useEngine();
+  const { follow, pendingOf } = usePending();
   const isGone = line.qty === 0;
   const prep = PREP_STATUSES.find(({ value }) => value === line.status);
   const details = [
@@ -214,21 +218,26 @@ const Line = ({
             size={UISize.SMALL}
             variant={UIVariant.SECONDARY}
             aria-label={`Azalt: ${name}`}
-            onClick={() => void work.less(line.id)}
+            onClick={() => void follow(line.id, -1, () => work.less(line.id))}
           >
             <Dash aria-hidden />
           </WriteButton>
-          <span>{qtyText(line.qty)}</span>
+          {/* Quick presses are all meant: the number shows what they come to at once. */}
+          <span>
+            {qtyText(Math.max(0, line.qty + pendingOf(line.id) * ONE))}
+          </span>
           <WriteButton
             type="button"
             size={UISize.SMALL}
             variant={UIVariant.SECONDARY}
             aria-label={`Artır: ${name}`}
             onClick={() =>
-              void work.attempt("orders.line.change", {
-                line: line.id,
-                delta: ONE,
-              })
+              void follow(line.id, 1, () =>
+                work.attempt("orders.line.change", {
+                  line: line.id,
+                  delta: ONE,
+                })
+              )
             }
           >
             <Plus aria-hidden />
@@ -288,7 +297,7 @@ const OrderPanel = ({
   /** What stands in its place until the first dish opens it. */
   readonly opening?: ReactNode;
   /** Prints the bill the guests asked for. */
-  readonly onBill: () => void;
+  readonly onBill: () => Promise<void>;
   readonly work: OrderWork;
   readonly hasTables: boolean;
   readonly onDialog: (dialog: OrderDialogOf) => void;
@@ -300,19 +309,23 @@ const OrderPanel = ({
   const isReadOnly = useReadOnly() !== null;
   const canCharge =
     !isReadOnly && order !== null && order.lines.some(({ qty }) => qty > 0);
-  const send = (id: string): void =>
-    void work.attempt(
+  const send = (id: string): Promise<void> =>
+    work.attempt(
       "orders.send",
       { order: id },
       { text: `${term("sendTo")} gönderildi.` }
     );
-  // F4, F5 and F8 do what the buttons under the order do.
+  const billButton = useRef<HTMLButtonElement>(null);
+  const sendButton = useRef<HTMLButtonElement>(null);
+  // F4, F5 and F8 press the buttons under the order: one at work takes no second press.
   useKeys(
     canCharge
       ? {
           pay: () => onDialog({ kind: "pay" }),
-          bill: onBill,
-          ...(order.hasDrafts ? { send: () => send(order.id) } : {}),
+          bill: () => billButton.current?.click(),
+          ...(order.hasDrafts
+            ? { send: () => sendButton.current?.click() }
+            : {}),
         }
       : {}
   );
@@ -506,7 +519,7 @@ const OrderPanel = ({
               type="button"
               variant={UIVariant.SECONDARY}
               onClick={() =>
-                void work.attempt(
+                work.attempt(
                   "orders.send",
                   { order: order.id, course },
                   { text: `${term("sendTo")} gönderildi.` }
@@ -522,12 +535,13 @@ const OrderPanel = ({
             <WriteButton
               type="button"
               variant={UIVariant.SECONDARY}
-              onClick={() => void work.serve(canServe.map(({ id }) => id))}
+              onClick={() => work.serve(canServe.map(({ id }) => id))}
             >
               Hazırlar servis edildi
             </WriteButton>
           )}
           <WriteButton
+            ref={billButton}
             type="button"
             variant={UIVariant.SECONDARY}
             disabled={isEmpty}
@@ -538,6 +552,7 @@ const OrderPanel = ({
           </WriteButton>
           {order.hasDrafts && (
             <WriteButton
+              ref={sendButton}
               type="button"
               variant={sendsFirst ? UIVariant.PRIMARY : UIVariant.SECONDARY}
               onClick={() => send(order.id)}

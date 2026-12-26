@@ -82,7 +82,7 @@ const LastOrderNote = ({
   onRepeat,
 }: {
   readonly contact: string;
-  readonly onRepeat: () => void;
+  readonly onRepeat: () => Promise<void>;
 }): ReactElement | null => {
   const { call } = useEngine();
   const { data: last } = useLoad(
@@ -169,10 +169,7 @@ const NewRegister = ({
             </FormGridItem>
             {!isPickup && destination.fields()}
             {contactId !== null && (
-              <LastOrderNote
-                contact={contactId}
-                onRepeat={() => void work.repeat()}
-              />
+              <LastOrderNote contact={contactId} onRepeat={work.repeat} />
             )}
             <FormGridItem span={12}>
               <Field label="Sipariş nereden geldi">

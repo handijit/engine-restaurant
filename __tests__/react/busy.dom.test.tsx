@@ -91,3 +91,54 @@ it("is free again when the write is refused", async () => {
   expect(await screen.findByText(/Nakit ödeme türü silinmez/)).toBeTruthy();
   await waitFor(() => expect(isBusy("Sil: Nakit")).toBe(false));
 });
+
+/** An order of one dish on a table, on the screen; then `channel` answers late. */
+const openOrder = async (channel: string) => {
+  const venue = openVenue();
+  venue.table("Masa 1");
+  venue.product("Ayran", 3_000);
+  const { answer, asked, slowDown } = await slow("Masalar", venue, [channel]);
+  fireEvent.click(await screen.findByRole("button", { name: /^Masa 1/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Ayran/ }));
+  await screen.findByRole("button", { name: "Hesap yazdır" });
+  slowDown();
+  return { answer, asked };
+};
+
+it("prints one bill for two presses, by the button or its key", async () => {
+  const { answer, asked } = await openOrder("billing.bill");
+  fireEvent.click(button("Hesap yazdır"));
+  expect(isBusy("Hesap yazdır")).toBe(true);
+  fireEvent.click(button("Hesap yazdır"));
+  fireEvent.keyDown(document.body, { key: "F8" });
+  await answer();
+  await waitFor(() => expect(isBusy("Hesap yazdır")).toBe(false));
+  expect(asked).toHaveLength(1);
+
+  fireEvent.keyDown(document.body, { key: "F8" });
+  expect(isBusy("Hesap yazdır")).toBe(true);
+  await answer();
+  await waitFor(() => expect(isBusy("Hesap yazdır")).toBe(false));
+  expect(asked).toHaveLength(2);
+});
+
+it("shows what quick presses come to before anything answers", async () => {
+  const { answer } = await openOrder("orders.line.change");
+  const line = button("Artır: Ayran").parentElement as HTMLElement;
+  fireEvent.click(button("Artır: Ayran"));
+  fireEvent.click(button("Artır: Ayran"));
+  expect(line.textContent).toBe("3");
+  await answer();
+  expect(line.textContent).toBe("3");
+  await answer();
+  await waitFor(() => expect(line.textContent).toBe("3"));
+});
+
+it("marks a dish pressed and not yet on the order", async () => {
+  const { answer } = await openOrder("orders.line.add");
+  const dish = screen.getByRole("button", { name: /^Ayran/ });
+  fireEvent.click(dish);
+  expect(dish.dataset["adding"]).toBe("true");
+  await answer();
+  await waitFor(() => expect(dish.dataset["adding"]).toBe("false"));
+});

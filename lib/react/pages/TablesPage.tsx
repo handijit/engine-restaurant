@@ -322,7 +322,7 @@ const Layout = ({
           type="button"
           size={UISize.SMALL}
           variant={UIVariant.GHOST}
-          onClick={() => void editHall()}
+          onClick={() => editHall()}
         >
           Salonu düzenle
         </WriteButton>
@@ -364,7 +364,7 @@ const Layout = ({
               type="button"
               size={UISize.SMALL}
               variant={UIVariant.GHOST}
-              onClick={() => void editTable(table.id)}
+              onClick={() => editTable(table.id)}
             >
               Masayı düzenle
             </WriteButton>

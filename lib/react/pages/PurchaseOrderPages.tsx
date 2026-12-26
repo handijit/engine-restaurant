@@ -342,7 +342,7 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                   id: "print",
                   label: "Yazdır",
                   onSelect: () =>
-                    void print({ output: OUTPUT.purchaseOrder, record: id }),
+                    print({ output: OUTPUT.purchaseOrder, record: id }),
                 },
               ]
         }
@@ -375,7 +375,7 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                   label: "Kalanı yeniden bekle",
                   isWrite: true,
                   onSelect: () =>
-                    void act("reopen", "Siparişin kalanı yeniden bekleniyor."),
+                    act("reopen", "Siparişin kalanı yeniden bekleniyor."),
                 },
               ]
             : []),

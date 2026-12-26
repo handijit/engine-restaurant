@@ -64,7 +64,7 @@ const DayEndWizard = (): ReactElement => {
           closed.current = id;
         },
         print: () =>
-          void printPaper({ output: OUTPUT.dayEnd, record: closed.current }),
+          printPaper({ output: OUTPUT.dayEnd, record: closed.current }),
       }}
       onDone={() => navigation.navigate({ view: "cash", tab: "day-end" })}
     />
