@@ -101,7 +101,7 @@ const createRecipes = (
 
   /** Adds a quantity of a material, or of everything it is made of. */
   const put = (into: Map<string, number>, material: string, qty: number) => {
-    if (!stockroom.material(material).isMade) {
+    if (!stockroom.named(material).isMade) {
       into.set(material, (into.get(material) ?? 0) + qty);
       return;
     }
@@ -148,7 +148,7 @@ const createRecipes = (
     put(needs, material.id, ONE);
     return Math.round(
       [...needs].reduce(
-        (sum, [id, qty]) => sum + (qty * stockroom.material(id).cost) / ONE,
+        (sum, [id, qty]) => sum + (qty * stockroom.named(id).cost) / ONE,
         0
       )
     );
@@ -202,7 +202,7 @@ const createRecipes = (
     for (const [material, one] of needs) {
       const whole = Math.round((one * qty) / ONE);
       if (whole === 0) continue;
-      const used = stockroom.material(material);
+      const used = stockroom.named(material);
       const parts = stockroom.use({
         source: { type: DISH_SOURCE, id },
         material: used,
@@ -245,7 +245,7 @@ const createRecipes = (
       if (back === 0) continue;
       const leaving = {
         source,
-        material: stockroom.material(row.material_id),
+        material: stockroom.named(row.material_id),
         qty: back,
         date,
         warehouse: row.warehouse_id,
@@ -300,7 +300,7 @@ const createRecipes = (
         : Math.round(
             [...needs].reduce(
               (sum, [id, qty]) =>
-                sum + (qty * stockroom.material(id).cost) / ONE / 100,
+                sum + (qty * stockroom.named(id).cost) / ONE / 100,
               0
             )
           );
@@ -315,7 +315,7 @@ const createRecipes = (
       if (loop !== undefined)
         throw restaurantError(
           "INVALID",
-          `${stockroom.material(loop.material).name} bunun içinde kullanılamaz; kendisi bununla hazırlanıyor.`,
+          `${stockroom.named(loop.material).name} bunun içinde kullanılamaz; kendisi bununla hazırlanıyor.`,
           "lines"
         );
     },

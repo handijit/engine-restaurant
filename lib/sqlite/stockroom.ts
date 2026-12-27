@@ -20,6 +20,8 @@ type Material = {
   readonly name: string;
   readonly unit: string;
   readonly isMade: boolean;
+  /** Its card was deleted: a dish still takes it, the stock says nothing of it. */
+  readonly isGone: boolean;
   /** Its goods carry a day after which they are used no more. */
   readonly expires: boolean;
   /** What one of its unit costs, without VAT (`Price4`). */
@@ -52,7 +54,10 @@ type Stockroom = {
   readonly place: (id: string, field?: string) => WarehouseId;
   /** How many depots there are: with one, nobody is asked which. */
   readonly hasPlaces: () => boolean;
+  /** A material in use, refused when there is none. */
   readonly material: (id: string, field?: string) => Material;
+  /** One a recipe or a count already names: found also when its card was deleted since. */
+  readonly named: (id: string) => Material;
   /** How much there is of it, in one depot or in all. */
   readonly onHand: (material: Material, warehouse?: WarehouseId) => number;
   /** What a quantity of it is worth, in kuruş. */
@@ -111,17 +116,22 @@ const createStockroom = (
   };
   const row = db.prepare(
     `SELECT p.id AS id, v.id AS variant, p.name AS name, u.symbol AS unit, f.is_made AS isMade,
+        p.deleted_at IS NOT NULL AS isGone,
         p.tracking = 'lot' AS expires, v.purchase_price AS price,
         f.warehouse_id AS warehouse
       FROM restaurant_material_profile f JOIN product_product p ON p.id = f.product_id
       JOIN product_unit u ON u.id = p.base_unit_id
-      JOIN product_variant v ON v.product_id = p.id AND v.deleted_at IS NULL
-      WHERE p.id = ? AND p.deleted_at IS NULL AND f.deleted_at IS NULL`
+      JOIN product_variant v ON v.product_id = p.id AND (v.deleted_at IS NULL OR p.deleted_at IS NOT NULL)
+      WHERE p.id = ?1 AND (?2 OR p.deleted_at IS NULL) AND f.deleted_at IS NULL`
   );
-  const material: Stockroom["material"] = (id, field = "material") => {
-    const found = row.get(id) as
-      | (Omit<Material, "cost" | "expires" | "isMade" | "warehouse"> & {
+  const read = (id: string, field: string, isGoneToo: boolean): Material => {
+    const found = row.get(id, isGoneToo ? 1 : 0) as
+      | (Omit<
+          Material,
+          "cost" | "expires" | "isGone" | "isMade" | "warehouse"
+        > & {
           expires: number;
+          isGone: number;
           isMade: number;
           price: number | null;
           warehouse: WarehouseId | null;
@@ -129,16 +139,20 @@ const createStockroom = (
       | undefined;
     if (found === undefined)
       throw restaurantError("NOT_FOUND", "Malzeme bulunamadı.", field);
-    const { expires, isMade, price, warehouse, ...rest } = found;
+    const { expires, isGone, isMade, price, warehouse, ...rest } = found;
     return {
       ...rest,
       expires: expires === 1,
+      isGone: isGone === 1,
       isMade: isMade === 1,
       // What was bought says what it costs; before that the card does.
       cost: stock.averageCost(rest.variant) || (price ?? 0),
       warehouse: warehouse ?? main(),
     };
   };
+  const material: Stockroom["material"] = (id, field = "material") =>
+    read(id, field, false);
+  const named: Stockroom["named"] = (id) => read(id, "material", true);
   const onHand: Stockroom["onHand"] = ({ variant }, warehouse) =>
     warehouse === undefined
       ? stock.onHand(variant)
@@ -202,13 +216,17 @@ const createStockroom = (
     place,
     hasPlaces: () => stock.warehouses.list().length > 1,
     material,
+    named,
     onHand,
     worth: ({ cost }, qty) => worthOf(qty, cost),
     use: (leaving) => {
       const { material: item, qty, source } = leaving;
-      const parts = item.expires
-        ? allocate(leaving, {})
-        : { parts: [{ lotId: null, quantity: qty }], missing: 0 };
+      const whole = { parts: [{ lotId: null, quantity: qty }], missing: 0 };
+      const parts = item.isGone
+        ? { parts: [], missing: qty }
+        : item.expires
+          ? allocate(leaving, {})
+          : whole;
       const ids = stock.post(
         source,
         parts.parts.map(({ lotId, quantity }) => ({

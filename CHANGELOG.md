@@ -16,6 +16,12 @@ All notable changes to this package are documented here. The format follows
 - "Seçeneklerin malzemesi": an option saved before another was refused is not written a second time, and one changed
   meanwhile in another window is refused with its reason instead of being written over.
 - "Sayım başlat" asks which depot also while the depots are being read; it started the main depot's count.
+- "Geri al" of an import leaves what is used by then, as "Sil" does, and says why: a customer or supplier on an order,
+  a reservation or a paper, a dish in a menu, a material in a recipe.
+- A material on a supplier's order still to come, or in a count under way, is not deleted: what came could not be
+  received and the count could not be finished.
+- A dish whose material was deleted that way is sold again, and "Reçeteler" opens; the kitchen was told "Malzeme
+  bulunamadı."
 - "Ödeme al" and "Tahsil et" say why they do not open when the ways to pay cannot be read.
 
 ### Changed

@@ -41,9 +41,11 @@ import { day, id } from "../input";
 import type { RestaurantWorld } from "../world";
 
 /** What keeps the card it names, by what the user knows it as. */
-const PAPERS = [
+type Paper = { readonly name: string; readonly sql: string };
+const DEBT = "borç hareketi";
+const PAPERS: readonly Paper[] = [
   {
-    name: "borç hareketi",
+    name: DEBT,
     sql: `SELECT 1 FROM party_movement m JOIN party_account a ON a.id = m.account_id
       WHERE a.contact_id = ?`,
   },
@@ -65,7 +67,7 @@ const PAPERS = [
     name: "rezervasyon",
     sql: "SELECT 1 FROM restaurant_reservation WHERE contact_id = ? AND deleted_at IS NULL",
   },
-] as const;
+];
 
 type Owing = {
   readonly balance: number;
@@ -152,6 +154,17 @@ const contactService = ({
       isDelivery: true,
     });
   };
+  /** Refused while something of the place names it. */
+  const refuseUsed = (id: string, papers: readonly Paper[] = PAPERS): void => {
+    const used = papers.find(
+      ({ sql }) => data.db.prepare(`${sql} LIMIT 1`).get(id) !== undefined
+    );
+    if (used !== undefined)
+      throw restaurantError(
+        "WRONG_STATUS",
+        `Bu kayıt silinemez: üzerinde ${used.name} var.`
+      );
+  };
   return {
     ...cards,
     save: ({ values, ...row }, previous) => {
@@ -173,15 +186,16 @@ const contactService = ({
       return saved;
     },
     remove: (row, previous) => {
-      const used = PAPERS.find(
-        ({ sql }) => data.db.prepare(`${sql} LIMIT 1`).get(row.id) !== undefined
-      );
-      if (used !== undefined)
-        throw restaurantError(
-          "WRONG_STATUS",
-          `Bu kayıt silinemez: üzerinde ${used.name} var.`
-        );
+      refuseUsed(row.id);
       cards.remove(row, previous);
+    },
+    undoInsert: (row, previous) => {
+      // The debt it was imported with goes back with it; the package refuses any other.
+      refuseUsed(
+        row.id,
+        PAPERS.filter(({ name }) => name !== DEBT)
+      );
+      return cards.undoInsert(row, previous);
     },
   };
 };

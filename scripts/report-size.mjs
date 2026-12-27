@@ -7,8 +7,9 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 // catches another entry bundled in by a relative import or a peer copied into the build.
 const BUDGETS = {
   "build/index.mjs": 31_000,
-  // 118_200 B measured on 2026-12-25; about 2 % is left, as another zlib packs a little larger.
-  "build/sqlite.mjs": 121_000,
+  // 120_748 B measured on 2026-12-27, with what is used kept by an import's undo and a material that is
+  // gone still read by its recipes; about 1 % is left, as another zlib packs a little larger.
+  "build/sqlite.mjs": 121_900,
   // 117_933 B measured on 2026-12-27, with every dialog waiting for what it is drawn from; about 1 % is
   // left, as another zlib packs a little larger. No dependency is bundled.
   "build/react.mjs": 119_200,

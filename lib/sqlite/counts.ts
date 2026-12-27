@@ -200,14 +200,18 @@ const createCounts = (
       const rows = linesOf(id);
       if (rows.length === 0)
         throw restaurantError("CONFLICT", "Önce en az bir malzeme sayın.");
-      for (const { counted, expected, material_id } of rows)
+      for (const { counted, expected, material_id } of rows) {
+        const material = stockroom.named(material_id);
+        // Its card was deleted while it was counted: there is no stock of it to set.
+        if (material.isGone) continue;
         stockroom.correct({
           source: { type: COUNT_SOURCE, id },
-          material: stockroom.material(material_id),
+          material,
           qty: counted - expected,
           date: clock.today(),
           warehouse: warehouse_id,
         });
+      }
       store.update(id, version, {
         status: "posted",
         posted_at: clock.now(),

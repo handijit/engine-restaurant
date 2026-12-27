@@ -178,6 +178,7 @@ const warehouseRecord = ({
 const materialRecord = ({
   clock,
   data,
+  purchases,
   services: { products, stock },
   stockroom,
 }: RestaurantWorld): RecordService => {
@@ -202,6 +203,7 @@ const materialRecord = ({
       WHERE l.material_id = ?1 AND l.deleted_at IS NULL
       UNION ALL SELECT o.name FROM restaurant_option_recipe_delta d
       JOIN restaurant_option o ON o.id = d.option_id AND o.deleted_at IS NULL
+      JOIN restaurant_option_group g ON g.id = o.group_id AND g.deleted_at IS NULL
       WHERE d.material_id = ?1 AND d.deleted_at IS NULL LIMIT 1`
   );
   const openings = db.prepare(
@@ -211,6 +213,11 @@ const materialRecord = ({
   );
   const useOf = (material: string): string | undefined =>
     (usedIn.get(material) as { name: string } | undefined)?.name;
+  const counted = db.prepare(
+    `SELECT 1 FROM restaurant_count_line l JOIN restaurant_count c ON c.id = l.count_id
+        AND c.status = 'open' AND c.deleted_at IS NULL
+      WHERE l.material_id = ? AND l.deleted_at IS NULL LIMIT 1`
+  );
   const state = (): string => stockStateSql(clock.today());
   const view = tableView(data, {
     table: PRODUCT_MODULE.tables.find(
@@ -394,18 +401,32 @@ const materialRecord = ({
     },
   });
   const { get, list } = view;
+  const refuseUsed = (id: string): void => {
+    const use = useOf(id);
+    if (use !== undefined)
+      throw restaurantError(
+        "CONFLICT",
+        `“${use}” reçetesinde kullanılıyor; önce reçeteden çıkarın ya da kullanımdan kaldırın.`
+      );
+    // What still comes or is still counted is written on the material when that is done.
+    if (purchases.awaits(id))
+      throw restaurantError(
+        "CONFLICT",
+        "Bu malzeme bekleyen bir tedarikçi siparişinde; önce siparişten çıkarın ya da siparişi kapatın."
+      );
+    if (counted.get(id) !== undefined)
+      throw restaurantError(
+        "CONFLICT",
+        "Bu malzeme süren sayımda; önce sayımı bitirin ya da iptal edin."
+      );
+  };
   return {
     list,
     get,
     find: (_field, value) => byName(value),
     save: (save, previous) => card.save(save, previous),
     remove: (item) => {
-      const use = useOf(item.id);
-      if (use !== undefined)
-        throw restaurantError(
-          "CONFLICT",
-          `“${use}” reçetesinde kullanılıyor; önce reçeteden çıkarın ya da kullanımdan kaldırın.`
-        );
+      refuseUsed(item.id);
       card.remove(item);
     },
     restore: (item) => {
@@ -413,6 +434,7 @@ const materialRecord = ({
       return get(item.id) as NonNullable<ReturnType<typeof get>>;
     },
     undoInsert: (item) => {
+      refuseUsed(item.id);
       card.undoInsert(item);
     },
   };

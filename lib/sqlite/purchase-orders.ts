@@ -88,6 +88,8 @@ type PurchaseOrders = {
   }) => { readonly rows: readonly PurchaseOrderRow[]; readonly total: number };
   /** How much of each material is ordered and has not come, in its own unit. */
   readonly onTheWay: () => ReadonlyMap<string, number>;
+  /** Some of a material is still to come, or is on a draft. */
+  readonly awaits: (material: string) => boolean;
   /** Shares what came between the order's lines and what is over them. */
   readonly share: (
     order: string,
@@ -203,6 +205,12 @@ const createPurchaseOrders = (
     return documents.updateDraft(draft.id, draft.version, header).id;
   };
 
+  const naming = db.prepare(
+    `SELECT DISTINCT d.id AS id FROM product_variant v
+      JOIN commercialdocument_line l ON l.item_type = 'product.variant' AND l.item_id = v.id AND l.deleted_at IS NULL
+      JOIN commercialdocument_document d ON d.id = l.document_id AND d.type = '${TYPE}' AND d.deleted_at IS NULL
+      WHERE v.product_id = ?`
+  );
   const firstPack = db.prepare(
     `SELECT name, factor FROM restaurant_material_pack
       WHERE material_id = ? AND deleted_at IS NULL ORDER BY sort LIMIT 1`
@@ -354,6 +362,16 @@ const createPurchaseOrders = (
         })),
       };
     },
+    awaits: (material) =>
+      (naming.all(material) as { id: string }[]).some(({ id }) => {
+        const order = orderOf(id);
+        const waiting = waitingOf(order);
+        return order.lines.some(
+          (line) =>
+            orderedOf(line).material === material &&
+            (waiting.get(line.id) ?? 0) > 0
+        );
+      }),
     onTheWay: () => {
       const coming = new Map<string, number>();
       // A draft counts too: what is written on it is not asked for a second time.

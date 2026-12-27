@@ -243,7 +243,7 @@ const createDishes = ({
       recipes: recipes.of(product).map(({ lines, ...head }) => ({
         ...head,
         lines: lines.map(({ material: one, qty, waste }) => {
-          const material = stockroom.material(one);
+          const material = stockroom.named(one);
           return {
             material: one,
             name: material.name,

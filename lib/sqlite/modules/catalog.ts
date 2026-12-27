@@ -481,6 +481,14 @@ const cardRecord = (
     },
   });
   const { list, get } = view;
+  const refuseUsed = (id: string): void => {
+    const [menu] = menusOf(id);
+    if (menu !== undefined)
+      throw restaurantError(
+        "CONFLICT",
+        `Bu ürün “${menu}” menüsünde; önce menüden çıkarın ya da satışa kapatın.`
+      );
+  };
   return {
     list,
     get,
@@ -488,12 +496,7 @@ const cardRecord = (
     find: (_field, value) => byName(value),
     save: (save, previous) => card.save(save, previous),
     remove: (item) => {
-      const [menu] = menusOf(item.id);
-      if (menu !== undefined)
-        throw restaurantError(
-          "CONFLICT",
-          `Bu ürün “${menu}” menüsünde; önce menüden çıkarın ya da satışa kapatın.`
-        );
+      refuseUsed(item.id);
       card.remove(item);
     },
     restore: (item) => {
@@ -501,6 +504,7 @@ const cardRecord = (
       return get(item.id) as NonNullable<ReturnType<typeof get>>;
     },
     undoInsert: (item) => {
+      refuseUsed(item.id);
       card.undoInsert(item);
     },
   };
