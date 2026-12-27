@@ -9,9 +9,9 @@ const BUDGETS = {
   "build/index.mjs": 31_000,
   // 118_200 B measured on 2026-12-25; about 2 % is left, as another zlib packs a little larger.
   "build/sqlite.mjs": 121_000,
-  // 115_522 B measured on 2026-12-25, with the cells edited in place, the VAT of what is bought, the
-  // fields a place adds to its customers and the merge of two cards; no dependency is bundled.
-  "build/react.mjs": 118_000,
+  // 117_933 B measured on 2026-12-27, with every dialog waiting for what it is drawn from; about 1 % is
+  // left, as another zlib packs a little larger. No dependency is bundled.
+  "build/react.mjs": 119_200,
   "build/testing.mjs": 5_000,
   "build/main.mjs": 3_000,
   "build/preload.mjs": 2_000,
