@@ -271,6 +271,40 @@ const OVER: Readonly<Record<string, (place: Larder, row: AnyRow) => void>> = {
     place.call("inventory.order.give", { order: id, version });
     place.call("inventory.order.cancel", { order: id, reason: "Vazgeçildi" });
   },
+  // One of its two materials came; the other is waited for until the order is closed.
+  "a closed order": (place, row) => {
+    const supplier = place.save<AnyRow>("party.contact", {
+      name: "Toptancı",
+      kind: "supplier",
+    }).id;
+    const other = place.material("Un");
+    const { id: order } = place.call<{ id: string }>("inventory.order.save", {
+      supplier,
+      lines: [row, other].map(({ id }) => ({
+        material: id,
+        qty: KG,
+        unitPrice: 0,
+        vatRate: 100,
+      })),
+    });
+    const { lines, version } = place.call<
+      AnyRow & { readonly lines: readonly { id: string }[] }
+    >("inventory.order.detail", { order });
+    place.call("inventory.order.give", { order, version });
+    place.receive([{ material: other.id, qty: KG, orderLine: lines[1]?.id }], {
+      supplier,
+      order,
+    });
+    const isHeld = () =>
+      expect(removeIn(place, "inventory.material", row.id)).toMatchObject({
+        ok: false,
+      });
+    isHeld();
+    place.call("inventory.order.close", { order });
+    place.call("inventory.order.reopen", { order });
+    isHeld();
+    place.call("inventory.order.close", { order });
+  },
   "a cancelled count": (place, row) => {
     place.call("inventory.count.cancel", count(place, row)[1]);
   },

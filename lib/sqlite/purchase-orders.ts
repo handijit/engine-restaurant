@@ -205,11 +205,16 @@ const createPurchaseOrders = (
     return documents.updateDraft(draft.id, draft.version, header).id;
   };
 
+  // Years of orders name a material: those it came whole of, called off or closed are not opened.
   const naming = db.prepare(
     `SELECT DISTINCT d.id AS id FROM product_variant v
       JOIN commercialdocument_line l ON l.item_type = 'product.variant' AND l.item_id = v.id AND l.deleted_at IS NULL
       JOIN commercialdocument_document d ON d.id = l.document_id AND d.type = '${TYPE}' AND d.deleted_at IS NULL
-      WHERE v.product_id = ?`
+      LEFT JOIN commercialdocument_line_progress p ON p.line_id = l.id
+      WHERE v.product_id = ? AND COALESCE(p.invoiced_quantity, 0) < l.quantity
+        AND NOT EXISTS (SELECT 1 FROM commercialdocument_event e WHERE e.document_id = d.id
+          AND (e.kind = 'cancelled' OR e.kind = 'closed' AND NOT EXISTS (SELECT 1 FROM commercialdocument_event r
+            WHERE r.document_id = d.id AND r.kind = 'reopened')))`
   );
   const firstPack = db.prepare(
     `SELECT name, factor FROM restaurant_material_pack
@@ -365,6 +370,8 @@ const createPurchaseOrders = (
     awaits: (material) =>
       (naming.all(material) as { id: string }[]).some(({ id }) => {
         const order = orderOf(id);
+        // Reopened once, and closed again since.
+        if (statusOf(order) === "closed") return false;
         const waiting = waitingOf(order);
         return order.lines.some(
           (line) =>
