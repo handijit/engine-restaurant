@@ -206,9 +206,10 @@ const createPurchaseOrders = (
   };
 
   // Years of orders name a material: those it came whole of, called off or closed are not opened.
+  // CROSS JOIN starts at the material; SQLite else goes through the lines of every paper.
   const naming = db.prepare(
     `SELECT DISTINCT d.id AS id FROM product_variant v
-      JOIN commercialdocument_line l ON l.item_type = 'product.variant' AND l.item_id = v.id AND l.deleted_at IS NULL
+      CROSS JOIN commercialdocument_line l ON l.item_type = 'product.variant' AND l.item_id = v.id AND l.deleted_at IS NULL
       JOIN commercialdocument_document d ON d.id = l.document_id AND d.type = '${TYPE}' AND d.deleted_at IS NULL
       LEFT JOIN commercialdocument_line_progress p ON p.line_id = l.id
       WHERE v.product_id = ? AND COALESCE(p.invoiced_quantity, 0) < l.quantity

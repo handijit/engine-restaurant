@@ -1,7 +1,9 @@
 // An import taken back after its records were used: what orders, recipes and papers name stays, by
 // the check "Sil" makes, and what nothing uses goes.
+import { StatementSync } from "node:sqlite";
+
 import { ALL_RECORDS } from "@handijitcom/engine-restaurant";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 
 import { KG, larder } from "./support/larder";
 import type { Larder } from "./support/larder";
@@ -392,4 +394,76 @@ it("sells and lists a dish whose material was already taken back", () => {
       lines: [{ material: added.id, qty: KG, unitPrice: 0, vatRate: 100 }],
     })
   ).toBe("Malzeme bulunamadı.");
+});
+
+/** Every query answered while `work` runs. */
+const askedDuring = (work: () => void): ReadonlySet<string> => {
+  const asked = new Set<string>();
+  const { all, get } = StatementSync.prototype;
+  const stop = (): void => {
+    Object.assign(StatementSync.prototype, { all, get });
+  };
+  onTestFinished(stop);
+  const watched = (answer: (...params: never[]) => unknown) =>
+    function (this: StatementSync, ...params: never[]): unknown {
+      asked.add(this.sourceSQL);
+      return answer.apply(this, params);
+    };
+  Object.assign(StatementSync.prototype, {
+    all: watched(all as never),
+    get: watched(get as never),
+  });
+  work();
+  stop();
+  return asked;
+};
+
+it("asks what uses a record by an index, however many papers there are", () => {
+  const place = larder();
+  const taken = {
+    "catalog.group": { id: place.group("Boş") },
+    "catalog.product": place.product("Simit", 10 * TL),
+    "inventory.material": place.material("Biber"),
+    "floor.table": place.table("Masa 9"),
+    "staff.employee": place.courier("Can"),
+    "party.contact": place.customer("Aylin Doğru"),
+  };
+  // What its page has read is not the check's.
+  const rows = Object.entries(taken).map(([channel, { id }]) => ({
+    channel,
+    id,
+    version: place.rows(channel).find((row) => row.id === id)?.version,
+  }));
+  const asked = askedDuring(() => {
+    for (const { channel, ...row } of rows)
+      expect(place.answer(`${channel}:remove`, row)).toMatchObject({
+        ok: true,
+      });
+  });
+  const { db } = place.engine().data;
+  // A search by a kind alone goes through every paper there is, as a scan does.
+  const whole = /^SCAN |^SEARCH .*\((?:item_type|kind|status|type)=\?\)$/u;
+  const read = [...asked].flatMap((sql) =>
+    (
+      db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]
+    ).flatMap(({ detail }) =>
+      whole.test(detail) ? [detail.split(" USING")[0]] : []
+    )
+  );
+  expect(asked.size).toBeGreaterThan(20);
+  // Not a table that grows with the papers: a value given, the group's own ancestors, the last line of
+  // the journal, the one count and the one day under way, the card itself, a text index asked by its
+  // row and the ties between people.
+  expect([...new Set(read)].toSorted()).toEqual([
+    "SCAN (subquery-1)",
+    "SCAN CONSTANT ROW",
+    "SCAN c",
+    "SCAN data_journal",
+    "SCAN json_each VIRTUAL TABLE INDEX 1:",
+    "SCAN party_contact_link",
+    "SCAN product_product_fts VIRTUAL TABLE INDEX 0:=",
+    "SCAN sqlite_schema",
+    "SCAN up",
+    "SEARCH restaurant_business_day",
+  ]);
 });

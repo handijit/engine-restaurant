@@ -214,9 +214,9 @@ const materialRecord = ({
   const useOf = (material: string): string | undefined =>
     (usedIn.get(material) as { name: string } | undefined)?.name;
   const counted = db.prepare(
-    `SELECT 1 FROM restaurant_count_line l JOIN restaurant_count c ON c.id = l.count_id
-        AND c.status = 'open' AND c.deleted_at IS NULL
-      WHERE l.material_id = ? AND l.deleted_at IS NULL LIMIT 1`
+    `SELECT 1 FROM restaurant_count c CROSS JOIN restaurant_count_line l
+        ON l.count_id = c.id AND l.material_id = ? AND l.deleted_at IS NULL
+      WHERE c.status = 'open' AND c.deleted_at IS NULL LIMIT 1`
   );
   const state = (): string => stockStateSql(clock.today());
   const view = tableView(data, {

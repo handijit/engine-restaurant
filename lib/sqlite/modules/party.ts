@@ -47,17 +47,17 @@ const PAPERS: readonly Paper[] = [
   {
     name: DEBT,
     sql: `SELECT 1 FROM party_movement m JOIN party_account a ON a.id = m.account_id
-      WHERE a.contact_id = ?`,
+      WHERE a.contact_id = ? AND a.deleted_at IS NULL`,
   },
   {
     name: "fatura",
     sql: `SELECT 1 FROM commercialdocument_document d JOIN party_account a ON a.id = d.account_id
-      WHERE a.contact_id = ? AND d.deleted_at IS NULL AND d.type <> 'purchase_order'`,
+      WHERE a.contact_id = ? AND a.deleted_at IS NULL AND d.deleted_at IS NULL AND d.type <> 'purchase_order'`,
   },
   {
     name: "tedarikçi siparişi",
     sql: `SELECT 1 FROM commercialdocument_document d JOIN party_account a ON a.id = d.account_id
-      WHERE a.contact_id = ? AND d.deleted_at IS NULL`,
+      WHERE a.contact_id = ? AND a.deleted_at IS NULL AND d.deleted_at IS NULL`,
   },
   {
     name: "sipariş",
@@ -88,12 +88,12 @@ const MOVED = [
   {
     label: "Borç hareketi",
     sql: `SELECT COUNT(*) AS count FROM party_movement m JOIN party_account a ON a.id = m.account_id
-      WHERE a.contact_id = ?`,
+      WHERE a.contact_id = ? AND a.deleted_at IS NULL`,
   },
   {
     label: "Fatura ve tedarikçi siparişi",
     sql: `SELECT COUNT(*) AS count FROM commercialdocument_document d JOIN party_account a ON a.id = d.account_id
-      WHERE a.contact_id = ? AND d.deleted_at IS NULL`,
+      WHERE a.contact_id = ? AND a.deleted_at IS NULL AND d.deleted_at IS NULL`,
   },
   {
     label: "Adres",
