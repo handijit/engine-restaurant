@@ -821,7 +821,7 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
               isWrite: true,
               isNew: true,
               onClick: () =>
-                // Until the depots are known, which one is counted is not guessed.
+                // The depot is not guessed while they are read.
                 places.length === 1 ? count(null) : setAsking(true),
             }}
             panel={<Counts />}

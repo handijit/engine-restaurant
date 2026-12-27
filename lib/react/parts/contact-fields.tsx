@@ -94,13 +94,13 @@ const AnswersDialog = ({
       isDirty={values !== first}
       onClose={onClose}
       onSubmit={async () => {
-        // Only what was changed here: another window may have answered the rest meanwhile.
+        // Only what was changed: another window may have answered the rest.
         await call("party.fields.write", {
           contact,
           values: Object.fromEntries(
-            fields.flatMap(({ key }) =>
-              values[key] === first[key] ? [] : [[key, values[key] ?? null]]
-            )
+            fields
+              .filter(({ key }) => values[key] !== first[key])
+              .map(({ key }) => [key, values[key] ?? null])
           ),
         });
         onSaved();
@@ -147,7 +147,6 @@ const ContactAnswers = ({
           size={UISize.SMALL}
           variant={UIVariant.GHOST}
           aria-label="Düzenle: Ek bilgiler"
-          // It opens with this card's answers as they are now.
           isLoading={isLoading}
           onClick={() => setEditing(true)}
         >

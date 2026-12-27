@@ -2,11 +2,20 @@ import { ProgramRefusalError } from "@handijitcom/app-kit";
 import { sayError } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import type { FormRead } from "@handijitcom/app-kit/react";
-import { FormGrid } from "@handijitcom/ui";
+import { FormGrid, toast } from "@handijitcom/ui";
 import type { ReactElement, ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Problems = Readonly<Record<string, string>>;
+
+/** Closes a dialog that is nothing without what could not be read, and says why. */
+const useClosedOn = (error: string | null, onClose: () => void): void =>
+  useEffect(() => {
+    if (error === null) return;
+    // Closed first: the next press opens it anew.
+    onClose();
+    toast.error(error);
+  }, [error, onClose]);
 
 /** A short action's form: its fields, and the engine's refusals under them. */
 const ActionDialog = ({
@@ -84,4 +93,4 @@ const ActionDialog = ({
   );
 };
 
-export { ActionDialog };
+export { ActionDialog, useClosedOn };

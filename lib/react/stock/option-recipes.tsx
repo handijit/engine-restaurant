@@ -2,19 +2,11 @@ import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import type { OptionRecipe } from "@handijitcom/engine-restaurant";
 import { ChipGroup, Field, FormGridItem, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { ActionDialog } from "../action-dialog";
+import { ActionDialog, useClosedOn } from "../action-dialog";
 import { missingOf, RecipeLinesField } from "./recipe-lines";
 import type { DraftLine } from "./recipe-lines";
-
-const asked = ({
-  material,
-  qty,
-}: Pick<DraftLine, "material" | "qty">): object => ({
-  material,
-  qty,
-});
 
 /** What each option of a group adds to a dish's recipe, or leaves out of it. */
 const OptionRecipesDialog = ({
@@ -35,12 +27,7 @@ const OptionRecipesDialog = ({
   >({});
   const options = load.data ?? [];
   const current = options.find((option) => option.id === chosen) ?? options[0];
-  // Nothing to fill in without the options: it says why and closes.
-  useEffect(() => {
-    if (load.error === null) return;
-    toast.error(load.error);
-    onClose();
-  }, [load.error, onClose]);
+  useClosedOn(load.error, onClose);
   if (current === undefined) return null;
   return (
     <ActionDialog
@@ -61,12 +48,10 @@ const OptionRecipesDialog = ({
         for (const [option, lines] of Object.entries(drafts)) {
           await call("recipes.option.save", {
             option,
-            lines: lines.map(asked),
-            before: options
-              .find(({ id: one }) => one === option)
-              ?.lines.map(asked),
+            lines,
+            before: options.find(({ id: one }) => one === option)?.lines,
           });
-          // One that is refused after it leaves this one written: it is not asked for again.
+          // Written: not asked again when a later one is refused.
           setDrafts((kept) =>
             Object.fromEntries(
               Object.entries(kept).filter(([one]) => one !== option)

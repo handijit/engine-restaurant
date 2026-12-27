@@ -25,6 +25,7 @@ import { NO_REASON, ReasonFields, reasonOf } from "../parts/reason-fields";
 
 type Address = {
   readonly id: string;
+  readonly contact: string;
   readonly label: string;
   readonly neighborhood: string | null;
   readonly address: string;
@@ -77,7 +78,6 @@ const NOTHING_CHOSEN: Omit<Kept, "contact"> = {
   chosen: {},
   reason: NO_REASON,
 };
-const NO_ADDRESSES: readonly Address[] = [];
 
 /** What is asked of an address; whose it is is known. */
 const ADDRESS_FIELDS = [
@@ -106,36 +106,28 @@ const useDestination = (
     setKept({ chosen, reason, ...values, contact });
   const [isAdding, setAdding] = useState(false);
   const addresses = useLoad(
-    async () => ({
-      contact,
-      rows:
-        contact === null
-          ? []
-          : await readAll<Address>(call, "party.address:list", {
-              filters: { contact: [contact] },
-            }),
-    }),
+    async () =>
+      contact === null
+        ? []
+        : readAll<Address>(call, "party.address:list", {
+            filters: { contact: [contact] },
+          }),
     [contact]
   );
   const zones = useLoad(() => readAll<Zone>(call, "delivery.zone:list"), []);
-  // Until this customer's own addresses are read, those of the one before are nobody's.
-  const rows =
-    addresses.data?.contact === contact ? addresses.data.rows : NO_ADDRESSES;
+  const rows = (addresses.data ?? []).filter((row) => row.contact === contact);
   const known = rows.some(({ id }) => id === chosen.address)
     ? chosen.address
     : undefined;
   const address = known ?? current?.address ?? rows[0]?.id ?? null;
   const zoneOf = useLoad(
-    async () =>
+    () =>
       address === null
-        ? null
-        : {
-            address,
-            ...(await call<Found>("delivery.zone.of", { address })),
-          },
+        ? Promise.resolve(null)
+        : call<Found>("delivery.zone.of", { address }),
     [address]
   );
-  const found = zoneOf.data?.address === address ? zoneOf.data : null;
+  const found = zoneOf.isLoading ? null : zoneOf.data;
   const isMoved =
     current === undefined ||
     chosen.zone !== undefined ||

@@ -7,11 +7,11 @@ import {
   DateField,
   Field,
   FormGridItem,
-  toast,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
+import { useClosedOn } from "../action-dialog";
 import { PersonField } from "./picker";
 import { NO_REASON, ReasonFields, reasonOf } from "./reason-fields";
 
@@ -29,18 +29,10 @@ const useTenders = (): {
   return { tenders: load.data ?? [], read: load };
 };
 
-/** The ways to pay, for a dialog that is nothing without them: when they cannot be read it says why and closes. */
+/** The ways to pay, for a dialog that is nothing without them. */
 const useTendersOr = (onClose: () => void): readonly TenderChoice[] => {
-  const {
-    read: { error },
-    tenders,
-  } = useTenders();
-  useEffect(() => {
-    if (error === null) return;
-    // Closed first: a press that follows the message opens it anew.
-    onClose();
-    toast.error(error);
-  }, [error, onClose]);
+  const { read, tenders } = useTenders();
+  useClosedOn(read.error, onClose);
   return tenders;
 };
 

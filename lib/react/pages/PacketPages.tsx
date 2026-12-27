@@ -89,7 +89,7 @@ const LastOrderNote = ({
     () => call<LastOrder | null>("orders.last", { contact }),
     [contact]
   );
-  // Another customer's last order is not shown while this one's is read.
+  // Never another customer's.
   return isLoading || last === null ? null : (
     <FormGridItem span={12}>
       <Alert
