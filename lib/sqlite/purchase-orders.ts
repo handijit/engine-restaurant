@@ -377,7 +377,7 @@ const createPurchaseOrders = (
         return order.lines.some(
           (line) =>
             orderedOf(line).material === material &&
-            (waiting.get(line.id) ?? 0) > 0
+            (waiting.get(line.id) as number) > 0
         );
       }),
     onTheWay: () => {
