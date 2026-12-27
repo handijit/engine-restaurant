@@ -1,3 +1,4 @@
+import type { FormRead } from "@handijitcom/app-kit/react";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import { Field, FormGridItem, Select } from "@handijitcom/ui";
 import type { ReactElement } from "react";
@@ -9,18 +10,21 @@ import { SmallList } from "../parts/small-list";
 type Place = { readonly id: string; readonly name: string };
 
 /** The depots in use; one is never asked for. */
-const usePlaces = (): readonly Place[] => {
+const usePlaces = (): {
+  readonly places: readonly Place[];
+  /** What a form drawn from them waits for. */
+  readonly read: FormRead;
+} => {
   const { call } = useEngine();
-  return (
-    useLoad(
-      () =>
-        call<Page<Place>>("inventory.warehouse:list", {
-          filters: { active: true },
-          limit: 100,
-        }),
-      []
-    ).data?.rows ?? []
+  const load = useLoad(
+    () =>
+      call<Page<Place>>("inventory.warehouse:list", {
+        filters: { active: true },
+        limit: 100,
+      }),
+    []
   );
+  return { places: load.data?.rows ?? [], read: load };
 };
 
 /** Which depot, where there is more than one. */

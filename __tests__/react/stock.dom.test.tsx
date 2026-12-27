@@ -181,6 +181,32 @@ it("counts what is on the shelf and says what is to be bought", async () => {
   await screen.findByText("Vazgeçildi");
 });
 
+it("asks which depot is counted, though they are still being read", async () => {
+  const place = larder();
+  place.material("Bulgur");
+  place.save("inventory.warehouse", { name: "Soğuk oda" });
+  let isHeld = true;
+  let letGo = (): void => undefined;
+  await openProgram("Stok", {
+    venue: place,
+    until: (channel) =>
+      isHeld && channel === "inventory.warehouse:list"
+        ? new Promise((resolve) => {
+            letGo = resolve;
+          })
+        : undefined,
+  });
+  await tab(/^Sayım/);
+  await click("Sayım başlat");
+  const dialog = within(await screen.findByRole("dialog"));
+  isHeld = false;
+  letGo();
+  await dialog.findByRole("combobox", { name: /^Sayılacak depo/ });
+  await choose(/^Sayılacak depo/, "Soğuk oda");
+  await submit("Sayımı başlat");
+  await screen.findByRole("heading", { name: /^Soğuk oda/ });
+});
+
 it("starts a count with Ctrl+N, though the button is not called new", async () => {
   const place = larder();
   place.material("Bulgur");

@@ -85,11 +85,12 @@ const LastOrderNote = ({
   readonly onRepeat: () => Promise<void>;
 }): ReactElement | null => {
   const { call } = useEngine();
-  const { data: last } = useLoad(
+  const { data: last, isLoading } = useLoad(
     () => call<LastOrder | null>("orders.last", { contact }),
     [contact]
   );
-  return last === null ? null : (
+  // Another customer's last order is not shown while this one's is read.
+  return isLoading || last === null ? null : (
     <FormGridItem span={12}>
       <Alert
         tone="info"

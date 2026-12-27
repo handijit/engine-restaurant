@@ -21,7 +21,7 @@ import { useState } from "react";
 import { Stepper } from "../parts/stepper";
 import { ActionDialog } from "../action-dialog";
 import { moneyText } from "../kit";
-import { DEBT_FIELDS, useDebt, useTenders } from "../parts/tender";
+import { DEBT_FIELDS, useDebt, useTendersOr } from "../parts/tender";
 
 type Split = "amount" | "people" | "items";
 type Line = PaymentRow<string>;
@@ -342,7 +342,7 @@ const PayForm = ({
 const PayDialog = (
   props: Omit<Parameters<typeof PayForm>[0], "tenders">
 ): ReactElement | null => {
-  const { tenders } = useTenders();
+  const tenders = useTendersOr(props.onClose);
   return tenders.length === 0 ? null : <PayForm {...props} tenders={tenders} />;
 };
 

@@ -10,6 +10,7 @@ import {
   TableCard,
   WriteButton,
 } from "@handijitcom/app-kit/react";
+import type { FormRead } from "@handijitcom/app-kit/react";
 import { TIP_RULES } from "@handijitcom/engine-restaurant";
 import type { TipRule, TipState } from "@handijitcom/engine-restaurant";
 import {
@@ -42,15 +43,19 @@ const minutesOf = (hours: number): number => Math.round((hours * 60) / 100);
 const ShareDialog = ({
   onClose,
   onDone,
+  read,
   state: { staff, waiting },
 }: {
+  /** The tips are read again after each share. */
+  readonly read: FormRead;
   readonly state: TipState;
   readonly onClose: () => void;
   readonly onDone: () => void;
 }): ReactElement => {
   const { call } = useEngine();
   const [rule, setRule] = useState<TipRule>("equal");
-  const [amount, setAmount] = useState<number | null>(waiting);
+  const [typed, setAmount] = useState<number | null>();
+  const amount = typed === undefined ? waiting : typed;
   const [people, setPeople] = useState<ReadonlySet<string>>(
     () => new Set(staff.map(({ id }) => id))
   );
@@ -63,6 +68,7 @@ const ShareDialog = ({
       title="Bahşişi dağıt"
       description={`Dağıtılacak bahşiş ${moneyText(waiting)}. Herkesin payı kasadan nakit verilir.`}
       submitLabel="Dağıt"
+      reads={[read]}
       isDirty={
         rule !== "equal" || amount !== waiting || people.size !== staff.length
       }
@@ -261,6 +267,7 @@ const TipsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
       {isSharing && state !== null && (
         <ShareDialog
           state={state}
+          read={load}
           onClose={() => setSharing(false)}
           onDone={load.reload}
         />

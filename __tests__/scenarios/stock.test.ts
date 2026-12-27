@@ -127,6 +127,27 @@ describe("a dish that is sent", () => {
       { lines: [{ name: "Vanilya şurubu" }] },
       {},
     ]);
+    // Another window changed them after this one was opened: neither change is lost unseen.
+    const said = (qty: number) => [{ material: syrup.id, qty }];
+    expect(
+      place.refused("recipes.option.save", {
+        option: sweet,
+        lines: said(300),
+        before: said(100),
+      })
+    ).toMatch(/başka bir pencerede değişti/);
+    expect(
+      place.refused("recipes.option.save", {
+        option: sweet,
+        lines: said(300),
+        before: [],
+      })
+    ).toMatch(/başka bir pencerede değişti/);
+    place.call("recipes.option.save", {
+      option: sweet,
+      lines: said(200),
+      before: said(200),
+    });
     const [small, large] = place.dish(latte).portions.map(({ id }) => id);
     const { id } = place.order({
       product: latte.id,

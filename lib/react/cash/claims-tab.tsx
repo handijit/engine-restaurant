@@ -6,6 +6,7 @@ import {
   TableCard,
   WriteButton,
 } from "@handijitcom/app-kit/react";
+import type { FormRead } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import type { ClaimAccount } from "@handijitcom/engine-restaurant";
 import {
@@ -36,7 +37,10 @@ const SettleDialog = ({
   claim: { account, name, rows },
   onClose,
   onDone,
+  read,
 }: {
+  /** The claims are read again after each one that was paid. */
+  readonly read: FormRead;
   readonly claim: ClaimAccount;
   readonly onClose: () => void;
   readonly onDone: () => void;
@@ -55,6 +59,7 @@ const SettleDialog = ({
       description="Yatan günleri işaretli bırakın. Kesilen komisyonu dekonttaki gibi yazın."
       size="standard"
       submitLabel="Bankaya yaz"
+      reads={[read]}
       isDirty={left.size > 0 || kept !== null}
       fields={["commission", "date"]}
       missing={paid.length === 0 ? "Yatan günü seçin." : undefined}
@@ -218,6 +223,7 @@ const ClaimsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
       {settling !== null && (
         <SettleDialog
           claim={settling}
+          read={load}
           onClose={() => setSettling(null)}
           onDone={load.reload}
         />

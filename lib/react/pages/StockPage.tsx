@@ -13,6 +13,7 @@ import {
   WriteFormDialog,
   WriteButton,
 } from "@handijitcom/app-kit/react";
+import type { FormRead } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import {
   COUNT_STATUSES,
@@ -733,17 +734,22 @@ const CountDialog = ({
   onClose,
   onStart,
   places,
+  read,
 }: {
   readonly places: readonly Place[];
+  /** The depots may still be on their way. */
+  readonly read: FormRead;
   readonly onStart: (warehouse: string | null) => void;
   readonly onClose: () => void;
 }): ReactElement => {
-  const [place, setPlace] = useState(places[0]?.id ?? null);
+  const [chosen, setPlace] = useState<string | null>(null);
+  const place = chosen ?? places[0]?.id ?? null;
   return (
     <WriteFormDialog
       isOpen
       title="Sayım başlat"
       submitLabel="Sayımı başlat"
+      reads={[read]}
       onClose={onClose}
       onSubmit={() => {
         onClose();
@@ -767,7 +773,7 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
   const { run } = useRun();
-  const places = usePlaces();
+  const { places, read } = usePlaces();
   const [isAsking, setAsking] = useState(false);
   const states = useLoad(() => call<States>("inventory.states"), [tab]);
   const low =
@@ -815,13 +821,15 @@ const StockPage: FC<{ readonly tab?: StockTab }> = ({ tab = "materials" }) => {
               isWrite: true,
               isNew: true,
               onClick: () =>
-                places.length > 1 ? setAsking(true) : count(null),
+                // Until the depots are known, which one is counted is not guessed.
+                places.length === 1 ? count(null) : setAsking(true),
             }}
             panel={<Counts />}
           />
           {isAsking && (
             <CountDialog
               places={places}
+              read={read}
               onClose={() => setAsking(false)}
               onStart={(warehouse) => void count(warehouse)}
             />

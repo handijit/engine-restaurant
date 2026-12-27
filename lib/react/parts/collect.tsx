@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 
 import { useDrawer, usePrintPaper } from "../devices";
 import { moneyText } from "../kit";
-import { useTenders } from "./tender";
+import { useTendersOr } from "./tender";
 
 /** Tahsil et: the oldest debt closes first; a part may be paid. */
 const CollectFor = ({
@@ -24,7 +24,7 @@ const CollectFor = ({
   const { call } = useEngine();
   const printPaper = usePrintPaper();
   const openDrawer = useDrawer();
-  const { tenders } = useTenders();
+  const tenders = useTendersOr(onClose);
   const ways = tenders.filter(({ kind }) => kind !== "credit");
   if (ways.length === 0) return null;
   return (

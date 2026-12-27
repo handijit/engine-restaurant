@@ -26,7 +26,7 @@ const RefundDialog = ({
 }): ReactElement => {
   const { call } = useEngine();
   const openDrawer = useDrawer();
-  const { tenders } = useTenders();
+  const { read, tenders } = useTenders();
   const ways = tenders.filter(({ kind }) => kind !== "credit");
   const lines = order.lines.filter(({ id }) => (returnable[id] ?? 0) > 0);
   const [counts, setCounts] = useState<Readonly<Record<string, number>>>({});
@@ -51,6 +51,7 @@ const RefundDialog = ({
       title={`İade et · ${order.name}`}
       description="İade bugüne yazılır; satışın yapıldığı günün kaydı ve belgesi değişmez."
       submitLabel="İade et"
+      reads={[read]}
       isDirty={back.length > 0 || given !== NO_REASON}
       fields={["reasonId", "tender", "lines"]}
       missing={back.length === 0 ? "İade edilecek ürünü seçin." : undefined}
@@ -138,7 +139,7 @@ const CorrectDialog = ({
   readonly onDone: () => void;
 }): ReactElement => {
   const { call } = useEngine();
-  const { tenders } = useTenders();
+  const { read, tenders } = useTenders();
   const [tender, setTender] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const debt = useDebt(contactId);
@@ -148,6 +149,7 @@ const CorrectDialog = ({
       title="Ödeme türünü düzelt"
       description={`${payment.tender}, ${moneyText(payment.amount + payment.tip)}`}
       submitLabel="Düzelt"
+      reads={[read]}
       isDirty={tender !== null || reason !== ""}
       fields={["tender", "reason", ...DEBT_FIELDS]}
       missing={tender === null ? "Doğru ödeme türünü seçin." : undefined}

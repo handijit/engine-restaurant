@@ -332,3 +332,51 @@ it("says on Bugün which packets are late, the one promised first before the oth
     expect.stringContaining("söz verilen 12:40"),
   ]);
 });
+
+it("starts another customer's destination over, whatever was chosen for the one before", async () => {
+  const place = shop();
+  place.product("Pide", 250 * TL);
+  place.zone("Merkez", ["Moda"], { fee: 20 * TL, eta_min: 40 });
+  place.zone("Uzak", ["Fikirtepe"], { fee: 90 * TL, eta_min: 75 });
+  const near = place.customer("Zeki Ak", "0532 999 88 77");
+  const far = place.customer("Ayla Er", "0532 111 22 33");
+  place.address(near.id);
+  place.address(far.id, "Fikirtepe");
+  let isHeld = false;
+  let letGo = (): void => undefined;
+  const until = (channel: string): Promise<void> | undefined =>
+    isHeld && channel === "party.address:list"
+      ? new Promise((resolve) => {
+          letGo = resolve;
+        })
+      : undefined;
+  await openProgram("Paket servis", { venue: place, until });
+  await click("Yeni paket sipariş");
+  await choose(/^Müşteri/, "Zeki Ak");
+  await screen.findByRole("combobox", { name: /^Teslimat bölgesi/ });
+  await choose(/^Teslimat bölgesi/, "Uzak");
+  await fill(/^Teslimat ücreti/, "5");
+  await fill(/^Kaç dakikada/, "15");
+
+  isHeld = true;
+  await choose(/^Müşteri/, "Ayla Er");
+  // Until the new customer's addresses are read, the old one's is not theirs.
+  expect(screen.queryByText(/Moda/)).toBeNull();
+  isHeld = false;
+  letGo();
+  await waitFor(() =>
+    expect(
+      screen.getByRole<HTMLInputElement>("textbox", {
+        name: /^Teslimat ücreti/,
+      }).value
+    ).toMatch(/^90,00/)
+  );
+  await click(/^Pide/);
+  await screen.findByText("Mutfağa gönder");
+  const [packet] = packets(place) as [DeliveryView];
+  expect(packet).toMatchObject({ contact: "Ayla Er", total: 340 * TL });
+  expect(place.delivery(packet.orderId)).toMatchObject({
+    addressId: expect.any(String) as string,
+    zone: "Uzak",
+  });
+});

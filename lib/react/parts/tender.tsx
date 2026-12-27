@@ -1,3 +1,4 @@
+import type { FormRead } from "@handijitcom/app-kit/react";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import type { TenderChoice } from "@handijitcom/engine-restaurant";
 import {
@@ -6,9 +7,10 @@ import {
   DateField,
   Field,
   FormGridItem,
+  toast,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { PersonField } from "./picker";
 import { NO_REASON, ReasonFields, reasonOf } from "./reason-fields";
@@ -16,14 +18,30 @@ import { NO_REASON, ReasonFields, reasonOf } from "./reason-fields";
 /** The ways to pay, in the order the place keeps them. */
 const useTenders = (): {
   readonly tenders: readonly TenderChoice[];
-  readonly error: string | null;
+  /** What a form drawn from them waits for. */
+  readonly read: FormRead;
 } => {
   const { call } = useEngine();
   const load = useLoad(
     () => call<readonly TenderChoice[]>("treasury.tenders"),
     []
   );
-  return { tenders: load.data ?? [], error: load.error };
+  return { tenders: load.data ?? [], read: load };
+};
+
+/** The ways to pay, for a dialog that is nothing without them: when they cannot be read it says why and closes. */
+const useTendersOr = (onClose: () => void): readonly TenderChoice[] => {
+  const {
+    read: { error },
+    tenders,
+  } = useTenders();
+  useEffect(() => {
+    if (error === null) return;
+    // Closed first: a press that follows the message opens it anew.
+    onClose();
+    toast.error(error);
+  }, [error, onClose]);
+  return tenders;
 };
 
 /** One way to pay out of some. */
@@ -139,4 +157,4 @@ const useDebt = (first: string | null): Debt => {
   };
 };
 
-export { DEBT_FIELDS, TenderField, useDebt, useTenders };
+export { DEBT_FIELDS, TenderField, useDebt, useTenders, useTendersOr };

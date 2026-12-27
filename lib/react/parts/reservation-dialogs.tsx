@@ -133,6 +133,7 @@ const BookDialog = ({
         reservation === undefined ? "Yeni rezervasyon" : "Rezervasyonu düzenle"
       }
       submitLabel="Kaydet"
+      reads={[usual]}
       fields={["contactId", "startsAt", "tables", "guests", "minutes"]}
       isDirty={form !== first}
       missing={

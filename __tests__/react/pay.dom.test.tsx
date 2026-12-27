@@ -351,3 +351,24 @@ it("makes two cards one and takes it back from the menu of the one that stayed",
   );
   expect(venue.rows("party.contact")).toHaveLength(2);
 });
+
+it("says why the payment does not open when the ways to pay cannot be read", async () => {
+  const venue = openVenue();
+  venue.table("Masa 1");
+  venue.product("Kebap", 40_000);
+  let isBroken = true;
+  await openProgram("Masalar", {
+    venue,
+    until: (channel) =>
+      isBroken && channel === "treasury.tenders"
+        ? Promise.reject(new Error("no answer"))
+        : undefined,
+  });
+  await click(/^Masa 1/);
+  await click(/^Kebap/);
+  await click("Ödeme al");
+  await screen.findByText("Bilgiler okunamadı. Yeniden deneyin.");
+  isBroken = false;
+  await click("Ödeme al");
+  await inDialog();
+});

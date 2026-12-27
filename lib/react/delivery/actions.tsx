@@ -92,6 +92,7 @@ const OutDialog = ({
       title="Kuryeye ver"
       description={`Sipariş ${String(packet.no)}, ${packet.contact}`}
       submitLabel="Kuryeye ver"
+      reads={[load]}
       isDirty={chosen !== null || others.length > 0}
       missing={courier === null ? "Kuryeyi seçin." : undefined}
       onClose={onClose}
@@ -213,6 +214,7 @@ const EditDialog = ({
       title="Teslimat bilgileri"
       description={`Sipariş ${String(order.no)}, ${delivery.contact}`}
       submitLabel="Kaydet"
+      reads={destination.reads}
       fields={["address", "zone", "fee", "minutes", "reason"]}
       isDirty={destination.isDirty}
       onClose={onClose}

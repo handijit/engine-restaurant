@@ -39,6 +39,7 @@ type ContactFields = {
   readonly archive: (id: string, version: number) => void;
   readonly restore: (id: string, version: number) => void;
   readonly of: (contact: string) => CustomFieldValues;
+  /** Writes the answers given; those left out stay as they are. */
   readonly write: (
     contact: string,
     values: Readonly<Record<string, unknown>>
@@ -93,8 +94,10 @@ const createContactFields = (data: DataContext): ContactFields => {
     },
     of,
     write: (contact, values) => {
-      const checked = validateCustomValues(list(), values, {
-        previous: of(contact),
+      const previous = of(contact);
+      const all = { ...previous, ...values };
+      const checked = validateCustomValues(list(), all, {
+        previous,
         isTaken: (field, value) =>
           customValueTaken(data.db, {
             table: PROFILES,

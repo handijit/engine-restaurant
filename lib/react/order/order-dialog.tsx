@@ -65,6 +65,7 @@ const OrderDialog = ({
       title={`${term("order")} bilgileri`}
       description={order.name}
       submitLabel="Kaydet"
+      reads={[people]}
       isDirty={
         form.guests !== first.guests ||
         form.waiterId !== first.waiterId ||

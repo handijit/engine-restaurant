@@ -4,6 +4,25 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.6] - 2026-12-27
+
+### Fixed
+
+- Nothing is saved from what is still on its way: every dialog waits for what it is drawn from and says "Bilgiler
+  okunuyor."; what could not be read is said there with "Yeniden dene" (app-kit 8.27).
+- "Yeni paket sipariş": another customer chosen starts their own address, zone, fee and minutes; those chosen for the
+  customer before stayed, and the customer's last order was shown until the new one was read.
+- "Ek bilgiler" writes only the answers changed in it; a box answered meanwhile in another window was written over.
+- "Seçeneklerin malzemesi": an option saved before another was refused is not written a second time, and one changed
+  meanwhile in another window is refused with its reason instead of being written over.
+- "Sayım başlat" asks which depot also while the depots are being read; it started the main depot's count.
+- "Ödeme al" and "Tahsil et" say why they do not open when the ways to pay cannot be read.
+
+### Changed
+
+- `recipes.option.save` takes `before`, the lines the dialog was opened with.
+- Needs app-kit 8.27, config 1.10, data 2.20, domain-treasury 3.18.3 and domain-employee 1.8.1 (its migration step 5).
+
 ## [1.0.5] - 2026-12-27
 
 ### Fixed

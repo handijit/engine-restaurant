@@ -167,6 +167,7 @@ const MoveDialog = ({
       title={texts.title}
       description={order.name}
       submitLabel={texts.submit}
+      reads={[places]}
       isDirty={target !== null}
       missing={
         places.data !== null && options.length === 0

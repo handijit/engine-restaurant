@@ -1,6 +1,7 @@
 import { ProgramRefusalError } from "@handijitcom/app-kit";
 import { sayError } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import type { FormRead } from "@handijitcom/app-kit/react";
 import { FormGrid } from "@handijitcom/ui";
 import type { ReactElement, ReactNode } from "react";
 import { useState } from "react";
@@ -16,6 +17,7 @@ const ActionDialog = ({
   missing,
   onClose,
   onSubmit,
+  reads = [],
   size = "compact",
   submitLabel,
   title,
@@ -25,6 +27,8 @@ const ActionDialog = ({
   readonly description?: string;
   readonly submitLabel: string;
   readonly isDirty: boolean;
+  /** What the dialog is drawn from: nothing is written until all of it has arrived. */
+  readonly reads?: readonly FormRead[];
   /** What must be written before it can be done. */
   readonly missing?: string | undefined;
   /** Writes; a refusal is said under its field, or at the foot when it has none here. */
@@ -70,6 +74,7 @@ const ActionDialog = ({
       isDirty={isDirty}
       isSubmitting={isSaving}
       error={error}
+      reads={reads}
       onClose={onClose}
       onSubmit={submit}
       {...(description === undefined ? {} : { description })}

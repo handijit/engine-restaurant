@@ -286,6 +286,7 @@ const LineDialog = ({
     <ActionDialog
       title={line.name}
       submitLabel="Kaydet"
+      reads={[ready]}
       isDirty={isDirty}
       onClose={onClose}
       onSubmit={() =>

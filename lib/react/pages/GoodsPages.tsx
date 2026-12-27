@@ -79,13 +79,13 @@ const ReceiveForm = ({
 }): ReactElement => {
   const navigation = useNavigation<Route>();
   const write = useWrite();
-  const { tenders } = useTenders();
+  const { read: tendersRead, tenders } = useTenders();
   const [supplier, setSupplier] = useState(order?.supplierId ?? null);
   const [date, setDate] = useState(today());
   const [docNo, setDocNo] = useState("");
   const [note, setNote] = useState("");
   const [hasVat, setHasVat] = useState(false);
-  const places = usePlaces();
+  const { places, read: placesRead } = usePlaces();
   const [place, setPlace] = useState(OWN_PLACE);
   const [paid, setPaid] = useState(LATER);
   const bought = useBoughtLines(initial);
@@ -140,6 +140,7 @@ const ReceiveForm = ({
           type="button"
           variant={UIVariant.PRIMARY}
           isLoading={form.isSaving}
+          reads={[tendersRead, placesRead]}
           disabled={lines.length === 0 || dayless !== undefined}
           disabledReason={
             dayless === undefined

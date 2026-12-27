@@ -101,6 +101,7 @@ const MergeDialog = ({
       title={`Birleştir · ${person.name}`}
       description={`Kalan kayıt: ${person.name}. Seçilen kaydın her şeyi buna geçer, o kayıt kapanır.`}
       submitLabel="Birleştir"
+      reads={[preview, found]}
       isDirty={other !== null}
       fields={["merge"]}
       onClose={onClose}
@@ -151,11 +152,6 @@ const MergeDialog = ({
               error={problem("merge")}
             />
           </FormGridItem>
-          {preview.error !== null && (
-            <FormGridItem span={12}>
-              <Alert tone="danger">{preview.error}</Alert>
-            </FormGridItem>
-          )}
           {plan !== null && (
             <FormGridItem span={12}>
               <Alert tone="warning" title="Birleştirmeden önce kontrol edin">

@@ -8,6 +8,14 @@ import { ActionDialog } from "../action-dialog";
 import { missingOf, RecipeLinesField } from "./recipe-lines";
 import type { DraftLine } from "./recipe-lines";
 
+const asked = ({
+  material,
+  qty,
+}: Pick<DraftLine, "material" | "qty">): object => ({
+  material,
+  qty,
+});
+
 /** What each option of a group adds to a dish's recipe, or leaves out of it. */
 const OptionRecipesDialog = ({
   group: { id, name },
@@ -40,6 +48,7 @@ const OptionRecipesDialog = ({
       description="Eklenen malzemeyi artı, çıkarılanı eksi miktarla yazın. Çıkarılacak miktar reçetedekinden çoksa malzeme hiç düşmez."
       size="standard"
       submitLabel="Kaydet"
+      reads={[load]}
       fields={["lines"]}
       isDirty={Object.keys(drafts).length > 0}
       missing={
@@ -49,11 +58,22 @@ const OptionRecipesDialog = ({
       }
       onClose={onClose}
       onSubmit={async () => {
-        for (const [option, lines] of Object.entries(drafts))
+        for (const [option, lines] of Object.entries(drafts)) {
           await call("recipes.option.save", {
             option,
-            lines: lines.map(({ material, qty }) => ({ material, qty })),
+            lines: lines.map(asked),
+            before: options
+              .find(({ id: one }) => one === option)
+              ?.lines.map(asked),
           });
+          // One that is refused after it leaves this one written: it is not asked for again.
+          setDrafts((kept) =>
+            Object.fromEntries(
+              Object.entries(kept).filter(([one]) => one !== option)
+            )
+          );
+          load.reload();
+        }
         toast.success("Seçeneklerin malzemesi kaydedildi.");
       }}
     >

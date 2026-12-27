@@ -118,3 +118,15 @@ it("joins the answers of two cards made one; the card that stays keeps its own",
   }
   expect(venue.of(keep)).toEqual({ masa: "Bahçe", alerji: "Fıstık" });
 });
+
+it("writes the answers it is given and leaves the others as another window wrote them", () => {
+  const venue = place();
+  venue.add("masa", "Sevdiği masa");
+  venue.add("alerji", "Alerjisi");
+  const { id } = venue.customer("Demir Ailesi");
+  venue.write(id, { masa: "Bahçe", alerji: "Fıstık" });
+  venue.write(id, { masa: "Pencere kenarı" });
+  expect(venue.of(id)).toEqual({ masa: "Pencere kenarı", alerji: "Fıstık" });
+  venue.write(id, { alerji: null });
+  expect(venue.of(id)).toEqual({ masa: "Pencere kenarı" });
+});

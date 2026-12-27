@@ -41,6 +41,7 @@ const TableCodesDialog = ({
       title={`${hall.name}: masa karekodları`}
       description="Misafir masadaki kodu okutunca menünüz telefonunda açılır. İsteyene basılı fiyat listesi ayrıca verilir."
       submitLabel="Yazdır"
+      reads={[stored]}
       fields={["value"]}
       isDirty={typed !== null}
       missing={link === null ? "Menünüzün internet adresini yazın." : undefined}

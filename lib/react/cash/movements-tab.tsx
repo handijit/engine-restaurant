@@ -46,7 +46,7 @@ const EntryDialog = ({
 }): ReactElement => {
   const { call } = useEngine();
   const printPaper = usePrintPaper();
-  const { tenders } = useTenders();
+  const { read, tenders } = useTenders();
   const [kind, setKind] = useState<CashEntryKind>("expense");
   const [tender, setTender] = useState<string | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
@@ -61,6 +61,7 @@ const EntryDialog = ({
     <ActionDialog
       title="Kasa giriş ve çıkış"
       submitLabel="Kaydet"
+      reads={[read]}
       isDirty={amount !== null || description !== "" || contact !== null}
       fields={["amount", "contact", "description", "tender"]}
       missing={amount === null ? "Tutarı yazın." : undefined}

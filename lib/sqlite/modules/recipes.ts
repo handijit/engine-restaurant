@@ -479,9 +479,27 @@ const recipesModule = (world: RestaurantWorld): OperationTable => {
               })
             )
             .max(30),
+          /** The lines the change was made on; another window's change in between is not lost. */
+          before: z
+            .array(z.object({ material: id, qty: z.number().int() }))
+            .optional(),
         }),
         undo: "Seçeneğin reçetesi",
-        run: ({ lines, option }) => {
+        run: ({ before, lines, option }) => {
+          const now = optionRecipe(option, "").lines;
+          if (
+            before !== undefined &&
+            (now.length !== before.length ||
+              now.some(
+                ({ material, qty }, at) =>
+                  before[at]?.material !== material || before[at].qty !== qty
+              ))
+          )
+            throw restaurantError(
+              "CONFLICT",
+              "Bu malzemeler başka bir pencerede değişti. Pencereyi kapatıp yeniden açın.",
+              "lines"
+            );
           distinct(
             lines,
             ({ material }) => stockroom.material(material, "lines").name,

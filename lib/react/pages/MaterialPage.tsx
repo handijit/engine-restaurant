@@ -131,6 +131,7 @@ const WasteDialog = ({
       title="Fire yaz"
       description={`${name}, stokta ${qtyText(stock, unit)}`}
       submitLabel="Fireyi yaz"
+      reads={[reasons]}
       fields={["qty"]}
       isDirty={qty !== null || reason !== null || note !== ""}
       missing={

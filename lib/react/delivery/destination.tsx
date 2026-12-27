@@ -5,6 +5,7 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import { WriteButton } from "@handijitcom/app-kit/react";
+import type { FormRead } from "@handijitcom/app-kit/react";
 import type { OutOfZoneRule } from "@handijitcom/engine-restaurant";
 import {
   Alert,
@@ -61,9 +62,22 @@ type Destination = {
   /** What the order is opened or changed with. */
   readonly asked: () => Readonly<Record<string, unknown>>;
   readonly isDirty: boolean;
+  /** What a form drawn from it waits for. */
+  readonly reads: readonly FormRead[];
   /** The least the zone is served for. */
   readonly minOrder: number;
 };
+
+type Kept = {
+  readonly contact: string | null;
+  readonly chosen: Chosen;
+  readonly reason: typeof NO_REASON;
+};
+const NOTHING_CHOSEN: Omit<Kept, "contact"> = {
+  chosen: {},
+  reason: NO_REASON,
+};
+const NO_ADDRESSES: readonly Address[] = [];
 
 /** What is asked of an address; whose it is is known. */
 const ADDRESS_FIELDS = [
@@ -85,31 +99,43 @@ const useDestination = (
   current?: Current
 ): Destination => {
   const { call } = useEngine();
-  const [chosen, setChosen] = useState<Chosen>({});
-  const [reason, setReason] = useState(NO_REASON);
+  // Kept with whose it is: what was chosen for one customer is never another's.
+  const [kept, setKept] = useState<Kept>({ ...NOTHING_CHOSEN, contact });
+  const { chosen, reason } = kept.contact === contact ? kept : NOTHING_CHOSEN;
+  const keep = (values: Partial<typeof NOTHING_CHOSEN>): void =>
+    setKept({ chosen, reason, ...values, contact });
   const [isAdding, setAdding] = useState(false);
   const addresses = useLoad(
-    async () =>
-      contact === null
-        ? []
-        : readAll<Address>(call, "party.address:list", {
-            filters: { contact: [contact] },
-          }),
+    async () => ({
+      contact,
+      rows:
+        contact === null
+          ? []
+          : await readAll<Address>(call, "party.address:list", {
+              filters: { contact: [contact] },
+            }),
+    }),
     [contact]
   );
   const zones = useLoad(() => readAll<Zone>(call, "delivery.zone:list"), []);
-  const rows = addresses.data ?? [];
+  // Until this customer's own addresses are read, those of the one before are nobody's.
+  const rows =
+    addresses.data?.contact === contact ? addresses.data.rows : NO_ADDRESSES;
   const known = rows.some(({ id }) => id === chosen.address)
     ? chosen.address
     : undefined;
   const address = known ?? current?.address ?? rows[0]?.id ?? null;
-  const found = useLoad(
-    () =>
+  const zoneOf = useLoad(
+    async () =>
       address === null
-        ? Promise.resolve(null)
-        : call<Found>("delivery.zone.of", { address }),
+        ? null
+        : {
+            address,
+            ...(await call<Found>("delivery.zone.of", { address })),
+          },
     [address]
   );
+  const found = zoneOf.data?.address === address ? zoneOf.data : null;
   const isMoved =
     current === undefined ||
     chosen.zone !== undefined ||
@@ -118,7 +144,7 @@ const useDestination = (
     chosen.zone !== undefined
       ? chosen.zone
       : isMoved
-        ? (found.data?.zone ?? null)
+        ? (found?.zone ?? null)
         : (current?.zone ?? null);
   const all = zones.data ?? [];
   const zone = all.find(({ id }) => id === zoneId);
@@ -126,7 +152,7 @@ const useDestination = (
     isMoved &&
     all.length > 0 &&
     address !== null &&
-    found.data !== null &&
+    found !== null &&
     zone === undefined;
   const fee =
     chosen.fee !== undefined
@@ -140,11 +166,13 @@ const useDestination = (
       : current === undefined
         ? (zone?.eta_min ?? null)
         : current.minutes;
-  const change = (values: Chosen): void => setChosen({ ...chosen, ...values });
+  const change = (values: Chosen): void =>
+    keep({ chosen: { ...chosen, ...values } });
   const said = rows.find(({ id }) => id === address)?.access_note;
   return {
     isDirty: Object.keys(chosen).length > 0 || reason !== NO_REASON,
     minOrder: zone?.min_order ?? 0,
+    reads: [addresses, zones, zoneOf],
     asked: () => ({
       ...(isMoved && address !== null ? { address } : {}),
       ...(chosen.zone === undefined ? {} : { zone: chosen.zone }),
@@ -180,13 +208,15 @@ const useDestination = (
                   }))}
                   value={address ?? ""}
                   onChange={(id) => {
-                    setReason(NO_REASON);
                     // Another address has its own zone and fee.
-                    setChosen({
-                      address: id,
-                      ...(chosen.minutes === undefined
-                        ? {}
-                        : { minutes: chosen.minutes }),
+                    keep({
+                      reason: NO_REASON,
+                      chosen: {
+                        address: id,
+                        ...(chosen.minutes === undefined
+                          ? {}
+                          : { minutes: chosen.minutes }),
+                      },
                     });
                   }}
                 />
@@ -231,7 +261,7 @@ const useDestination = (
           </FormGridItem>
         )}
         {isOutside &&
-          (found.data?.rule === "block" ? (
+          (found?.rule === "block" ? (
             <FormGridItem span={12}>
               <Alert tone="warning" variant="inline">
                 Bu adres teslimat bölgelerinin dışında; sipariş alınmaz. Kuralı
@@ -243,7 +273,7 @@ const useDestination = (
               kind="out_of_zone"
               label="Bölge dışına neden gidiyor"
               given={reason}
-              onChange={setReason}
+              onChange={(given) => keep({ reason: given })}
               error={problem("reason")}
             />
           ))}
