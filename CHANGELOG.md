@@ -21,7 +21,7 @@ All notable changes to this package are documented here. The format follows
 ### Changed
 
 - `recipes.option.save` takes `before`, the lines the dialog was opened with.
-- Needs app-kit 8.27, config 1.10, data 2.20, domain-treasury 3.18.3 and domain-employee 1.8.1 (its migration step 5).
+- Needs app-kit 8.27, config 1.10, data 2.20, domain-stock 2.8.1, domain-treasury 3.18.3 and domain-employee 1.8.1 (its migration step 5).
 
 ## [1.0.5] - 2026-12-27
 
