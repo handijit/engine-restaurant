@@ -513,7 +513,7 @@ const OrderPanel = ({
             >
               {course === 0
                 ? "Bekleyenleri gönder"
-                : `${courseName(course)}: sırası geldi`}
+                : `${courseName(course)}: ${term("sendTo")} gönder`}
             </WriteButton>
           ))}
           {canServe.length > 0 && (

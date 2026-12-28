@@ -88,7 +88,7 @@ const DayEndPage = (): ReactElement => {
       {data?.open == null ? (
         <EmptyState
           title="Kapatılacak gün yok."
-          description="Yeni gün ilk satışla açılır."
+          description="Satış yapınca gün sonu buradan yapılır. Gün sonundan sonra yapılan satış da o günün tarihine yazılır."
           action={
             <Button
               type="button"

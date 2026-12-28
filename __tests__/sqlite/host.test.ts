@@ -62,6 +62,75 @@ describe("the migration chain", () => {
       "COVERING INDEX restaurant_order_line_sum_idx (order_id=?)"
     );
   });
+
+  it("keeps the tills a closed day counted, and lets its date be closed once more", () => {
+    const db = new DatabaseSync(":memory:");
+    migrateModules(
+      db,
+      RESTAURANT_MIGRATION_CHAIN.map((module) =>
+        module.name === "restaurant"
+          ? { ...module, steps: module.steps.slice(0, 2) }
+          : module
+      )
+    );
+    const id = (no: number): string => String(no).padStart(36, "0");
+    const at = "2026-12-22T20:00:00.000Z";
+    const account = (no: number, owner: string | null): void => {
+      db.prepare(
+        `INSERT INTO treasury_account (id, created_at, updated_at, kind, name, currency, owner_type, owner_id)
+          VALUES (?, ?, ?, 'cash', ?, 'TRY', ?, ?)`
+      ).run(id(no), at, at, id(no), owner, owner);
+    };
+    account(1, null);
+    account(2, null);
+    account(3, "restaurant.courier");
+    const session = (no: number, of: number, date: string): void => {
+      db.prepare(
+        `INSERT INTO treasury_session (id, created_at, updated_at, account_id, status, opened_at, opening_date,
+            opening_count, closed_at, closing_date, expected, counted, difference)
+          VALUES (?, ?, ?, ?, 'closed', ?, ?, 0, ?, ?, 0, 0, 0)`
+      ).run(id(no), at, at, id(of), at, date, at, date);
+    };
+    session(11, 1, "2026-12-21");
+    session(12, 1, "2026-12-22");
+    session(13, 2, "2026-12-22");
+    session(14, 3, "2026-12-22");
+    const day = (no: number, date: string, isClosed: boolean): void => {
+      db.prepare(
+        `INSERT INTO restaurant_business_day (id, created_at, updated_at, business_date, status, opened_at, closed_at, totals_json)
+          VALUES (?, ?, ?, ?, ?, ?, ?, '{}')`
+      ).run(
+        id(no),
+        at,
+        at,
+        date,
+        isClosed ? "closed" : "open",
+        at,
+        isClosed ? at : null
+      );
+    };
+    day(21, "2026-12-21", true);
+    day(22, "2026-12-22", true);
+    // What was sold after the closing had been put on the day after: it stays where it is.
+    day(23, "2026-12-23", false);
+    migrateModules(db, RESTAURANT_MIGRATION_CHAIN);
+    expect(
+      db
+        .prepare(
+          `SELECT business_day_id AS day, session_id AS till FROM restaurant_business_day_till
+            ORDER BY session_id`
+        )
+        .all()
+        .map((row) => ({ ...row }))
+    ).toEqual([
+      { day: id(21), till: id(11) },
+      { day: id(22), till: id(12) },
+      { day: id(22), till: id(13) },
+    ]);
+    expect(() => {
+      day(24, "2026-12-22", true);
+    }).not.toThrow();
+  });
 });
 
 describe("the data process", () => {

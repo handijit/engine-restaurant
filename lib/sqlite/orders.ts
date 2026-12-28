@@ -443,12 +443,6 @@ const createOrders = (
 
   const view: Orders["view"] = (id) => read(orderOf(id), allOf(id));
 
-  /** Keeps a dish that is not sent yet, with a menu's own dishes, for its turn. */
-  const holdBack = (id: string): void => {
-    for (const line of [lineOf(id), ...partsOf(id)])
-      patch(line, { held: true });
-  };
-
   /** The options chosen, each of the product's own groups asked as often as it wants. */
   const optionsOf = (
     card: SaleCard,
@@ -535,18 +529,8 @@ const createOrders = (
     const note = (given.note ?? "").trim();
     const isServed = order.kind === "table";
     const course = given.course ?? (isServed ? card.course : 0);
-    // What the table waits for: a later course is held until the one before it is served.
-    const meal =
-      isServed && course > 0
-        ? view(id).lines.filter(
-            (line) => line.course > 0 && line.status !== "served"
-          )
-        : [];
-    const held = given.held ?? meal.some((line) => line.course < course);
-    // The first starter written after the main course goes before it all the same.
-    if (meal.every((line) => line.course !== course))
-      for (const line of meal)
-        if (line.course > course && line.status === "draft") holdBack(line.id);
+    // Its course is said on the slip. Only what the waiter chose to hold stays back.
+    const held = given.held ?? false;
     // The same dish again is one more of the line that still waits.
     const same = allOf(id).find(
       (line) =>

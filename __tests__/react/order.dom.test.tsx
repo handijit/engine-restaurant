@@ -232,7 +232,7 @@ it("holds a course back, writes who serves and marks what is ready as served", a
   fireEvent.click(screen.getByRole("checkbox", { name: /Beklet/ }));
   await submit("Kaydet");
   await click("Mutfağa gönder");
-  await click("Ana yemek: sırası geldi");
+  await click("Ana yemek: Mutfağa gönder");
   await waitFor(() =>
     expect(ordersOf(venue)[0]?.lines[0]).toMatchObject({
       note: "Az pişmiş",

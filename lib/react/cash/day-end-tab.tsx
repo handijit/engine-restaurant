@@ -58,7 +58,7 @@ const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
         : {
             subtitle:
               open === null
-                ? "Açık gün yok; yeni gün ilk satışla açılır."
+                ? "Kapatılacak satış yok."
                 : `Açık gün: ${formatDay(open.date)}`,
           })}
       primaryAction={{

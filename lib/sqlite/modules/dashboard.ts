@@ -50,13 +50,16 @@ const dashboardModule = (world: RestaurantWorld): OperationTable => {
       input: nothing,
       run: (): TodayView => {
         const { date, open } = days.state();
-        const { orders, sales } = dayEnd.sold(open?.id ?? "");
+        // A date closed once and sold on again is one day to whoever asks how it goes.
+        const sold = days.on(date).map(dayEnd.sold);
+        const sum = (of: "orders" | "sales"): number =>
+          sold.reduce((total, each) => total + each[of], 0);
         return {
           date,
           openedAt: open?.openedAt ?? null,
           isOverdue: open?.isOverdue ?? false,
-          sales,
-          orders,
+          sales: sum("sales"),
+          orders: sum("orders"),
           open: { ...dayEnd.openOrders() },
           packets: dayEnd.packets(),
         };

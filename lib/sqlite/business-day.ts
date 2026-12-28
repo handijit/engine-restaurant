@@ -22,6 +22,8 @@ type BusinessDays = {
   readonly state: () => BusinessDayState;
   /** The open day, opened by the first write that needs one. */
   readonly need: () => { readonly id: string; readonly date: string };
+  /** The days of a date: one more for each end taken of it. */
+  readonly on: (date: string) => readonly string[];
 };
 
 const createBusinessDays = (
@@ -78,6 +80,15 @@ const createBusinessDays = (
       });
       return { id, date };
     },
+    on: (date) =>
+      (
+        data.db
+          .prepare(
+            `SELECT id FROM restaurant_business_day
+              WHERE business_date = ? AND deleted_at IS NULL ORDER BY id`
+          )
+          .all(date) as { id: string }[]
+      ).map(({ id }) => id),
   };
 };
 

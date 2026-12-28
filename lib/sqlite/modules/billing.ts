@@ -244,7 +244,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
       "orders.list": operation({
         input: z.object({
           search: z.string().max(200).optional(),
-          /** Only the open business day's. */
+          /** Only those of the day it is. */
           today: z.boolean().default(false),
           from: day.optional(),
           to: day.optional(),
@@ -255,7 +255,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         run: ({ today, ...query }) =>
           orderList({
             ...query,
-            ...(today ? { businessDay: days.state().open?.id ?? "" } : {}),
+            ...(today ? { day: days.state().date } : {}),
           }),
       }),
       "orders.detail": operation({

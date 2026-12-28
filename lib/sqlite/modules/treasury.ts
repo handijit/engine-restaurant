@@ -156,10 +156,11 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
             byTender: db
               .prepare(
                 `SELECT t.name AS name, SUM(y.amount) AS amount FROM restaurant_payment y
-                  JOIN restaurant_tender t ON t.id = y.tender_id WHERE y.business_day_id = ?
+                  JOIN restaurant_tender t ON t.id = y.tender_id WHERE y.business_day_id IN
+                    (SELECT id FROM restaurant_business_day WHERE business_date = ? AND deleted_at IS NULL)
                   GROUP BY t.id HAVING SUM(y.amount) <> 0 ORDER BY t.sort, t.id`
               )
-              .all(open?.id ?? "") as { name: string; amount: number }[],
+              .all(date) as { name: string; amount: number }[],
           };
         },
       }),

@@ -51,9 +51,8 @@ const articlesOf = ({
           </p>
           {hasTables && (
             <p>
-              Gruba servis sırası (Başlangıç, Ana yemek, Tatlı) verirseniz
-              masada önceki sıra servis edilmeden eklenen ürün bekletilir. Siz
-              siparişte “sırası geldi” deyince gönderilir.
+              Gruba servis sırası (Başlangıç, Ana yemek, Tatlı) verirseniz fişte
+              ürünün yanında yazar; mutfak neyin önce çıkacağını görür.
             </p>
           )}
           <p>
@@ -99,8 +98,8 @@ const articlesOf = ({
           </p>
           <p>
             Ürünün sonra gelmesi istenirse satırın “Not ve servis sırası”
-            penceresinde “Beklet”i işaretleyin; zamanı gelince altta çıkan
-            “sırası geldi” düğmesine basın.
+            penceresinde “Beklet”i işaretleyin; zamanı gelince siparişin altında
+            çıkan kendi “{term("sendTo")} gönder” düğmesine basın.
           </p>
         </>
       ),
@@ -225,9 +224,13 @@ const articlesOf = ({
             yarısını geçen satış, gün kapanana kadar aynı güne yazılır.
           </p>
           <p>
-            Kasada saydığınız para ertesi güne kendiliğinden devreder; yeniden
-            yazmayın. Dışarıdan bozuk para koyarsanız onu “Kasaya para koyma”
-            olarak yazın.
+            Gün sonundan sonra yapılan satış da o günün tarihine yazılır; o
+            satışlar için gün sonu bir kez daha yapılır.
+          </p>
+          <p>
+            Kasada saydığınız para sonraki açılışa kendiliğinden devreder;
+            yeniden yazmayın. Dışarıdan bozuk para koyarsanız onu “Kasaya para
+            koyma” olarak yazın.
           </p>
         </>
       ),

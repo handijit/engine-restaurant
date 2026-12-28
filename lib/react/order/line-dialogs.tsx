@@ -357,7 +357,7 @@ const LineDialog = ({
           <FormGridItem span={12}>
             <Checkbox
               label="Beklet"
-              hint="Siz “sırası geldi” deyince gönderilir."
+              hint={`İlk gönderimde gitmez; siparişin altında kendi “${term("sendTo")} gönder” düğmesi çıkar.`}
               checked={form.held}
               onChange={(event) =>
                 setForm({ ...form, held: event.target.checked })

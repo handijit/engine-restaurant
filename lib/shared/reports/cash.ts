@@ -30,8 +30,8 @@ const dayEnds = defineReport({
       d.totals_json ->> '$.sales' AS sales, SUM(s.expected) AS expected, SUM(s.counted) AS counted,
       SUM(MAX(-s.difference, 0)) AS short, SUM(MAX(s.difference, 0)) AS over,
       COALESCE(group_concat(NULLIF(s.note, ''), ' · '), '') AS note
-    FROM restaurant_business_day d JOIN treasury_session s ON s.closing_date = d.business_date
-    JOIN treasury_account a ON a.id = s.account_id AND a.kind = 'cash' AND a.owner_type IS NULL
+    FROM restaurant_business_day d JOIN restaurant_business_day_till w ON w.business_day_id = d.id
+      AND w.deleted_at IS NULL JOIN treasury_session s ON s.id = w.session_id
     WHERE d.status = 'closed' AND d.deleted_at IS NULL GROUP BY d.id`,
   rowKey: "id",
   columns: [

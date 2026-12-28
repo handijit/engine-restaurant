@@ -160,15 +160,20 @@ describe("the business day", () => {
     });
   });
 
-  it("writes what is sold after the closing to the next day", () => {
+  it("writes what is sold after the closing to the day it is sold on", () => {
     const venue = openVenue({ at: "2026-12-22T18:00" });
     venue.call("core.businessDay.open");
     close(venue);
     venue.at("2026-12-22T23:00");
     expect(venue.call("core.businessDay.open")).toMatchObject({
-      date: "2026-12-23",
+      date: "2026-12-22",
     });
     close(venue);
+    // A clock set back opens no day before the closed ones.
+    venue.at("2026-12-20T10:00");
+    expect(venue.call("core.businessDay.state")).toMatchObject({
+      date: "2026-12-22",
+    });
     venue.at("2026-12-26T10:00");
     expect(venue.call("core.businessDay.state")).toMatchObject({
       date: "2026-12-26",

@@ -23,6 +23,7 @@ import {
   ENGINE,
   RESTAURANT_SCHEMA_V1_SQL,
   RESTAURANT_SCHEMA_V2_SQL,
+  RESTAURANT_SCHEMA_V3_SQL,
   RESTAURANT_TABLES,
 } from "./schema";
 
@@ -50,7 +51,11 @@ const RESTAURANT_MODULE: EngineModule = defineEngineModule({
   name: ENGINE.name,
   layer: "engine",
   tables: RESTAURANT_TABLES,
-  steps: [RESTAURANT_SCHEMA_V1_SQL, RESTAURANT_SCHEMA_V2_SQL],
+  steps: [
+    RESTAURANT_SCHEMA_V1_SQL,
+    RESTAURANT_SCHEMA_V2_SQL,
+    RESTAURANT_SCHEMA_V3_SQL,
+  ],
 });
 
 /** The migration chain (engine document section 3.3): it only ever grows. */

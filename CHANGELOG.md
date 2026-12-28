@@ -4,6 +4,16 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **What is sold after the day's end was written to tomorrow's date** and missing from today's reports. It is of the day
+  it is sold on now, and that date is closed once more; Bugün and the day's orders show the whole of it. The step brings
+  the tills each closed day counted along; no figure of a closed day changes.
+- **"Mutfağa gönder" sends the main course too.** It was held back until the starter was served, and nobody was told.
+  Only what is marked "Beklet" waits, and its own button says "Ana yemek: Mutfağa gönder".
+
 ## [1.0.7] - 2026-12-28
 
 ### Fixed

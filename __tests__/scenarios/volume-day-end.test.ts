@@ -62,6 +62,13 @@ it.each([true, false])(
     const write = {
       day: copier(db, "restaurant_business_day", day),
       session: copier(db, "treasury_session", session),
+      till: isClosed
+        ? copier(
+            db,
+            "restaurant_business_day_till",
+            only("SELECT id FROM restaurant_business_day_till")
+          )
+        : null,
       sales: models.map((order) => {
         const movement = only(
           "SELECT treasury_movement_id AS id FROM restaurant_payment WHERE order_id = ?",
@@ -111,6 +118,7 @@ it.each([true, false])(
               session_id: till,
             })
           : day;
+        write.till?.({ business_day_id: today, session_id: till });
         for (let index = 0; index < ORDERS; index += 1) {
           no += 1;
           const time = at(Math.floor((index * 720) / ORDERS));

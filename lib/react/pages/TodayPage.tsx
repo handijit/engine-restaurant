@@ -240,7 +240,7 @@ const TodayPage: FC = () => {
         ? {}
         : {
             subtitle: `${formatDay(day.date)} · ${
-              day.openedAt === null
+              day.openedAt === null && day.orders === 0
                 ? "henüz satış yok"
                 : `${moneyText(day.sales)} satış, ${String(day.orders)} ${order}`
             }`,

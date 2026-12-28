@@ -1,4 +1,8 @@
-import { column, defineSchema } from "@handijitcom/engine-kit/sqlite";
+import {
+  column,
+  defineSchema,
+  defineTables,
+} from "@handijitcom/engine-kit/sqlite";
 import type { SchemaTable } from "@handijitcom/engine-kit/sqlite";
 import {
   AUDIT_ACTIONS,
@@ -777,12 +781,25 @@ const TABLES = {
   },
 } satisfies Readonly<Record<string, SchemaTable>>;
 
-/** The engine's tables (engine document section 3.1), as they were published: this step never changes. */
-const {
-  sql: RESTAURANT_SCHEMA_V1_SQL,
-  table: RESTAURANT_TABLE,
-  tables: RESTAURANT_TABLES,
-} = defineSchema(ENGINE.prefix, TABLES);
+/** The first step's tables, as they were published: this step never changes. */
+const FIRST = defineSchema(ENGINE.prefix, TABLES);
+const RESTAURANT_SCHEMA_V1_SQL = FIRST.sql;
+
+/** The third step's: the tills a day's end counted, which its date no longer tells. */
+const THIRD = defineTables(ENGINE.prefix, {
+  business_day_till: {
+    columns: {
+      business_day_id: ref("restaurant_business_day"),
+      session_id: ref("treasury_session"),
+    },
+    unique: [["session_id"]],
+    index: [["business_day_id"]],
+  },
+});
+
+/** The engine's tables (engine document section 3.1). */
+const RESTAURANT_TABLE = Object.freeze({ ...FIRST.table, ...THIRD.table });
+const RESTAURANT_TABLES = Object.freeze([...FIRST.tables, ...THIRD.tables]);
 
 /**
  * What an order came to, and what its campaigns took off, are read from the indexes of its lines
@@ -796,6 +813,19 @@ CREATE INDEX ${ENGINE.prefix}order_line_campaign_idx ON ${ENGINE.prefix}order_li
   (order_id, campaign, name, qty, amount, discount, campaign_amount, is_comp, deleted_at, id)
   WHERE campaign_amount <> 0 AND deleted_at IS NULL;`;
 
+/**
+ * A date may be closed more than once: what is sold after its end is still that date's. Until here
+ * a date had one end, so the tills closed for it are the ones it counted.
+ */
+const RESTAURANT_SCHEMA_V3_SQL = `DROP INDEX ${ENGINE.prefix}business_day_u1_idx;
+CREATE INDEX ${ENGINE.prefix}business_day_date_idx ON ${ENGINE.prefix}business_day (business_date, id);
+${THIRD.sql}
+INSERT INTO ${ENGINE.prefix}business_day_till (id, created_at, updated_at, business_day_id, session_id)
+  SELECT s.id, d.closed_at, d.closed_at, d.id, s.id
+    FROM ${ENGINE.prefix}business_day d JOIN treasury_session s ON s.closing_date = d.business_date AND s.deleted_at IS NULL
+    JOIN treasury_account a ON a.id = s.account_id AND a.kind = 'cash' AND a.owner_type IS NULL
+    WHERE d.status = 'closed' AND d.deleted_at IS NULL;`;
+
 const SETTING_TABLE = RESTAURANT_TABLE.setting;
 
 export {
@@ -803,6 +833,7 @@ export {
   ENGINE,
   RESTAURANT_SCHEMA_V1_SQL,
   RESTAURANT_SCHEMA_V2_SQL,
+  RESTAURANT_SCHEMA_V3_SQL,
   RESTAURANT_TABLE,
   RESTAURANT_TABLES,
   SETTING_TABLE,

@@ -7,7 +7,8 @@ import { IS_OPEN } from "./schema";
 
 type OrderQuery = {
   readonly search?: string | undefined;
-  readonly businessDay?: string | undefined;
+  /** The orders of one date, every end taken of it. */
+  readonly day?: string | undefined;
   readonly from?: string | undefined;
   readonly to?: string | undefined;
   /** `open`, `paid`, `refund` or `cancelled`. */
@@ -42,8 +43,8 @@ const FROM = `FROM restaurant_order o LEFT JOIN restaurant_business_day d ON d.i
 const createOrderList =
   ({ db }: Pick<DataContext, "db">): OrderList =>
   ({
-    businessDay,
     contact,
+    day,
     from,
     limit = 100,
     offset = 0,
@@ -63,7 +64,10 @@ const createOrderList =
       where.push(sql);
       params.push(value);
     };
-    add("o.business_day_id = ?", businessDay);
+    add(
+      `o.business_day_id IN (SELECT id FROM restaurant_business_day WHERE business_date = ? AND deleted_at IS NULL)`,
+      day
+    );
     add("d.business_date >= ?", from);
     add("d.business_date <= ?", to);
     add("o.contact_id = ?", contact);

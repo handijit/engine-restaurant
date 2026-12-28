@@ -83,8 +83,8 @@ const Z_REPORT = "Yazarkasa Z toplamı";
 const NO_DAY = "Kapatılacak gün yok; ilk satışla yeni gün açılır.";
 
 /** The tills counted at a day's end; what a courier hands over closes empty beside them. */
-const DAY_TILLS = `treasury_session s JOIN treasury_account a ON a.id = s.account_id
-  WHERE a.owner_type IS NULL AND a.kind = 'cash' AND s.closing_date = d.business_date`;
+const DAY_TILLS = `restaurant_business_day_till w JOIN treasury_session s ON s.id = w.session_id
+  JOIN treasury_account a ON a.id = s.account_id WHERE w.business_day_id = d.id AND w.deleted_at IS NULL`;
 
 const LINE_TOTAL =
   "CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END";
@@ -114,6 +114,10 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
     readonly session_id: SessionId;
     readonly totals_json: string;
   }>(data, RESTAURANT_TABLE.business_day);
+  const counted = createStore<{
+    readonly business_day_id: string;
+    readonly session_id: string;
+  }>(data, RESTAURANT_TABLE.business_day_till);
   const { list: packetList } = createDeliveryList(data, clock.now);
 
   const sumOf = (sql: string, day: string): number =>
@@ -366,6 +370,8 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
           counted: 0 as Kurus,
         })),
       ]);
+      for (const session_id of drawers)
+        counted.insert({ business_day_id: id, session_id });
       const { version } = store.get(id) as { version: number };
       store.update(id, version, {
         status: "closed",
@@ -394,7 +400,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
                   (SELECT json_group_array(json_object('name', name, 'difference', difference)) FROM
                     (SELECT a.name AS name, s.difference AS difference FROM ${DAY_TILLS} ORDER BY a.id)) AS tills,
                   COALESCE((SELECT group_concat(s.note, ' · ') FROM ${DAY_TILLS} AND s.note <> ''), '') AS note
-                ${from} ORDER BY d.business_date DESC LIMIT ? OFFSET ?`
+                ${from} ORDER BY d.business_date DESC, d.closed_at DESC LIMIT ? OFFSET ?`
             )
             .all(search, limit, offset) as (Omit<
             DayEndRow,

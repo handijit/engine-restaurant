@@ -167,7 +167,7 @@ describe("The day's end", () => {
     expect(html).not.toContain("Başka");
   });
 
-  it("locks what was written, and the next sale opens the next day", () => {
+  it("locks what was written, and the next sale opens a new one", () => {
     const place = venue();
     const sold = place.counter(100 * TL);
     place.pay(sold.id, [{ tender: place.tender("cash"), amount: 100 * TL }]);
@@ -185,7 +185,7 @@ describe("The day's end", () => {
     ).toBe("PERIOD_LOCKED");
     expect(place.call("core.businessDay.state")).toMatchObject({
       open: null,
-      date: "2026-12-23",
+      date: "2026-12-22",
     });
     // The till goes on from what was counted in it.
     place.at("2026-12-23T11:00");
@@ -209,6 +209,63 @@ describe("The day's end", () => {
         record: place.closed().rows[0]?.id,
       }).html
     ).toContain("İade edilen");
+  });
+
+  it("ends a date once more for what is sold after its end, each with its own till", () => {
+    const place = venue();
+    const sell = (price: number) => {
+      const { id } = place.counter(price);
+      place.pay(id, [{ tender: place.tender("cash"), amount: price }]);
+    };
+    sell(100 * TL);
+    place.at("2026-12-22T21:00");
+    place.close(95 * TL, { note: "Para üstü" });
+    // The day goes on in the eyes of whoever asks how it went.
+    expect(place.today()).toMatchObject({
+      date: "2026-12-22",
+      openedAt: null,
+      sales: 100 * TL,
+      orders: 1,
+    });
+    place.at("2026-12-22T22:00");
+    sell(40 * TL);
+    expect(place.today()).toMatchObject({ sales: 140 * TL, orders: 2 });
+    expect(
+      place.call<{ total: number }>("orders.list", { today: true }).total
+    ).toBe(2);
+    expect(place.call("treasury.state")).toMatchObject({
+      byTender: [{ name: "Nakit", amount: 140 * TL }],
+    });
+    place.close(135 * TL);
+    expect(place.closed().rows).toMatchObject([
+      {
+        date: "2026-12-22",
+        sales: 40 * TL,
+        expected: 135 * TL,
+        counted: 135 * TL,
+        tills: [{ name: "Kasa", difference: 0 }],
+        note: "",
+      },
+      {
+        date: "2026-12-22",
+        sales: 100 * TL,
+        expected: 100 * TL,
+        counted: 95 * TL,
+        tills: [{ name: "Kasa", difference: -5 * TL }],
+        note: "Para üstü",
+      },
+    ]);
+    const ends = place.call<{ rows: readonly object[] }>(
+      "dashboard.report.page",
+      {
+        id: "day-ends",
+        request: {
+          filters: { period: { from: "2026-12-22", to: "2026-12-22" } },
+        },
+      }
+    );
+    expect(ends.rows).toHaveLength(2);
+    expect(JSON.stringify(ends.rows)).not.toContain(String(230 * TL));
   });
 
   it("starts the next day with what was left in the till, counted without a difference", () => {

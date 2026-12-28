@@ -1,5 +1,3 @@
-import { addDays } from "@handijitcom/date";
-
 /** A day left open longer than this is said on Bugün. */
 const OPEN_DAY_WARNING_HOURS = 30;
 
@@ -18,11 +16,12 @@ type BusinessDayState = {
 };
 
 /**
- * The date a new business day opens with: today's, or the one after the last closed day when
- * today's is closed already; what is sold after the closing is the next day's.
+ * The date a new business day opens with: the day it is, also when that day's end was taken
+ * already; what is sold after a closing is still of the day it is sold on, and has an end of its
+ * own. Never before the last closed day: a clock set back writes nothing among the closed ones.
  */
 const nextBusinessDate = (today: string, lastClosed: string | null): string =>
-  lastClosed === null || lastClosed < today ? today : addDays(lastClosed, 1);
+  lastClosed === null || lastClosed < today ? today : lastClosed;
 
 export type { BusinessDayState };
 export { nextBusinessDate, OPEN_DAY_WARNING_HOURS };
