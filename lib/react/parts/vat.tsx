@@ -16,6 +16,8 @@ type CardVat = Pick<ProductVat, "rate" | "source">;
 
 /** The section, and what its dialog asks. */
 const OTHER = { title: "Diğer bilgiler", fields: ["vat_rate"] } as const;
+/** What is sold is invoiced, so one without VAT may say why. */
+const SOLD_OTHER = { ...OTHER, fields: ["vat_rate", "exemption"] } as const;
 /** Where a rate comes from that is not the card's own. */
 const FROM: Readonly<Record<CardVat["source"], string>> = {
   card: "",
@@ -52,4 +54,4 @@ const OtherDetails = ({
 );
 
 export type { CardVat };
-export { OTHER, OtherDetails };
+export { OTHER, OtherDetails, SOLD_OTHER };

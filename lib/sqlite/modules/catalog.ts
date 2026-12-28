@@ -274,7 +274,8 @@ const cardRecord = (
       LEFT JOIN restaurant_station s ON s.id = COALESCE(f.station_id, o.station_id)`,
     where: `f.is_menu = ${isMenu ? 1 : 0}`,
     select: () => `t.name AS name, t.group_id AS "group", g.name AS group_name,
-      f.has_portions AS has_portions, t.vat_rate AS vat_rate, f.station_id AS station,
+      f.has_portions AS has_portions, t.vat_rate AS vat_rate,
+      t.exemption_code AS exemption, f.station_id AS station,
       s.name AS station_name, NULLIF(f.short_name, '') AS short_name,
       NULLIF(f.kitchen_name, '') AS kitchen_name, f.allergens_json AS allergens,
       f.is_alcohol AS is_alcohol, f.pinned AS pinned, f.sort AS sort,
@@ -292,13 +293,13 @@ const cardRecord = (
         params: [days.state().date],
       }),
     },
-    read: ({ allergens, group, has_portions, id, vat_rate }) => ({
+    read: ({ allergens, exemption, group, has_portions, id, vat_rate }) => ({
       vat: products.vat.resolve(
         {
           id: id as ProductId,
           groupId: group as GroupId,
           vatRate: vat_rate as Pct2 | null,
-          exemptionCode: null,
+          exemptionCode: exemption as string | null,
         },
         "sale"
       ),
@@ -421,6 +422,10 @@ const cardRecord = (
         return {
           ...draft,
           vatRate: (value("vat_rate") ?? null) as never,
+          exemptionCode:
+            value("vat_rate") === 0
+              ? ((value("exemption") ?? null) as string | null)
+              : null,
           variants: draft.variants.map((variant) => ({
             ...variant,
             salePrice: ((portionsAfter(value)[0] as PortionRow).price *

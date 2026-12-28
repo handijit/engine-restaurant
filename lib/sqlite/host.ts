@@ -7,6 +7,7 @@ import type {
   OperationTable,
 } from "@handijitcom/engine-kit/sqlite";
 
+import { FOLLOWED_SETTING } from "./card-follow";
 import { RESTAURANT_MIGRATION_CHAIN } from "./chain";
 import { createLiveProgram } from "./live-program";
 import { createAccounts } from "./account";
@@ -125,6 +126,12 @@ const createRestaurantDataHost = ({
         ...sector.operations?.(world),
       };
       world.outputs.install();
+      // The modules have said by now what kinds of place there are to keep.
+      if (world.settings.entry(FOLLOWED_SETTING).version === null)
+        engine.context.transaction(() => {
+          world.services.cards.catchUp();
+          world.settings.save(FOLLOWED_SETTING, true);
+        });
       return operations;
     },
   });

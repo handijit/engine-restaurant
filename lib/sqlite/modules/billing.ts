@@ -9,6 +9,7 @@ import {
   documentRecordService,
   seriesRecordService,
 } from "@handijitcom/domain-commercial-document/sqlite";
+import type { ProductId } from "@handijitcom/domain-product";
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
@@ -62,7 +63,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
     outputs,
     papers,
     payments,
-    services: { documents, invoices, party, treasury },
+    services: { cards, documents, invoices, party, products, treasury },
     till,
   } = world;
   const { db } = data;
@@ -157,6 +158,12 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
           discountAmount: (lineAmount(quantity as Qty4, unitPrice) -
             paid) as Kurus,
           vatRate: line.taxRate as Pct2,
+          // Its card's reason; asked as the invoice is issued when the card says none.
+          exemptionCode:
+            line.taxRate === 0 && line.productId !== null
+              ? (products.vat.of(line.productId as ProductId, "sale")
+                  ?.exemptionCode ?? null)
+              : null,
         },
       ];
     });
@@ -450,16 +457,23 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
             })),
           });
           return drafted(
-            documents.updateDraft(draft.id, draft.version, {
-              origin: { type: ORDER_SOURCE, id: order },
-            })
+            cards.renew(
+              documents.updateDraft(draft.id, draft.version, {
+                origin: { type: ORDER_SOURCE, id: order },
+              })
+            )
           );
         },
       }),
       "billing.invoice.issue": operation({
-        input: z.object({ invoice: id, version: z.number().int().min(1) }),
+        input: z.object({
+          invoice: id,
+          version: z.number().int().min(1),
+          /** Why the lines without VAT that do not say it have none. */
+          exemption: id.nullable().default(null),
+        }),
         write: true,
-        run: ({ invoice, version }) => {
+        run: ({ exemption, invoice, version }) => {
           const draft = needInvoice(invoice);
           const changed =
             draft.type === SALES_INVOICE &&
@@ -474,9 +488,23 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
               "WRONG_STATUS",
               "Taslaktan sonra iade yapılmış; taslağı silip yeniden hazırlayın."
             );
-          const issued = invoices.issue(invoice, version);
+          const issued = invoices.issue(invoice, version, { exemption });
           outputs.render({ output: OUTPUT.invoice, record: issued.id });
           return { id: issued.id, number: issued.number };
+        },
+      }),
+      // Why lines of a draft have no VAT, written before it is issued.
+      "billing.invoice.exemption": operation({
+        input: z.object({
+          invoice: id,
+          version: z.number().int().min(1),
+          exemption: id,
+          lines: z.array(id).max(500).optional(),
+        }),
+        write: true,
+        run: ({ exemption, invoice, lines, version }) => {
+          needInvoice(invoice);
+          return drafted(invoices.exempt(invoice, version, exemption, lines));
         },
       }),
       // Cut to the wrong customer or by mistake: the payments and the stock stay as they are, the order

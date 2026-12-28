@@ -38,11 +38,17 @@ const ordersOf = (venue: Venue): readonly OrderView[] =>
     .read<{ id: string }>("SELECT id FROM restaurant_order ORDER BY no")
     .map(({ id }) => venue.call<OrderView>("orders.get", { order: id }));
 /** The order of a dish at the counter, paid with a tender's kind. */
-const paid = (venue: Venue, price: number, kind = "cash", more = {}) => {
+const paid = (
+  venue: Venue,
+  price: number,
+  kind = "cash",
+  more = {},
+  card = {}
+) => {
   const { order } = venue.call<{ order: OrderView }>("orders.line.add", {
     order: null,
     open: { kind: "counter" },
-    line: { product: venue.product("Köfte", price).id, qty: 20_000 },
+    line: { product: venue.product("Köfte", price, card).id, qty: 20_000 },
   });
   const tender = venue
     .call<readonly { id: string; kind: string }[]>("treasury.tenders")
@@ -371,4 +377,27 @@ it("says why the payment does not open when the ways to pay cannot be read", asy
   isBroken = false;
   await click("Ödeme al");
   await inDialog();
+});
+
+it("asks why a dish has no VAT as its invoice is issued", async () => {
+  const venue = openVenue();
+  paid(venue, 15_000, "cash", {}, { vat_rate: 0 });
+  venue.save("party.contact", { name: "Deniz Ltd.", kind: "customer" });
+  await openProgram("Kasa", { venue });
+  fireEvent.click(await screen.findByText("Sipariş 1"));
+  await menu("Fatura hazırla");
+  await choose(/^Müşteri/, "Deniz Ltd.");
+  await press("Taslağı hazırla");
+  await click("Faturayı kes");
+  fireEvent.click(
+    await (
+      await inDialog()
+    ).findByRole("combobox", { name: /KDV istisna kodu/ })
+  );
+  fireEvent.click(await screen.findByRole("option", { name: /^335/ }));
+  await submit("Faturayı kes");
+  await screen.findByText("Fatura kesildi.");
+  expect(venue.rows("billing.invoice")[0]).toMatchObject({
+    number: expect.any(String),
+  });
 });

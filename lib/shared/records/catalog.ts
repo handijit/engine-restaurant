@@ -1,3 +1,4 @@
+import { EXEMPTION_FIELD } from "@handijitcom/domain-commercial-document";
 import { PRODUCT_FIELDS } from "@handijitcom/domain-product";
 import { defineRecord } from "@handijitcom/engine-kit";
 
@@ -147,6 +148,7 @@ const PRODUCT = defineRecord({
       ...VAT,
       help: "Boş bırakın: Ayarlar › Firma’daki oran, alkollü içecekte Kurallar’daki oran kullanılır.",
     },
+    exemption: EXEMPTION_FIELD,
     station: {
       kind: "ref",
       label: "Hazırlandığı yer",
@@ -323,6 +325,7 @@ const MENU = defineRecord({
       ...VAT,
       help: "Boş bırakılırsa Kurallar sekmesindeki oran yazılır.",
     },
+    exemption: EXEMPTION_FIELD,
     choices: {
       kind: "rows",
       label: "İçindekiler",

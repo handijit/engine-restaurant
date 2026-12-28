@@ -36,6 +36,9 @@ import type {
   SettingStore,
 } from "@handijitcom/engine-kit/sqlite";
 
+import { createCardFollow } from "./card-follow";
+import type { CardFollow } from "./card-follow";
+import { RESTAURANT_MIGRATION_CHAIN } from "./chain";
 import { createContactFields } from "./contact-fields";
 import type { ContactFields } from "./contact-fields";
 import { createCardMove, moveReferences, referencesTo } from "./merge";
@@ -50,6 +53,8 @@ const REFERENCES = {
 /** The domain packages' services of one open file. */
 type RestaurantServices = {
   readonly party: PartyStore;
+  /** What waits for a contact follows their card. */
+  readonly cards: CardFollow;
   readonly treasury: TreasuryService;
   readonly documents: CommercialDocumentService;
   readonly invoices: SalesInvoices;
@@ -117,6 +122,7 @@ const createServices = (
       mover("party.contact")(from, to);
     },
     onAccountMerge: mover("party.account"),
+    tables: RESTAURANT_MIGRATION_CHAIN.flatMap(({ tables }) => tables),
   });
   const documents = createCommercialDocumentService(facts, {
     ledger: () => party.ledger,
@@ -160,8 +166,30 @@ const createServices = (
   const promotions = createPromotionService(data, { stacking: "onePerLine" });
   const scheduling = createSchedulingService(data, { onEvent });
   const followups = createFollowupService({ context: data, triggers: [] });
+  const waiting = `FROM restaurant_reservation r
+    JOIN scheduling_appointment p ON p.id = r.appointment_id
+    WHERE r.status IN ('booked', 'confirmed') AND r.deleted_at IS NULL`;
+  const cards = createCardFollow(data, documents, {
+    follow: (contact, renewed) => {
+      for (const { id } of data.db
+        .prepare(`SELECT p.id AS id ${waiting} AND r.contact_id = ?`)
+        .all(contact) as { id: string }[]) {
+        const { endsAt, resources, startsAt, title, version } =
+          scheduling.appointments.get(id);
+        const name = renewed("name", title as string);
+        if (name !== title)
+          scheduling.appointments.save(
+            { id, version, startsAt, endsAt, resources, title: name },
+            // The hour is kept already: a name is no reason to weigh it again.
+            { override: { reason: "Kart değişti" } }
+          );
+      }
+    },
+    waiting: `SELECT r.contact_id AS id ${waiting}`,
+  });
   return {
     party,
+    cards,
     contactFields,
     treasury,
     documents,

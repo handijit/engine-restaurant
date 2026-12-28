@@ -37,6 +37,7 @@ import type { MergePreview } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import type { Accounts } from "../account";
+import { keptBy } from "../card-follow";
 import { day, id } from "../input";
 import type { RestaurantWorld } from "../world";
 
@@ -109,7 +110,7 @@ const contactService = ({
   clock,
   data,
   program,
-  services: { party },
+  services: { cards: follow, party },
 }: RestaurantWorld): ContactRecordService => {
   const cards = contactRecordService(party, {
     context: data,
@@ -169,18 +170,20 @@ const contactService = ({
     ...cards,
     save: ({ values, ...row }, previous) => {
       const address = textOf(values["delivery_address"]);
-      const saved = cards.save(
-        {
-          ...row,
-          values: omit(
-            values,
-            "delivery_address",
-            "delivery_neighborhood",
-            "delivery_note"
-          ),
-        },
-        previous
-      );
+      const write = () =>
+        cards.save(
+          {
+            ...row,
+            values: omit(
+              values,
+              "delivery_address",
+              "delivery_neighborhood",
+              "delivery_note"
+            ),
+          },
+          previous
+        );
+      const saved = row.id === null ? write() : follow.through([row.id], write);
       if (address !== "" && program.isModuleOn("delivery"))
         deliverTo(saved as ContactId, address, values);
       return saved;
@@ -261,6 +264,7 @@ const partyModule = (
 ): OperationTable => {
   const { bridge, clock, data, operations, payments, services } = world;
   const { contacts: cards, ledger } = services.party;
+  const { cards: follow } = services;
   const fields = services.contactFields;
   const contacts = contactService(world);
   const need = (contact: string) => {
@@ -401,11 +405,13 @@ const partyModule = (
             throw restaurantError("INVALID", "İki ayrı kayıt seçin.", "merge");
           need(keep);
           need(merge);
-          cards.merge({
-            keepId: keep as ContactId,
-            mergeId: merge as ContactId,
-            mergeVersion: version,
-          });
+          follow.through([merge, keep], () =>
+            cards.merge({
+              keepId: keep as ContactId,
+              mergeId: merge as ContactId,
+              mergeVersion: version,
+            })
+          );
           return need(keep);
         },
       }),
@@ -419,7 +425,11 @@ const partyModule = (
         input: z.object({ merge: id }),
         write: true,
         run: ({ merge }) => {
-          cards.unmerge({ mergeId: merge as ContactId });
+          // Never merged: domain-party says so.
+          const kept = keptBy(data, merge);
+          follow.through(kept === null ? [] : [merge, kept], () =>
+            cards.unmerge({ mergeId: merge as ContactId })
+          );
           return need(merge);
         },
       }),

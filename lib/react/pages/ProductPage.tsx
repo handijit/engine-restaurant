@@ -25,7 +25,7 @@ import { useState } from "react";
 
 import { Fact, labelIn, moneyText, useRun } from "../kit";
 import { PRODUCT_EDITORS } from "../parts/product-form";
-import { OTHER, OtherDetails } from "../parts/vat";
+import { OtherDetails, SOLD_OTHER } from "../parts/vat";
 import type { CardVat } from "../parts/vat";
 import type { Route } from "../routes";
 import { RecipeTab } from "../stock/recipe-tab";
@@ -77,7 +77,7 @@ const PRODUCT_SECTIONS = {
     title: "Seçenekler ve içerik",
     fields: ["option_groups", "allergens", "is_alcohol"],
   },
-  other: OTHER,
+  other: SOLD_OTHER,
 } as const;
 const MENU_SECTIONS = {
   card: {
@@ -85,7 +85,7 @@ const MENU_SECTIONS = {
     fields: ["name", "group", "price", "choices"],
   },
   sale: { title: "Satış ekranı", fields: ["short_name", "sort", "pinned"] },
-  other: OTHER,
+  other: SOLD_OTHER,
 } as const;
 type Section = keyof typeof PRODUCT_SECTIONS;
 
