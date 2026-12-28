@@ -39,6 +39,7 @@ import { readOnly } from "../parts/cells";
 const EVERY_SECONDS = 20;
 
 const LISTS = [
+  { id: "all", label: "Tümü", empty: "Henüz paket sipariş yok." },
   { id: "new", label: "Yeni", empty: "Gönderilmeyi bekleyen paket yok." },
   { id: "preparing", label: "Hazırlanıyor", empty: "Hazırlanan paket yok." },
   { id: "on_the_way", label: "Yolda", empty: "Yolda paket yok." },
@@ -47,7 +48,6 @@ const LISTS = [
     label: "Teslim edildi",
     empty: "Bugün teslim edilen paket yok.",
   },
-  { id: "all", label: "Tümü", empty: "Henüz paket sipariş yok." },
 ] as const;
 
 const Zones = (): ReactElement => (
@@ -296,7 +296,7 @@ const Packets = ({
 };
 
 /** Paket servis: the orders that leave the place by where they stand, the couriers and the zones. */
-const DeliveryPage: FC<{ readonly tab?: DeliveryTab }> = ({ tab = "new" }) => {
+const DeliveryPage: FC<{ readonly tab?: DeliveryTab }> = ({ tab = "all" }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
   const counts = useLoad(

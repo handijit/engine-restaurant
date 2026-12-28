@@ -97,7 +97,7 @@ const createStamps = (
   /** A gift that is not given after all leaves its stamps on the card. */
   const giveBack = (line: string): void => {
     const rows = ledger.list({ where: "line_id = ?", params: [line] });
-    const [spent] = rows;
+    const spent = rows.find(({ kind }) => kind === "spent");
     if (
       spent === undefined ||
       rows.reduce((sum, { delta }) => sum + delta, 0) === 0
@@ -112,8 +112,29 @@ const createStamps = (
       delta: 0 - spent.delta,
     });
   };
-  /** What is refunded takes its stamps along, as the order's lines are now. */
-  const returned = (line: string): void => {
+  /** A gift that is given after all takes its stamps again. */
+  const spendAgain = (line: string): void => {
+    const rows = ledger.list({ where: "line_id = ?", params: [line] });
+    const spent = rows.find(({ kind }) => kind === "spent");
+    if (
+      spent === undefined ||
+      rows.reduce((sum, { delta }) => sum + delta, 0) !== 0
+    )
+      return;
+    write({
+      contact_id: spent.contact_id,
+      rule_id: spent.rule_id,
+      order_id: spent.order_id,
+      line_id: line,
+      kind: "spent",
+      delta: spent.delta,
+    });
+  };
+  /**
+   * What is refunded takes its stamps along, and brings them again when the refund is taken back:
+   * as the order's lines are now.
+   */
+  const returned = (line: string, isBack: boolean): void => {
     const { order } = db
       .prepare(
         "SELECT order_id AS 'order' FROM restaurant_order_line WHERE id = ?"
@@ -133,13 +154,13 @@ const createStamps = (
         )
         .get(rule, order) as { qty: number };
       const gone = Math.max(0, Math.floor(left.qty / ONE)) - delta;
-      if (gone < 0)
+      if (isBack ? gone > 0 : gone < 0)
         write({
           contact_id: contact,
           rule_id: rule,
           order_id: order,
           line_id: null,
-          kind: "taken_back",
+          kind: isBack ? "earned" : "taken_back",
           delta: gone,
         });
     }
@@ -201,7 +222,12 @@ const createStamps = (
         giveBack(event.lineId);
       if (event.type === "restaurant.line.voided") {
         giveBack(event.lineId);
-        returned(event.lineId);
+        returned(event.lineId, false);
+      }
+      if (event.type === "restaurant.line.restored") spendAgain(event.lineId);
+      if (event.type === "restaurant.line.unvoided") {
+        spendAgain(event.lineId);
+        returned(event.lineId, true);
       }
     },
   };

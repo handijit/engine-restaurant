@@ -4,15 +4,18 @@ import type { PaymentRow } from "@handijitcom/app-kit/react";
 import { equalParts, ONE } from "@handijitcom/engine-restaurant";
 import type {
   OrderAnswer,
+  OrderLine,
   OrderView,
   TenderChoice,
 } from "@handijitcom/engine-restaurant";
 import {
   Alert,
   Field,
+  formatNumber,
   FormGridItem,
   MoneyInput,
   SegmentedControl,
+  StatusBadge,
   Text,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
@@ -26,11 +29,16 @@ import { DEBT_FIELDS, useDebt, useTendersOr } from "../parts/tender";
 type Split = "amount" | "people" | "items";
 type Line = PaymentRow<string>;
 /** What a payment says beside its amount. */
-type More = { readonly tip?: number | null; readonly share?: string };
+type More = {
+  readonly tip?: number | null;
+  readonly share?: string;
+};
 type Paid = {
   readonly answer: OrderAnswer;
   /** The cash to hand back. */
   readonly change: number;
+  /** Whether it was left on the customer's account: all of it, or a part. */
+  readonly credit: "all" | "none" | "some";
   readonly opensDrawer: boolean;
 };
 
@@ -79,6 +87,9 @@ const settle = (
   return { change, payments };
 };
 
+/** How much of a line nobody paid for yet. */
+const unpaidOf = ({ paidQty, qty }: OrderLine): number => qty - paidQty;
+
 /** How many of each dish are paid now, and what they come to. */
 const ItemCounts = ({
   counts,
@@ -92,19 +103,30 @@ const ItemCounts = ({
   <ul className="restaurant-shares">
     {order.lines
       .filter(({ total }) => total > 0)
-      .map(({ id, name, portion, qty, total }) => {
+      .map((line) => {
+        const { id, name, paidQty, portion, total } = line;
         const said = [name, portion].filter(Boolean).join(" · ");
+        const most = Math.ceil(unpaidOf(line) / ONE);
         return (
           <li key={id}>
             <span>{said}</span>
             <span>{moneyText(total)}</span>
-            <Stepper
-              label={`Ödenen adet: ${said}`}
-              min={0}
-              max={Math.ceil(qty / ONE)}
-              value={counts[id] ?? 0}
-              onChange={(count) => onChange(id, count)}
-            />
+            {paidQty > 0 && (
+              <StatusBadge tone="success">
+                {most === 0
+                  ? "Ödendi"
+                  : `${formatNumber(paidQty / ONE, 2)} adedi ödendi`}
+              </StatusBadge>
+            )}
+            {most > 0 && (
+              <Stepper
+                label={`Ödenen adet: ${said}`}
+                min={0}
+                max={most}
+                value={counts[id] ?? 0}
+                onChange={(count) => onChange(id, count)}
+              />
+            )}
           </li>
         );
       })}
@@ -159,23 +181,30 @@ const PayForm = ({
       )
     );
   };
+  /** The dishes counted, each with how much of it that is. */
+  const chosenOf = (of: Readonly<Record<string, number>>) =>
+    order.lines.flatMap((line) => {
+      const count = of[line.id] ?? 0;
+      return count === 0
+        ? []
+        : [{ line, count, qty: Math.min(count * ONE, unpaidOf(line)) }];
+    });
+  const worthOf = (chosen: ReturnType<typeof chosenOf>): number =>
+    Math.min(
+      due,
+      chosen.reduce(
+        (sum, { line, qty }) => sum + Math.round((line.total * qty) / line.qty),
+        0
+      )
+    );
   const choose = (next: Readonly<Record<string, number>>): void => {
     setCounts(next);
-    const chosen = order.lines.flatMap((line) => {
-      const count = next[line.id] ?? 0;
-      return count === 0 ? [] : [{ line, count }];
-    });
-    const amount = chosen.reduce(
-      (sum, { count, line }) =>
-        sum +
-        Math.round((line.total * Math.min(count * ONE, line.qty)) / line.qty),
-      0
-    );
+    const chosen = chosenOf(next);
     setLines([
       {
         id: "items",
         method: lines[0]?.method ?? first,
-        amount: Math.min(amount, due),
+        amount: worthOf(chosen),
       },
     ]);
     setMore({
@@ -201,6 +230,12 @@ const PayForm = ({
   const balance = paymentBalance(due, lines, cash);
   const { change, payments } = settle(due, lines, more, cash);
   const tips = lines.reduce((sum, { id }) => sum + (more[id]?.tip ?? 0), 0);
+  const dishes = split === "items" ? chosenOf(counts) : [];
+  /** What it was for is written on the first payment, when the dishes chosen are paid whole. */
+  const items =
+    dishes.length > 0 && balance.paid >= worthOf(dishes)
+      ? Object.fromEntries(dishes.map(({ line, qty }) => [line.id, qty]))
+      : null;
   const hasDebt = lines.some(({ method }) => kindOf(method) === "credit");
   return (
     <ActionDialog
@@ -222,12 +257,24 @@ const PayForm = ({
       onSubmit={async () => {
         const answer = await onPay({
           order: order.id,
-          payments,
+          payments:
+            items === null
+              ? payments
+              : payments.map((payment, index) =>
+                  index === 0 ? { ...payment, items } : payment
+                ),
           ...(hasDebt ? debt.asked() : {}),
         });
         onPaid({
           answer,
           change,
+          credit: !hasDebt
+            ? "none"
+            : lines.every(
+                  ({ amount, method }) => !amount || kindOf(method) === "credit"
+                )
+              ? "all"
+              : "some",
           opensDrawer: lines.some(
             ({ method }) =>
               tenders.find(({ id }) => id === method)?.opensDrawer === true

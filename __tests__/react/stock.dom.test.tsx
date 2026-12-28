@@ -159,8 +159,31 @@ it("counts what is on the shelf and says what is to be bought", async () => {
   fireEvent.change(editor, { target: { value: "4" } });
   fireEvent.keyDown(editor, { key: "Enter" });
   await screen.findByText("1 / 2 malzeme sayıldı");
-  await screen.findByText(/360,00.*eksik/);
+  await within(grid).findByText(/360,00.*eksik/);
+  // What cannot be read as a quantity holds the count until it is put right.
+  const type = async (value: string): Promise<void> => {
+    const at = within(
+      within(grid).getAllByRole("row")[1] as HTMLElement
+    ).getAllByRole("gridcell")[1] as HTMLElement;
+    fireEvent.mouseDown(at);
+    fireEvent.doubleClick(at);
+    const box = await within(grid).findByRole("textbox");
+    fireEvent.change(box, { target: { value } });
+    fireEvent.keyDown(box, { key: "Enter" });
+  };
+  await type("dört");
   await click("Sayımı tamamla");
+  await screen.findByText("Önce kırmızı görünen miktarı düzeltin.");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await type("4");
+  await waitFor(() =>
+    expect(grid.querySelector("[aria-invalid=true]")).toBeNull()
+  );
+  await click("Sayımı tamamla");
+  // The money it changes is said before it is written.
+  await within(await screen.findByRole("dialog")).findByText(
+    /Stok değerinde.*360,00.*eksik yazılacak/
+  );
   await submit("Sayımı tamamla");
   await screen.findByText("Tamamlandı");
   expect(place.stock(rice)).toBe(4);

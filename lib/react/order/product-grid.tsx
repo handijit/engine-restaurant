@@ -89,7 +89,6 @@ const ProductGrid = ({
       </div>
       <ChipGroup
         label="Ürün grubu"
-        isScrollable
         options={[
           ...(hasPinned ? [{ value: PINNED, label: "Sık satılanlar" }] : []),
           ...groups.map(({ id, name }) => ({ value: id, label: name })),

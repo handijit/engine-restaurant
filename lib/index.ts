@@ -202,6 +202,7 @@ export type {
   OrderDetail,
   OrderLine,
   OrderRowView,
+  RemovedProduct,
   OrderTotals,
   OrderView,
   PaymentView,

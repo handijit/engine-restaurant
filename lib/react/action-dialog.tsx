@@ -3,7 +3,7 @@ import { sayError } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import type { FormRead } from "@handijitcom/app-kit/react";
 import { FormGrid, toast } from "@handijitcom/ui";
-import type { ReactElement, ReactNode } from "react";
+import type { MouseEvent, ReactElement, ReactNode } from "react";
 import { useEffect, useState } from "react";
 
 type Problems = Readonly<Record<string, string>>;
@@ -53,11 +53,14 @@ const ActionDialog = ({
 }): ReactElement => {
   const [problems, setProblems] = useState<Problems>({});
   const [error, setError] = useState<string | null>(null);
+  /** Sent once with something missing: it is said for as long as it is missing. */
+  const [isAsked, setAsked] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const submit = async (): Promise<void> => {
     setProblems({});
+    setError(null);
     // Enter and the button answer alike: what is missing is said, nothing is written.
-    setError(missing ?? null);
+    setAsked(missing !== undefined);
     if (missing !== undefined) return;
     setSaving(true);
     try {
@@ -74,6 +77,14 @@ const ActionDialog = ({
       setSaving(false);
     }
   };
+  /** What was refused is no longer said once a field is changed. */
+  const forget = (): void => {
+    setProblems({});
+    setError(null);
+  };
+  const onPress = ({ target }: MouseEvent): void => {
+    if ((target as Element).closest("button, [role=option]") !== null) forget();
+  };
   return (
     <WriteFormDialog
       isOpen
@@ -82,13 +93,15 @@ const ActionDialog = ({
       submitLabel={submitLabel}
       isDirty={isDirty}
       isSubmitting={isSaving}
-      error={error}
+      error={error ?? (isAsked ? (missing ?? null) : null)}
       reads={reads}
       onClose={onClose}
       onSubmit={submit}
       {...(description === undefined ? {} : { description })}
     >
-      <FormGrid>{children((field) => problems[field])}</FormGrid>
+      <div onChangeCapture={forget} onClickCapture={onPress}>
+        <FormGrid>{children((field) => problems[field])}</FormGrid>
+      </div>
     </WriteFormDialog>
   );
 };

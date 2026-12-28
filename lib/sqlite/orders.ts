@@ -80,6 +80,14 @@ type LineEvent =
       readonly qty: number;
       readonly reason: KnownReason;
     }
+  /** What was taken back of a line stands after all: the line written against it is gone. */
+  | {
+      readonly type: "restaurant.line.unvoided";
+      readonly lineId: string;
+      readonly voidId: string;
+    }
+  /** A line that was dropped with its order is there again. */
+  | { readonly type: "restaurant.line.restored"; readonly lineId: string }
   /** A part of a line became a line of its own. */
   | {
       readonly type: "restaurant.line.split";
@@ -134,7 +142,19 @@ type Orders = {
     parts: readonly LinePart[],
     to: { readonly order: string } | { readonly table: string }
   ) => string;
-  readonly cancel: (order: string, given: GivenReason) => readonly string[];
+  /**
+   * A reason is asked for only when something was sent: it says what became of the materials.
+   * `giveBack` returns what was paid, once the cancellation is written down.
+   */
+  readonly cancel: (
+    order: string,
+    given: Partial<GivenReason>,
+    giveBack: () => void
+  ) => readonly string[];
+  /** When an order was cancelled, if it may be opened again; null when it may not. */
+  readonly cancelledAt: (order: string) => string | null;
+  /** Opens a cancelled order of the open day again, on its table and with its lines. */
+  readonly uncancel: (order: string) => readonly string[];
   /** Closes an order that is paid; its tables are free. */
   readonly settle: (order: string) => void;
   /** How much of each line of a paid order may still be given back. */
@@ -145,6 +165,8 @@ type Orders = {
     parts: readonly LinePart[],
     given: GivenReason
   ) => string;
+  /** Takes a refund of the open day back: what came back is sold again. */
+  readonly unrefund: (refund: string) => void;
   /** What is asked for bringing it, as a line of its own; 0 takes the line away. */
   readonly setFee: (order: string, amount: number) => void;
   /** Puts one more table to an order that stands on one. */
@@ -175,6 +197,7 @@ const FEE_SORT = 100_000;
 const NO_OFF = Object.freeze({ discount: 0, campaign_amount: 0 });
 const NOT_FOUND = "Adisyon bulunamadı.";
 const CLOSED = "Adisyon kapanmış; değiştirilemez.";
+const DAY_CLOSED = "Bu günün sonu alındı; kapanmış gün değişmez.";
 const LEAVES = "Paket sipariş masaya ya da başka siparişe taşınmaz.";
 
 /** The order's money and its way: every change of an order and its lines is made here. */
@@ -233,6 +256,21 @@ const createOrders = (
     `SELECT 1 FROM restaurant_order o JOIN restaurant_business_day d ON d.id = o.business_day_id
       WHERE o.id = ? AND d.status = 'closed'`
   );
+  const lastCancel = db.prepare(
+    `SELECT created_at AS at, amount FROM restaurant_audit_event
+      WHERE order_id = ? AND action = 'cancel' AND amount >= 0 ORDER BY at DESC, created_at DESC, id DESC LIMIT 1`
+  );
+  /** What went with a cancelled order: what was taken back of its lines, and those dropped. */
+  const rowsSince = {
+    voided: db.prepare(
+      `SELECT id FROM restaurant_order_line
+        WHERE order_id = ? AND created_at >= ? AND void_of_id IS NOT NULL AND deleted_at IS NULL ORDER BY sort, id`
+    ),
+    dropped: db.prepare(
+      `SELECT id, version FROM restaurant_order_line
+        WHERE order_id = ? AND deleted_at >= ? AND void_of_id IS NULL ORDER BY sort, id`
+    ),
+  };
   const read = createOrderView(data);
   const orderOf = (id: string): OrderRow => {
     const order = orders.get(id);
@@ -245,6 +283,23 @@ const createOrders = (
     if (order.status !== "open" && order.status !== "bill_requested")
       throw restaurantError("WRONG_STATUS", CLOSED);
     return order;
+  };
+  /** The cancellation of an order that may still be taken back: its day is open. */
+  const cancellationOf = (
+    id: string
+  ): { readonly at: string; readonly amount: number } | null => {
+    const { refund_of_id, status } = orderOf(id);
+    if (
+      status !== "cancelled" ||
+      refund_of_id !== null ||
+      isDayOver.get(id) !== undefined
+    )
+      return null;
+    // One its last dish left has none: nothing is there to open.
+    return (lastCancel.get(id) ?? null) as {
+      readonly at: string;
+      readonly amount: number;
+    } | null;
   };
   const reopen = (order: OrderRow): void => {
     if (order.status !== "bill_requested") return;
@@ -260,7 +315,7 @@ const createOrders = (
     if (view(id).due < 0)
       throw restaurantError(
         "CONFLICT",
-        "Alınan ödeme kalan tutardan fazla olur. Önce ödemeyi geri alın."
+        "Alınan ödeme kalan tutardan fazla olur. Önce işlemlerden “Alınan ödemeler”i açıp ödemeyi geri alın."
       );
   };
   const lineOf = (id: string): LineRow => {
@@ -781,6 +836,16 @@ const createOrders = (
     return withStation(whole).map((row) => toKitchen(row, qty));
   };
 
+  /** Lets what was taken back stand again. */
+  const putBack = (taken: LineRow): void => {
+    lines.remove(taken.id, taken.version);
+    emit({
+      type: "restaurant.line.unvoided",
+      lineId: taken.void_of_id as string,
+      voidId: taken.id,
+    });
+  };
+
   const voidLine: Orders["voidLine"] = ({ line: id, qty }, given) => {
     const line = dishOf(id);
     const order = editable(line.order_id);
@@ -818,7 +883,7 @@ const createOrders = (
     if (view(fromId).paid !== 0)
       throw restaurantError(
         "CONFLICT",
-        "Ödeme alınmış sipariş başka siparişe eklenmez. Ötekini bu siparişe ekleyin ya da ödemeyi geri alın."
+        "Ödeme alınmış sipariş başka siparişe eklenmez. Ötekini bu siparişe ekleyin ya da işlemlerden “Alınan ödemeler”i açıp ödemeyi geri alın."
       );
     const before = headOf(fromId);
     const at = now();
@@ -1239,38 +1304,98 @@ const createOrders = (
         close(orderOf(id), "merged", { merged_into_id: target });
       return target;
     },
-    cancel: (id, given) => {
+    cancel: (id, { note = "", reasonId = "" }, giveBack) => {
       const order = editable(id);
-      const reason = audit.reasonOf("cancel", given);
       const head = headOf(id);
-      const { paid, total } = view(id);
-      if (paid !== 0)
-        throw restaurantError(
-          "CONFLICT",
-          "Ödeme alınmış; iptal etmeden önce ödemeyi geri alın."
-        );
-      setFee(id, 0);
+      const { total } = view(id);
       const rows = allOf(id).filter(
-        (line) => line.void_of_id === null && line.menu_line_id === null
+        (line) =>
+          line.void_of_id === null &&
+          line.menu_line_id === null &&
+          // What is asked for bringing goes whole, after the dishes.
+          line.product_id !== null
       );
       const sent = rows.filter(
         (line) => line.prep_status !== "draft" && leftOf(line).qty > 0
       );
-      const gone = sent.flatMap((line) =>
-        takeBack(line, leftOf(line).qty, reason)
-      );
-      for (const line of rows.filter((each) => each.prep_status === "draft"))
-        for (const row of [...partsOf(line.id), line]) dropRow(row);
-      close(orderOf(id), "cancelled");
+      // What is made already took its materials: only the reason says what became of them.
+      const reason =
+        reasonId === "" && sent.length === 0
+          ? null
+          : audit.reasonOf("cancel", { reasonId });
+      // Before the rows go: what was dropped after this is what went with the order.
       audit.write({
         action: "cancel",
         orderId: id,
         amount: total,
         reason,
-        note: given?.note,
+        note,
         staffId: order.waiter_id,
       });
+      giveBack();
+      const gone =
+        reason === null
+          ? []
+          : sent.flatMap((line) => takeBack(line, leftOf(line).qty, reason));
+      setFee(id, 0);
+      for (const line of rows.filter((each) => each.prep_status === "draft"))
+        for (const row of [...partsOf(line.id), line]) dropRow(row);
+      close(orderOf(id), "cancelled");
       return tickets.write("void", head, gone);
+    },
+    cancelledAt: (id) => cancellationOf(id)?.at ?? null,
+    uncancel: (id) => {
+      const order = orderOf(id);
+      const since = cancellationOf(id);
+      if (since === null)
+        throw restaurantError(
+          "WRONG_STATUS",
+          "Yalnız günü kapanmamış, iptal edilmiş sipariş yeniden açılır."
+        );
+      const stood = seats.list({
+        where: "order_id = ? AND released_at = ?",
+        params: [id, order.closed_at as string],
+      });
+      for (const { table_id } of stood)
+        if (openOn(table_id) !== null)
+          throw restaurantError(
+            "CONFLICT",
+            "Masasında şimdi başka adisyon var. Önce onu başka masaya taşıyın ya da kapatın."
+          );
+      for (const { id: seatId, version } of stood)
+        seats.update(seatId, version, { released_at: null } as never);
+      orders.update(id, order.version, { status: "open", closed_at: null });
+      for (const line of rowsSince.voided.all(id, since.at) as Pick<
+        LineRow,
+        "id"
+      >[])
+        putBack(lines.get(line.id) as LineRow);
+      for (const line of rowsSince.dropped.all(id, since.at) as Pick<
+        LineRow,
+        "id" | "version"
+      >[]) {
+        lines.restore(line.id, line.version);
+        emit({ type: "restaurant.line.restored", lineId: line.id });
+      }
+      reprice(id);
+      audit.write({
+        action: "cancel",
+        orderId: id,
+        amount: 0 - since.amount,
+        note: "İptal geri alındı",
+        staffId: order.waiter_id,
+      });
+      // The kitchen was told to stop: it is told again what it has not given yet.
+      return tickets.write(
+        "new",
+        headOf(id),
+        withStation(allOf(id))
+          .filter(
+            (line) => line.void_of_id === null && line.prep_status === "sent"
+          )
+          .map((line) => toKitchen(line, leftOf(line).qty))
+          .filter(({ qty }) => qty > 0)
+      );
     },
     settle: (id) => {
       close(editable(id), "paid");
@@ -1335,6 +1460,23 @@ const createOrders = (
         staffId: order.waiter_id,
       });
       return back;
+    },
+    unrefund: (id) => {
+      const back = orderOf(id);
+      if (back.refund_of_id === null || back.status !== "paid")
+        throw restaurantError("WRONG_STATUS", "Bu iade zaten geri alınmış.");
+      if (isDayOver.get(id) !== undefined)
+        throw restaurantError("PERIOD_LOCKED", DAY_CLOSED);
+      const { total } = view(id);
+      for (const line of allOf(id)) putBack(line);
+      orders.update(id, back.version, { status: "cancelled" });
+      audit.write({
+        action: "refund",
+        orderId: id,
+        amount: total,
+        note: "İade geri alındı",
+        staffId: back.waiter_id,
+      });
     },
     mark: (ids, status) => {
       const at = now();

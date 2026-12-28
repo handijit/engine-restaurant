@@ -74,6 +74,12 @@ const createOrderView = ({
   order: OrderRow,
   rows: readonly LineRow[]
 ) => OrderView) => {
+  /** What the payments that stand were for, of a bill divided by its dishes. */
+  const itemsOf = db.prepare(
+    `SELECT y.items_json AS items FROM restaurant_payment y
+      WHERE y.order_id = ? AND y.items_json <> '{}'
+        AND NOT EXISTS (SELECT 1 FROM restaurant_payment r WHERE r.reverses_id = y.id)`
+  );
   const tablesOf = (order: string): OrderView["tables"] =>
     db
       .prepare(
@@ -105,6 +111,13 @@ const createOrderView = ({
       waiterName: string | null;
     };
     const own = new Set(rows.map((row) => row.id));
+    const paidOf = new Map<string, number>();
+    if (paid !== 0)
+      for (const { items } of itemsOf.all(id) as { items: string }[])
+        for (const [line, qty] of Object.entries(
+          JSON.parse(items) as Record<string, number>
+        ))
+          paidOf.set(line, (paidOf.get(line) ?? 0) + qty);
     const shown = rows
       // What gives a line of another order back is a line of its own here.
       .filter(
@@ -142,6 +155,7 @@ const createOrderView = ({
           held: row.held,
           qty,
           voided: row.qty - qty,
+          paidQty: Math.min(qty, paidOf.get(row.id) ?? 0),
           unitPrice: row.unit_price,
           listPrice: row.list_price,
           amount,

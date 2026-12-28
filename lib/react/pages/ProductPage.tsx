@@ -12,6 +12,7 @@ import {
 } from "@handijitcom/app-kit/react";
 import { ALLERGENS } from "@handijitcom/engine-restaurant";
 import {
+  Alert,
   ConfirmDialog,
   DataTable,
   formatNumber,
@@ -377,6 +378,12 @@ const ProductPage: FC<{
             frame: "cards",
             content: (
               <>
+                {(product.price === 0 ||
+                  product.portions.some(({ price }) => price === 0)) && (
+                  <Alert tone="warning" variant="inline">
+                    {`Fiyatı 0 TL${product.price === 0 ? "" : " olan porsiyonu var"}; ücretsiz satılır. Yanlışsa fiyatı düzeltin.`}
+                  </Alert>
+                )}
                 <ContentCard title={sections.card.title} actions={edit("card")}>
                   <FormGrid>
                     <Fact label="Ad" value={product.name} />

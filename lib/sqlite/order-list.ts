@@ -41,7 +41,11 @@ const FROM = `FROM restaurant_order o LEFT JOIN restaurant_business_day d ON d.i
 
 /** The orders as Kasa and a customer's page list them, the newest first. */
 const createOrderList =
-  ({ db }: Pick<DataContext, "db">): OrderList =>
+  (
+    { db }: Pick<DataContext, "db">,
+    /** What is still owed for an order. */
+    owedOf: (order: string) => number
+  ): OrderList =>
   ({
     contact,
     day,
@@ -88,6 +92,7 @@ const createOrderList =
       .prepare(
         `SELECT o.id AS id, o.no AS no, o.kind AS kind, o.status AS status, d.business_date AS date,
             o.opened_at AS openedAt, o.closed_at AS closedAt, c.name AS contactName, w.name AS waiterName,
+            EXISTS (SELECT 1 FROM restaurant_payment y WHERE y.order_id = o.id AND y.account_id IS NOT NULL) AS isOnAccount,
             o.refund_of_id IS NOT NULL AS isRefund, ${TABLES_SQL} AS tables,
             COALESCE((SELECT SUM(CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END)
               FROM restaurant_order_line l WHERE l.order_id = o.id AND l.deleted_at IS NULL), 0) AS total,
@@ -98,8 +103,8 @@ const createOrderList =
       )
       .all(...params, limit, offset) as (Omit<
       OrderRowView,
-      "isRefund" | "name"
-    > & { isRefund: number; tables: string | null })[];
+      "isRefund" | "name" | "owed"
+    > & { isOnAccount: number; isRefund: number; tables: string | null })[];
     return {
       total: (
         db
@@ -113,8 +118,9 @@ const createOrderList =
           total: number;
         }
       ).total,
-      rows: rows.map(({ isRefund, tables, ...row }) => ({
+      rows: rows.map(({ isOnAccount, isRefund, tables, ...row }) => ({
         ...row,
+        owed: isOnAccount === 1 && isRefund === 0 ? owedOf(row.id) : 0,
         isRefund: isRefund === 1,
         name:
           isRefund === 1

@@ -105,6 +105,8 @@ type OrderLine = {
   /** What is left of it (`Qty4`); 0 when it is taken back whole. */
   readonly qty: number;
   readonly voided: number;
+  /** How much of it is paid, of a bill divided by its dishes. */
+  readonly paidQty: number;
   readonly unitPrice: number;
   readonly listPrice: number;
   /** Before the discount. */
@@ -252,6 +254,8 @@ type OrderDetail = {
   readonly isOfToday: boolean;
   /** What is still owed of what was left on account. */
   readonly owed: number;
+  /** A cancellation or a refund of the open day: it may still be taken back. */
+  readonly canTakeBack: boolean;
   /** How much of each line may be given back. */
   readonly returnable: Readonly<Record<string, number>>;
   readonly refunds: readonly {
@@ -274,6 +278,16 @@ type OrderDetail = {
   } | null;
 };
 
+/** A product or a menu that was deleted. */
+type RemovedProduct = {
+  readonly id: string;
+  readonly version: number;
+  readonly name: string;
+  readonly groupName: string | null;
+  readonly isMenu: boolean;
+  readonly removedAt: string;
+};
+
 /** A row of the orders' list. */
 type OrderRowView = {
   readonly id: string;
@@ -289,6 +303,8 @@ type OrderRowView = {
   readonly total: number;
   /** The ways it was paid. */
   readonly tenders: string;
+  /** What is still owed of what was left on account. */
+  readonly owed: number;
   readonly isRefund: boolean;
 };
 
@@ -405,6 +421,7 @@ export type {
   OrderDetail,
   OrderLine,
   OrderRowView,
+  RemovedProduct,
   OrderTotals,
   OrderView,
   PaymentView,

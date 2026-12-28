@@ -18,9 +18,10 @@ import {
   formatDateTime,
   FormGrid,
   Input,
+  toast,
 } from "@handijitcom/ui";
 import type { FC } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Fact, moneyText, useRun } from "../kit";
 import type { Route } from "../routes";
@@ -40,11 +41,23 @@ const valueText = ({ value }: Line): string =>
     ? ""
     : `${moneyText(Math.abs(value))} ${value < 0 ? "eksik" : "fazla"}`;
 
+/** What the count changes in money, said before it is written. */
+const worthText = (short: number, over: number): string => {
+  const said = [
+    ...(short === 0 ? [] : [`${moneyText(Math.abs(short))} eksik`]),
+    ...(over === 0 ? [] : [`${moneyText(over)} fazla`]),
+  ];
+  return said.length === 0
+    ? " Fark yok."
+    : ` Stok değerinde ${said.join(", ")} yazılacak; büyük görünüyorsa miktarları kontrol edin.`;
+};
+
 /** Sayım: what is on the shelf is typed beside what the program says; each is kept at once. */
 const CountPage: FC<{ readonly id: string }> = ({ id }) => {
   const { call, print } = useEngine();
   const navigation = useNavigation<Route>();
   const { run } = useRun();
+  const grid = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
   const [now, setNow] = useState<CountDetail | null>(null);
   const [dialog, setDialog] = useState<"cancel" | "post" | "reverse" | null>(
@@ -79,6 +92,18 @@ const CountPage: FC<{ readonly id: string }> = ({ id }) => {
     ({ barcode, name }) =>
       folded(name).includes(wanted) || barcode === search.trim()
   );
+  /** What could not be read as a quantity is not on the count: it is put right first. */
+  const complete = (): void => {
+    const wrong = grid.current?.querySelector<HTMLElement>(
+      "[aria-invalid=true]"
+    );
+    if (wrong == null) {
+      setDialog("post");
+      return;
+    }
+    wrong.focus();
+    toast.warning("Önce kırmızı görünen miktarı düzeltin.");
+  };
   const close = (): void => setDialog(null);
   const finish = async (
     act: "cancel" | "post" | "reverse",
@@ -109,7 +134,7 @@ const CountPage: FC<{ readonly id: string }> = ({ id }) => {
               nextStep: {
                 label: "Sayımı tamamla",
                 isWrite: true,
-                onClick: () => setDialog("post"),
+                onClick: complete,
               },
             }
           : {})}
@@ -178,79 +203,82 @@ const CountPage: FC<{ readonly id: string }> = ({ id }) => {
                     />
                   }
                 >
-                  <EditableGrid<Line>
-                    label="Sayılan malzemeler"
-                    rows={shown}
-                    rowKey={(line) => line.id}
-                    isReadOnly={!isOpen}
-                    empty={{
-                      title:
-                        lines.length === 0
-                          ? "Sayılacak malzeme yok."
-                          : "Bu adla malzeme yok.",
-                    }}
-                    onChange={async (changes) => {
-                      for (const { rowKey, value } of changes)
-                        setNow(
-                          await call<CountDetail>("inventory.count.set", {
-                            count: id,
-                            material: rowKey,
-                            counted: value,
-                          })
-                        );
-                    }}
-                    columns={[
-                      {
-                        key: "name",
-                        label: "Malzeme",
-                        width: "minmax(180px, 1fr)",
-                        isRowHeader: true,
-                        render: ({ name }) => name,
-                      },
-                      {
-                        key: "expected",
-                        label: "Kayıtlı",
-                        width: "140px",
-                        align: "end",
-                        render: ({ expected, unit }) => qtyText(expected, unit),
-                      },
-                      {
-                        key: "counted",
-                        label: "Sayılan",
-                        width: "140px",
-                        align: "end",
-                        render: ({ counted: there, unit }) =>
-                          there === null ? "" : qtyText(there, unit),
-                        edit: {
-                          text: ({ counted: there }) =>
-                            there === null
-                              ? ""
-                              : formatQuantity(there as never, 3),
-                          parse: (text) => {
-                            if (text.trim() === "") return { value: null };
-                            const value = parseQuantity(text);
-                            return value === null || value < 0
-                              ? { error: "Miktarı sayı olarak yazın." }
-                              : { value };
+                  <div ref={grid}>
+                    <EditableGrid<Line>
+                      label="Sayılan malzemeler"
+                      rows={shown}
+                      rowKey={(line) => line.id}
+                      isReadOnly={!isOpen}
+                      empty={{
+                        title:
+                          lines.length === 0
+                            ? "Sayılacak malzeme yok."
+                            : "Bu adla malzeme yok.",
+                      }}
+                      onChange={async (changes) => {
+                        for (const { rowKey, value } of changes)
+                          setNow(
+                            await call<CountDetail>("inventory.count.set", {
+                              count: id,
+                              material: rowKey,
+                              counted: value,
+                            })
+                          );
+                      }}
+                      columns={[
+                        {
+                          key: "name",
+                          label: "Malzeme",
+                          width: "minmax(180px, 1fr)",
+                          isRowHeader: true,
+                          render: ({ name }) => name,
+                        },
+                        {
+                          key: "expected",
+                          label: "Kayıtlı",
+                          width: "140px",
+                          align: "end",
+                          render: ({ expected, unit }) =>
+                            qtyText(expected, unit),
+                        },
+                        {
+                          key: "counted",
+                          label: "Sayılan",
+                          width: "140px",
+                          align: "end",
+                          render: ({ counted: there, unit }) =>
+                            there === null ? "" : qtyText(there, unit),
+                          edit: {
+                            text: ({ counted: there }) =>
+                              there === null
+                                ? ""
+                                : formatQuantity(there as never, 3),
+                            parse: (text) => {
+                              if (text.trim() === "") return { value: null };
+                              const value = parseQuantity(text);
+                              return value === null || value < 0
+                                ? { error: "Miktarı sayı olarak yazın." }
+                                : { value };
+                            },
                           },
                         },
-                      },
-                      {
-                        key: "difference",
-                        label: "Fark",
-                        width: "120px",
-                        align: "end",
-                        render: differenceText,
-                      },
-                      {
-                        key: "value",
-                        label: "Farkın değeri",
-                        width: "170px",
-                        align: "end",
-                        render: valueText,
-                      },
-                    ]}
-                  />
+                        {
+                          key: "difference",
+                          label: "Fark",
+                          width: "120px",
+                          align: "end",
+                          render: differenceText,
+                        },
+                        {
+                          key: "value",
+                          label: "Farkın değeri",
+                          width: "170px",
+                          align: "end",
+                          render: valueText,
+                        },
+                      ]}
+                    />
+                  </div>
                 </TableCard>
               </>
             ),
@@ -261,7 +289,7 @@ const CountPage: FC<{ readonly id: string }> = ({ id }) => {
         isOpen={dialog === "post"}
         variant="neutral"
         title="Sayım tamamlansın mı?"
-        description={`${String(counted)} malzemenin stoğu saydığınız miktara getirilir. Saymadıklarınız olduğu gibi kalır.`}
+        description={`${String(counted)} malzemenin stoğu saydığınız miktara getirilir. Saymadıklarınız olduğu gibi kalır.${worthText(short, over)}`}
         confirmLabel="Sayımı tamamla"
         onClose={close}
         onConfirm={() => finish("post", "Sayım tamamlandı, stok düzeltildi.")}

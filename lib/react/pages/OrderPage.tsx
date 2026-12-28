@@ -1,9 +1,5 @@
 import { formatDateTime, formatDay } from "@handijitcom/app-kit";
-import {
-  ReasonDialog,
-  useEngine,
-  useLoad,
-} from "@handijitcom/app-kit/program-react";
+import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import {
   RecordPage,
   Reference,
@@ -13,21 +9,17 @@ import {
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import type { RecordAction } from "@handijitcom/app-kit/react";
-import {
-  ONE,
-  ORDER_KINDS,
-  ORDER_STATUSES,
-  OUTPUT,
-} from "@handijitcom/engine-restaurant";
+import { ONE, ORDER_KINDS, OUTPUT } from "@handijitcom/engine-restaurant";
 import type {
+  OrderAnswer,
   OrderDetail,
   OrderLine,
   PaymentView,
 } from "@handijitcom/engine-restaurant";
 import {
+  ConfirmDialog,
   DataTable,
   formatNumber,
-  toast,
   TotalsList,
   UISize,
   UIVariant,
@@ -40,14 +32,15 @@ import {
   InvoiceDialog,
   RefundDialog,
 } from "../cash/order-dialogs";
-import { usePrintPaper } from "../devices";
+import { orderStatus } from "../cash/order-table";
+import { usePrintPaper, usePrintSlips } from "../devices";
 import { labelIn, moneyText, useRun } from "../kit";
 import { CollectFor } from "../parts/collect";
 import type { Route } from "../routes";
 import { readOnly } from "../parts/cells";
 
 type Dialog =
-  | { readonly kind: "collect" | "invoice" | "refund" }
+  | { readonly kind: "collect" | "invoice" | "refund" | "takeBack" }
   | { readonly kind: "correct" | "reverse"; readonly payment: PaymentView };
 
 const Lines = ({ order }: Pick<OrderDetail, "order">): ReactElement => (
@@ -262,6 +255,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
   const open = useOpen<Route>();
   const { run } = useRun();
   const printPaper = usePrintPaper();
+  const printSlips = usePrintSlips();
   const [tab, setTab] = useState("summary");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const load = useLoad(
@@ -285,11 +279,20 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
         tabs={[]}
       />
     );
-  const { invoice, order, original, owed, refunds, returnable } = detail;
+  const {
+    canTakeBack,
+    invoice,
+    order,
+    original,
+    owed,
+    payments,
+    refunds,
+    returnable,
+  } = detail;
   const isRefund = original !== null;
   const isPaid = order.status === "paid" && !isRefund;
   const isOpen = order.closedAt === null;
-  const status = ORDER_STATUSES.find(({ value }) => value === order.status);
+  const status = orderStatus({ isRefund, owed, status: order.status });
   const close = (): void => setDialog(null);
   const toInvoice = (to: string): void =>
     navigation.navigate({ view: "invoice", id: to });
@@ -298,6 +301,23 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
       order: id,
     });
     if (made !== undefined) toInvoice(made.id);
+  };
+  const takeBack = async (): Promise<void> => {
+    const answer = isRefund
+      ? await run<undefined>(
+          "billing.refund.reverse",
+          { refund: id },
+          { done: "İade geri alındı." }
+        )
+      : await run<OrderAnswer>(
+          "orders.cancel.reverse",
+          { order: id },
+          { done: "İptal geri alındı." }
+        );
+    close();
+    load.reload();
+    // The kitchen is told again what it had stopped.
+    if (answer?.tickets !== undefined) await printSlips(answer.tickets);
   };
   const returnsInvoice = original?.hasInvoice === true && invoice === null;
   const invoiceAction: readonly RecordAction[] =
@@ -340,10 +360,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
             : order.name
         }
         reference={`No ${String(order.no)}`}
-        status={{
-          label: isRefund ? "İade" : (status?.label ?? ""),
-          tone: isRefund ? "warning" : (status?.tone ?? "neutral"),
-        }}
+        status={status}
         meta={
           <>
             {[
@@ -424,6 +441,16 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
                 },
               ]
             : []),
+          ...(canTakeBack
+            ? [
+                {
+                  id: "take-back",
+                  label: isRefund ? "İadeyi geri al" : "İptali geri al",
+                  isWrite: true,
+                  onSelect: () => setDialog({ kind: "takeBack" }),
+                },
+              ]
+            : []),
         ]}
         activeTabId={tab}
         onTabChange={setTab}
@@ -477,20 +504,37 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
         />
       )}
       {dialog?.kind === "reverse" && (
-        <ReasonDialog
-          title="Ödemeyi geri al"
+        <ConfirmDialog
+          isOpen
+          variant="neutral"
+          title="Ödeme geri alınsın mı?"
           description={`${dialog.payment.tender}, ${moneyText(dialog.payment.amount)}. Tutar yeniden ödenecek olur.`}
-          submitLabel="Geri al"
+          confirmLabel="Geri al"
           onClose={close}
-          onSubmit={async (reason) => {
-            await call("billing.payment.reverse", {
-              payment: dialog.payment.id,
-              reason,
-            });
-            toast.success("Ödeme geri alındı.");
+          onConfirm={async () => {
+            await run(
+              "billing.payment.reverse",
+              { payment: dialog.payment.id },
+              { done: "Ödeme geri alındı." }
+            );
             close();
             load.reload();
           }}
+        />
+      )}
+      {dialog?.kind === "takeBack" && (
+        <ConfirmDialog
+          isOpen
+          variant="neutral"
+          title={isRefund ? "İade geri alınsın mı?" : "İptal geri alınsın mı?"}
+          description={
+            isRefund
+              ? `${moneyText(0 - order.total)} iade hiç yapılmamış sayılır; verilen para kasaya, düşülen borç müşteriye geri yazılır.`
+              : `${order.name} ürünleriyle yeniden açılır${payments.some(({ isReversal }) => isReversal) ? "; iptalde geri verilen para yeniden alınmış yazılır" : ""}.`
+          }
+          confirmLabel="Geri al"
+          onClose={close}
+          onConfirm={takeBack}
         />
       )}
     </>

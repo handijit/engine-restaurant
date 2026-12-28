@@ -472,7 +472,9 @@ const createGoods = (
       if (goods.payment_movement_id !== null)
         treasury.takeBack(goods.payment_movement_id, {
           date: days.need().date,
-          reason,
+          reason: ["Malzeme alımı geri alındı", reason]
+            .filter(Boolean)
+            .join(": "),
         });
       if (goods.document_id !== null)
         documents.cancel(goods.document_id, { reason, date: clock.today() });

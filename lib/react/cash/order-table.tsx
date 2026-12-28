@@ -8,18 +8,35 @@ import type { ReactElement } from "react";
 import { labelIn, moneyText } from "../kit";
 import { readOnly } from "../parts/cells";
 
-/** Where an order stands, in its colour; one that gives back says so. */
+type Status = {
+  readonly label: string;
+  readonly tone: (typeof ORDER_STATUSES)[number]["tone"] | "warning";
+};
+
+/** Where an order stands, in its colour; one that gives back, or is still owed, says so. */
+const orderStatus = ({
+  isRefund,
+  owed,
+  status,
+}: Pick<OrderRowView, "isRefund" | "owed" | "status">): Status => {
+  if (isRefund)
+    return status === "cancelled"
+      ? { label: "İade geri alındı", tone: "neutral" }
+      : { label: "İade", tone: "warning" };
+  if (status === "paid" && owed > 0)
+    return { label: "Veresiye", tone: "warning" };
+  const { label, tone } = ORDER_STATUSES.find(
+    ({ value }) => value === status
+  ) as Status;
+  return { label, tone };
+};
 const OrderBadge = ({
-  order: { isRefund, status },
+  order,
 }: {
-  readonly order: Pick<OrderRowView, "isRefund" | "status">;
+  readonly order: Parameters<typeof orderStatus>[0];
 }): ReactElement => {
-  const found = ORDER_STATUSES.find(({ value }) => value === status);
-  return isRefund ? (
-    <StatusBadge tone="warning">İade</StatusBadge>
-  ) : (
-    <StatusBadge tone={found?.tone ?? "neutral"}>{found?.label}</StatusBadge>
-  );
+  const { label, tone } = orderStatus(order);
+  return <StatusBadge tone={tone}>{label}</StatusBadge>;
 };
 
 /** Orders, each opening its page. */
@@ -95,4 +112,4 @@ const OrderTable = ({
   );
 };
 
-export { OrderBadge, OrderTable };
+export { OrderBadge, orderStatus, OrderTable };

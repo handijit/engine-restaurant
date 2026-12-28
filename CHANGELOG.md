@@ -13,6 +13,27 @@ All notable changes to this package are documented here. The format follows
   the tills each closed day counted along; no figure of a closed day changes.
 - **"Mutfağa gönder" sends the main course too.** It was held back until the starter was served, and nobody was told.
   Only what is marked "Beklet" waits, and its own button says "Ana yemek: Mutfağa gönder".
+- **A cancelled order asks what became of the money taken**: "Geri verdim" or "Hesabında kalsın"; none is chosen
+  beforehand. It was refused until every payment had been taken back one by one. A reason is asked only when something
+  had been sent.
+- Kasa has one tab "Kurallar" for the ways to pay and the reasons.
+- Cancelling a line starts at one, not at all of it. Paket servis opens on "Tümü".
+
+### Added
+
+- **What was done by mistake is undone**: a cancelled order (its dishes, materials, stamps and money come back, the kitchen
+  is told again), a refund, a payment of an open order ("Alınan ödemeler"), a customer's payment on their page, and a
+  deleted dish or menu ("Silinen ürünler"). No row is erased; what is written against it is of the day it is done on.
+- A payment by dish keeps which dishes it was for: they say "Ödendi" and are not offered again.
+- The database step adds `restaurant_payment.items_json` and `restaurant_consumption.void_id`; no figure changes.
+
+### Fixed
+
+- An order left on account said "Ödeme alındı" and "Ödendi": it says "Veresiye yazıldı" and "Veresiye".
+- A count says what it changes in money before it is written, and does not finish while a quantity cannot be read.
+- A dish of 0 TL is warned of on its card and in the list.
+- The day's end says what tips are in the till beside its sum.
+- An error in a dialog goes once what it is about is put right.
 
 ## [1.0.7] - 2026-12-28
 

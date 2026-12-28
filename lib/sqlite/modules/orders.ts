@@ -3,6 +3,7 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
   ONE,
   ORDER_KINDS,
+  OUTPUT,
   qtyText,
   restaurantError,
 } from "@handijitcom/engine-restaurant";
@@ -65,6 +66,8 @@ const ordersModule = ({
   deliveries,
   operations,
   orders,
+  outputs,
+  payments,
 }: RestaurantWorld): OperationTable => {
   const answer = (
     order: string,
@@ -282,9 +285,28 @@ const ordersModule = ({
         ),
     }),
     "orders.cancel": operation({
-      input: z.object({ order: id, ...reason }),
+      input: z.object({
+        order: id,
+        /** Asked for only when something was sent. */
+        reasonId: z.string().optional(),
+        note: note.optional(),
+        /** What becomes of what was paid. */
+        money: z.enum(["returned", "kept"]).optional(),
+        /** Whose account it stays on; default the order's own customer. */
+        contactId: id.nullable().optional(),
+      }),
       write: true,
-      run: ({ order, ...given }) => answer(order, orders.cancel(order, given)),
+      run: ({ order, ...given }) => {
+        const { receipts, tickets } = payments.cancel(order, given);
+        for (const record of receipts)
+          outputs.render({ output: OUTPUT.receipt, record });
+        return answer(order, tickets);
+      },
+    }),
+    "orders.cancel.reverse": operation({
+      input: z.object({ order: id }),
+      write: true,
+      run: ({ order }) => answer(order, payments.uncancel(order)),
     }),
   });
 };

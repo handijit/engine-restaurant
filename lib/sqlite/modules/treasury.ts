@@ -39,12 +39,22 @@ const KIND_LABELS: Readonly<Record<string, string>> = {
 const movementView = (row: MovementListRow): CashMovement => ({
   id: row.id,
   number: row.number,
-  kindLabel: KIND_LABELS[row.kind] as string,
+  kindLabel:
+    row.reversalOf === null
+      ? (KIND_LABELS[row.kind] as string)
+      : `${KIND_LABELS[row.kind] as string} geri alındı`,
   amount: row.amount,
   date: row.date,
   at: row.createdAt,
   accountName: row.accountName,
-  detail: [row.partyName, row.documentRef, row.description]
+  detail: [
+    row.partyName,
+    row.documentRef,
+    // Of what was taken back the user's words are why, not what it was.
+    row.reversalOf === null || row.description?.includes("geri alındı")
+      ? row.description
+      : ["Neden:", row.description].join(" "),
+  ]
     .filter(Boolean)
     .join(" · "),
   // An order's money goes back with the order, what was collected with its receipt.
@@ -169,11 +179,16 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
           from: day.optional(),
           to: day.optional(),
           search: z.string().max(200).optional(),
+          /** Only what was taken from, or paid to, one person. */
+          contact: id.optional(),
           offset: z.number().int().min(0).default(0),
           limit: z.number().int().min(1).max(500).default(100),
         }),
-        run: ({ from, limit, offset, search, to }) => {
+        run: ({ contact, from, limit, offset, search, to }) => {
           const page = treasury.movements({
+            ...(contact === undefined
+              ? {}
+              : { partyAccountId: payments.accountOf(contact) as never }),
             ...(from === undefined ? {} : { from }),
             ...(to === undefined ? {} : { to }),
             ...(search === undefined ? {} : { search }),

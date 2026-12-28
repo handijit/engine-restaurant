@@ -33,7 +33,12 @@ type OrderWork = {
   readonly change: (
     channel: string,
     input: Readonly<Record<string, unknown>>,
-    done?: { readonly text: string; readonly canTakeBack?: boolean }
+    done?: {
+      readonly text: string;
+      readonly canTakeBack?: boolean;
+      /** The channel that takes it back, given the order. */
+      readonly reverse?: string;
+    }
   ) => Promise<OrderAnswer>;
   /** The same from a button: a refusal is said in a message. */
   readonly attempt: (
@@ -81,6 +86,15 @@ const useOrder = (first: OrderView | null, opening: Opening): OrderWork => {
       if (latest.current === null) return;
       show(await call<OrderView>("orders.get", { order: latest.current.id }));
     });
+  const turnBack = (channel: string): Promise<void> =>
+    next(async () => {
+      const answer = await call<OrderAnswer>(channel, {
+        order: (latest.current as OrderView).id,
+      });
+      void print(answer.tickets);
+      show(answer.order);
+      toast.success("İptal geri alındı.");
+    });
   const ask = async (
     ...[channel, input, done]: Parameters<OrderWork["change"]>
   ): Promise<OrderAnswer> => {
@@ -91,6 +105,10 @@ const useOrder = (first: OrderView | null, opening: Opening): OrderWork => {
         ? {}
         : {
             done: done.text,
+            reverse:
+              done.reverse === undefined
+                ? undefined
+                : () => turnBack(done.reverse as string),
             onUndone:
               done.canTakeBack === true ? () => void reload() : undefined,
           }

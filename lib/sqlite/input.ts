@@ -35,6 +35,8 @@ const paymentLines = z
       tip: money.optional(),
       given: money.optional(),
       share: z.string().trim().max(60).optional(),
+      /** How many of each line it is for, when the bill is divided by its dishes. */
+      items: z.record(id, z.number().int().min(1).max(100_000_000)).optional(),
     })
   )
   .max(50);

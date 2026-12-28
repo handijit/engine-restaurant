@@ -213,7 +213,6 @@ describe("Paying an order", () => {
         "orders.line.price",
         { line, unitPrice: 0, reasonId: place.reason("price_override") },
       ],
-      ["orders.cancel", { order: order.id, reasonId: place.reason("cancel") }],
       [
         "orders.merge",
         { from: order.id, into: place.order(["Çay", 20 * TL]).id },

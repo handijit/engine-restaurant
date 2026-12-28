@@ -41,6 +41,8 @@ type OpenDay = {
     readonly sales: readonly Line[];
   }[];
   readonly blockers: readonly DayBlocker[];
+  /** What waits to be given out to the staff. */
+  readonly tips: number;
 };
 type Closing = {
   readonly sessionId: string;
@@ -304,17 +306,14 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
       const summaryOf = ({ session }: DayTill): SessionSummary =>
         treasury.sessionSummary(session.id);
       const paid = tendered(day);
-      const waiting = tips.waiting();
       return {
+        tips: tips.waiting(),
         tills: [
           {
             accountId: first.account.id,
             summary: summaryOf(first),
             comparisons: compared(paid, salesOf(day)),
-            lines:
-              waiting === 0
-                ? []
-                : [{ label: "Dağıtılacak bahşiş", amount: waiting as Kurus }],
+            lines: [],
             sales: linesOf(paid, ({ amount }) => amount),
           },
           // The sales and the cards are the day's, asked once.

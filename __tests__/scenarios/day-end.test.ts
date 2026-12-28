@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { shop, TL } from "../support/shop";
 
 type OpenDay = {
+  readonly tips: number;
   readonly tills: readonly [
     {
       readonly summary: {
@@ -114,9 +115,11 @@ describe("The day's end", () => {
     place.call("delivery.settle", { courier, counted: 180 * TL });
     const day = place.read();
     expect(day.blockers).toEqual([]);
+    // The tips are said beside the count: no line of its sum.
+    expect(day.tips).toBe(15 * TL);
     expect(day.tills[0]).toMatchObject({
       summary: { expected: 390 * TL },
-      lines: [{ label: "Dağıtılacak bahşiş", amount: 15 * TL }],
+      lines: [],
       sales: [{ label: "Nakit", amount: 400 * TL }, { amount: 100 * TL }],
     });
     const [card, register] = day.tills[0].comparisons;

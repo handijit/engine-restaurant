@@ -7,16 +7,19 @@ import type {
   BusinessDayState,
   DayBlocker,
 } from "@handijitcom/engine-restaurant";
-import { Button, EmptyState, UIVariant } from "@handijitcom/ui";
+import { Alert, Button, EmptyState, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { usePrintPaper } from "../devices";
+import { moneyText } from "../kit";
 import type { Route } from "../routes";
 
 /** The day as `treasury.session.read` answers it: a blocker names what opens it. */
 type ReadDay = Omit<Awaited<ReturnType<CashClosePort["read"]>>, "blockers"> & {
   readonly blockers: readonly DayBlocker[];
+  /** The tips that wait to be given out: they are in the till, and no part of its sum. */
+  readonly tips: number;
 };
 
 const WAYS: Readonly<
@@ -39,35 +42,49 @@ const DayEndWizard = (): ReactElement => {
   const printPaper = usePrintPaper();
   const navigation = useNavigation<Route>();
   const closed = useRef("");
+  const [tips, setTips] = useState(0);
   return (
-    <CashCloseWizard
-      port={{
-        read: async () => {
-          const day = await call<ReadDay>("treasury.session.read");
-          return {
-            ...day,
-            blockers: day.blockers.map(({ action, text }) => ({
-              text,
-              action: {
-                label: WAYS[action].label,
-                onClick: () => navigation.navigate(WAYS[action].route),
-              },
-            })),
-          };
-        },
-        // Asking for the till opens its day.
-        open: () => Promise.resolve(),
-        close: async (counts) => {
-          const { id } = await call<{ id: string }>("treasury.session.close", {
-            counts,
-          });
-          closed.current = id;
-        },
-        print: () =>
-          printPaper({ output: OUTPUT.dayEnd, record: closed.current }),
-      }}
-      onDone={() => navigation.navigate({ view: "cash", tab: "day-end" })}
-    />
+    <>
+      {tips > 0 && (
+        <Alert tone="info" variant="inline">
+          {`Dağıtılacak bahşiş ${moneyText(tips)}. Çalışanların parasıdır; aşağıdaki toplama eklenmez.`}
+        </Alert>
+      )}
+      <CashCloseWizard
+        port={{
+          read: async () => {
+            const { tips: waiting, ...day } = await call<ReadDay>(
+              "treasury.session.read"
+            );
+            setTips(waiting);
+            return {
+              ...day,
+              blockers: day.blockers.map(({ action, text }) => ({
+                text,
+                action: {
+                  label: WAYS[action].label,
+                  onClick: () => navigation.navigate(WAYS[action].route),
+                },
+              })),
+            };
+          },
+          // Asking for the till opens its day.
+          open: () => Promise.resolve(),
+          close: async (counts) => {
+            const { id } = await call<{ id: string }>(
+              "treasury.session.close",
+              {
+                counts,
+              }
+            );
+            closed.current = id;
+          },
+          print: () =>
+            printPaper({ output: OUTPUT.dayEnd, record: closed.current }),
+        }}
+        onDone={() => navigation.navigate({ view: "cash", tab: "day-end" })}
+      />
+    </>
   );
 };
 

@@ -27,7 +27,10 @@ import {
   PRODUCT_GROUP,
   restaurantError,
 } from "@handijitcom/engine-restaurant";
-import type { OptionEffect } from "@handijitcom/engine-restaurant";
+import type {
+  OptionEffect,
+  RemovedProduct,
+} from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import { nothing } from "../input";
@@ -505,6 +508,14 @@ const cardRecord = (
       card.remove(item);
     },
     restore: (item) => {
+      const { name } = db
+        .prepare("SELECT name FROM product_product WHERE id = ?")
+        .get(item.id) as { name: string };
+      if (byName(name).some((id) => id !== item.id))
+        throw restaurantError(
+          "CONFLICT",
+          `“${name}” adıyla başka bir ürün var. Önce onun adını değiştirin.`
+        );
       card.restore(item);
       return get(item.id) as NonNullable<ReturnType<typeof get>>;
     },
@@ -539,6 +550,25 @@ const catalogModule = (world: RestaurantWorld): OperationTable => {
       "catalog.scan": operation({
         input: z.object({ code: z.string().max(200) }),
         run: ({ code }) => catalog.byBarcode(code),
+      }),
+      // The products and menus that were deleted, the last one first: each may be brought back.
+      "catalog.removed": operation({
+        input: nothing,
+        run: (): readonly RemovedProduct[] =>
+          (
+            data.db
+              .prepare(
+                `SELECT p.id AS id, p.version AS version, p.name AS name, p.deleted_at AS removedAt,
+                    f.is_menu AS isMenu, g.name AS groupName
+                  FROM product_product p JOIN restaurant_product_profile f ON f.product_id = p.id
+                  LEFT JOIN product_group g ON g.id = p.group_id
+                  WHERE p.deleted_at IS NOT NULL
+                    AND f.id = (SELECT id FROM restaurant_product_profile WHERE product_id = p.id
+                      ORDER BY deleted_at IS NOT NULL, updated_at DESC, id DESC LIMIT 1)
+                  ORDER BY p.deleted_at DESC, p.id LIMIT 500`
+              )
+              .all() as (Omit<RemovedProduct, "isMenu"> & { isMenu: number })[]
+          ).map((row) => ({ ...row, isMenu: row.isMenu === 1 })),
       }),
       "catalog.sold-out.set": operation({
         input: z.object({ product: z.string(), soldOut: z.boolean() }),

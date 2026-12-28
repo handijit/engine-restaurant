@@ -55,6 +55,12 @@ type ConsumptionRow = {
   readonly cost: number;
   readonly is_recorded: number;
 };
+/** One written back with a dish. */
+type BackRow = ConsumptionRow & {
+  readonly order_line_id: string;
+  readonly kind: "return" | "waste";
+  readonly stock_movement_id: string | null;
+};
 
 const createRecipes = (
   data: DataContext,
@@ -164,9 +170,10 @@ const createRecipes = (
     row: Omit<ConsumptionRow, "id" | "is_recorded"> & {
       readonly movementId: string | null;
       readonly isRecorded: boolean;
+      readonly voidId?: string;
     }
   ): void => {
-    const { isRecorded, movementId, ...rest } = row;
+    const { isRecorded, movementId, voidId = null, ...rest } = row;
     ledger.insert({
       ...rest,
       order_line_id: line,
@@ -174,6 +181,7 @@ const createRecipes = (
       business_day_id: days.need().id,
       stock_movement_id: movementId,
       is_recorded: isRecorded,
+      void_id: voidId,
       at: now(),
     } as never);
   };
@@ -224,15 +232,16 @@ const createRecipes = (
   const voided = ({
     lineId,
     qty,
-    reason: { stockEffect },
+    reason,
     voidId,
   }: Extract<LineEvent, { type: "restaurant.line.voided" }>): void => {
+    const { stockEffect } = reason;
     // What was eaten stays eaten.
     if (stockEffect === "none") return;
     const { qty: whole } = lineOf(lineId);
     const { gone } = db
       .prepare(
-        "SELECT -SUM(qty) AS gone FROM restaurant_order_line WHERE void_of_id = ?"
+        "SELECT -SUM(qty) AS gone FROM restaurant_order_line WHERE void_of_id = ? AND deleted_at IS NULL"
       )
       .get(lineId) as { gone: number };
     // Counted from the whole each time, so that the parts come to it to the last gram.
@@ -264,8 +273,27 @@ const createRecipes = (
         cost: 0 - share(row.cost),
         movementId,
         isRecorded,
+        voidId,
       });
     }
+  };
+  const unvoided = (voidId: string): void => {
+    stockroom.undo({ type: BACK_SOURCE, id: voidId });
+    const rows = ledger.list({
+      where: "void_id = ?",
+      params: [voidId],
+    }) as readonly unknown[] as readonly BackRow[];
+    for (const row of rows)
+      write(row.order_line_id, row.kind, {
+        material_id: row.material_id,
+        lot_id: row.lot_id,
+        warehouse_id: row.warehouse_id,
+        qty: 0 - row.qty,
+        cost: 0 - row.cost,
+        movementId: row.stock_movement_id,
+        isRecorded: Boolean(row.is_recorded),
+        voidId,
+      });
   };
   const split = ({
     intoId,
@@ -322,6 +350,7 @@ const createRecipes = (
     follow: (event) => {
       if (event.type === "restaurant.line.sent") sent(event.lineId);
       if (event.type === "restaurant.line.voided") voided(event);
+      if (event.type === "restaurant.line.unvoided") unvoided(event.voidId);
       if (event.type === "restaurant.line.split") split(event);
     },
   };

@@ -21,6 +21,6 @@ it("adds a person, finds them by phone and takes a removal back", async () => {
 
 it("lists the reasons under Kasa", async () => {
   await openProgram("Kasa");
-  fireEvent.click(await screen.findByRole("tab", { name: "Nedenler" }));
+  fireEvent.click(await screen.findByRole("tab", { name: "Kurallar" }));
   expect(await screen.findByText("Gecikme nedeniyle")).toBeTruthy();
 });

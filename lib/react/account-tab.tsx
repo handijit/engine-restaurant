@@ -3,17 +3,26 @@ import {
   StatementTable,
   TableCard,
   useNavigation,
+  WriteButton,
 } from "@handijitcom/app-kit/react";
 import type { StatementRange } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
-import { DataTable, formatDate } from "@handijitcom/ui";
+import type { CashMovement } from "@handijitcom/engine-restaurant";
+import {
+  ConfirmDialog,
+  DataTable,
+  formatDate,
+  UISize,
+  UIVariant,
+} from "@handijitcom/ui";
 import { dateCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { usePrintPaper } from "./devices";
-import { moneyText } from "./kit";
+import { moneyText, useRun } from "./kit";
+import type { Page } from "./kit";
 import type { Route } from "./routes";
 import { readOnly, useCellWrite } from "./parts/cells";
 
@@ -62,6 +71,7 @@ const AccountTab = ({
     to: today(),
   }));
   const write = useCellWrite();
+  const [asked, setAsked] = useState<CashMovement | null>(null);
   const statement = useLoad(
     () =>
       call<{ opening: number; rows: readonly StatementLine[] }>(
@@ -71,6 +81,23 @@ const AccountTab = ({
     // A payment changes the balance: the statement is read again with it.
     [contact, range, account]
   );
+  const { run } = useRun();
+  const payments = useLoad(
+    () => call<Page<CashMovement>>("treasury.movements", { contact, ...range }),
+    [contact, range, account]
+  );
+  const standing = (payments.data?.rows ?? []).filter(
+    ({ isCollection }) => isCollection
+  );
+  const takeBack = async (movement: string): Promise<void> => {
+    await run(
+      "billing.collect.reverse",
+      { movement },
+      { done: "Ödeme geri alındı." }
+    );
+    setAsked(null);
+    onChanged();
+  };
   const paper = {
     output: OUTPUT.accountStatement,
     record: contact,
@@ -163,6 +190,68 @@ const AccountTab = ({
         onRetry={statement.reload}
         emptyText="Bu tarihler arasında hareket yok."
       />
+      {standing.length > 0 && (
+        <TableCard title="Ödemeler">
+          <DataTable<CashMovement>
+            label="Ödemeler"
+            rows={standing}
+            getRowKey={({ id }) => id}
+            columns={readOnly("log", [
+              {
+                key: "date",
+                label: "Tarih",
+                render: ({ date }) => formatDate(date),
+              },
+              {
+                key: "number",
+                label: "Makbuz",
+                isAlwaysVisible: true,
+                render: ({ number }) => number ?? "–",
+              },
+              {
+                key: "account",
+                label: "Hesap",
+                render: ({ accountName }) => accountName,
+              },
+              {
+                key: "amount",
+                label: "Tutar",
+                isMoney: true,
+                isAlwaysVisible: true,
+                render: ({ amount }) => moneyText(Math.abs(amount)),
+              },
+              {
+                key: "act",
+                srLabel: "İşlemler",
+                align: "end",
+                isPrintHidden: true,
+                render: (row) => (
+                  <WriteButton
+                    type="button"
+                    size={UISize.SMALL}
+                    variant={UIVariant.GHOST}
+                    aria-label={`Geri al: ${row.number ?? moneyText(Math.abs(row.amount))}`}
+                    onClick={() => setAsked(row)}
+                  >
+                    Geri al
+                  </WriteButton>
+                ),
+              },
+            ])}
+          />
+        </TableCard>
+      )}
+      {asked !== null && (
+        <ConfirmDialog
+          isOpen
+          variant="neutral"
+          title="Ödeme geri alınsın mı?"
+          description={`${formatDate(asked.date)}, ${moneyText(Math.abs(asked.amount))}. Kapattığı borç yeniden açılır; karşı kaydı bugüne yazılır.`}
+          confirmLabel="Geri al"
+          onClose={() => setAsked(null)}
+          onConfirm={() => takeBack(asked.id)}
+        />
+      )}
     </>
   );
 };

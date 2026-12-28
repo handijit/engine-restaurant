@@ -70,7 +70,8 @@ ${LINES}</table>
 {{#if payments}}<table class="hd-table"><tbody>
 {{#each payments as row}}<tr><td>{{row.label}}</td><td class="num">{{row.amount | money}}</td></tr>{{/each}}
 {{#if tips}}<tr><td>Bahşiş</td><td class="num">{{tips | money}}</td></tr>{{/if}}
-{{#if change}}<tr><td>Para üstü</td><td class="num">{{change | money}}</td></tr>{{/if}}
+{{#if change}}<tr><td>Alınan para</td><td class="num">{{handed | money}}</td></tr>
+<tr><td>Para üstü</td><td class="num">{{change | money}}</td></tr>{{/if}}
 </tbody></table>{{/if}}
 ${ACCOUNT_LINE_PARTIAL}
 <p class="hd-note hd-center">${NO_RECEIPT}</p>
@@ -200,6 +201,7 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
             amount: Math.abs(amount),
           })),
         tips: order.tips,
+        handed: rows.reduce((sum, { given }) => sum + given, 0),
         change: rows.reduce(
           (sum, { amount, given, tip }) =>
             sum + Math.max(0, given - amount - tip),

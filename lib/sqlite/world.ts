@@ -210,7 +210,7 @@ const createWorld = (
     audit,
     catalog,
     orders,
-    orderList: createOrderList(data),
+    orderList: createOrderList(data, payments.owed),
     till,
     payments,
     stockroom,

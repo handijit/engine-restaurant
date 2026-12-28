@@ -114,8 +114,7 @@ const TABS: readonly { readonly id: CashTab; readonly label: string }[] = [
   { id: "invoices", label: "Faturalar" },
   { id: "tips", label: "Bahşiş dağıtımı" },
   { id: "day-end", label: "Gün sonu" },
-  { id: "tenders", label: "Ödeme türleri" },
-  { id: "reasons", label: "Nedenler" },
+  { id: "rules", label: "Kurallar" },
 ];
 
 /** Kasa: the money of the day, how it is paid and why its exceptions are made. */
@@ -145,10 +144,18 @@ const CashPage: FC<{ readonly tab?: CashTab }> = ({ tab = "orders" }) => {
       return <InvoicesTab frame={frame} />;
     case "tips":
       return <TipsTab frame={frame} />;
-    case "tenders":
-      return <ListPage {...frame} panel={<Tenders />} />;
-    case "reasons":
-      return <ListPage {...frame} panel={<Reasons />} />;
+    case "rules":
+      return (
+        <ListPage
+          {...frame}
+          panel={
+            <>
+              <Tenders />
+              <Reasons />
+            </>
+          }
+        />
+      );
   }
 };
 

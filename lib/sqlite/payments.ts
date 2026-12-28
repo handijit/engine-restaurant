@@ -36,7 +36,11 @@ type PaymentRow = {
   readonly treasury_movement_id: MovementId | null;
   readonly tip_movement_id: MovementId | null;
   readonly reverses_id: string | null;
+  /** How many of each line it was for, of a bill divided by its dishes. */
+  readonly items_json: Readonly<Record<string, number>>;
 };
+/** What becomes of the money of a cancelled order: it was handed back, or stays on the account. */
+type PaidMoney = "kept" | "returned";
 /** A payment as it is asked for. */
 type AskedPayment = {
   readonly tender: string;
@@ -45,6 +49,7 @@ type AskedPayment = {
   /** The cash handed over, when it is more. */
   readonly given?: number | undefined;
   readonly share?: string | undefined;
+  readonly items?: Readonly<Record<string, number>> | undefined;
 };
 type Paying = {
   readonly payments: readonly AskedPayment[];
@@ -81,6 +86,24 @@ type Payments = {
     tender: string,
     given: GivenReason
   ) => string;
+  /** Takes a refund of the open day back: the money is taken again, the debt is owed again. */
+  readonly unrefund: (refund: string) => void;
+  /**
+   * Cancels an order; what was paid for it is handed back, or stays on the customer's account.
+   * Answers the kitchen's slips and the receipts of what stays.
+   */
+  readonly cancel: (
+    order: string,
+    given: Partial<GivenReason> & {
+      readonly money?: PaidMoney | undefined;
+      readonly contactId?: string | null | undefined;
+    }
+  ) => {
+    readonly tickets: readonly string[];
+    readonly receipts: readonly string[];
+  };
+  /** Opens a cancelled order again, with what was paid for it. */
+  readonly uncancel: (order: string) => readonly string[];
   /** The account of a customer. */
   readonly accountOf: (contact: string) => AccountId;
   /** What is still owed for an order, on whichever account. */
@@ -189,8 +212,16 @@ const createPayments = (
           sourceId: id,
         }).id;
 
-  const write = (row: Omit<PaymentRow, "business_day_id" | "id">): void => {
-    store.insert({ ...row, business_day_id: days.need().id, at: now() });
+  const write = (
+    row: Omit<PaymentRow, "business_day_id" | "id" | "items_json"> &
+      Partial<Pick<PaymentRow, "items_json">>
+  ): void => {
+    store.insert({
+      items_json: {},
+      ...row,
+      business_day_id: days.need().id,
+      at: now(),
+    } as never);
   };
 
   /** The account a debt goes to, its limit and its day checked. */
@@ -238,7 +269,14 @@ const createPayments = (
 
   const take = (
     order: OrderView,
-    { amount, given, share = "", tender: tenderId, tip = 0 }: AskedPayment,
+    {
+      amount,
+      given,
+      items = {},
+      share = "",
+      tender: tenderId,
+      tip = 0,
+    }: AskedPayment,
     terms: Omit<Paying, "payments">
   ): void => {
     const tender = till.tender(tenderId);
@@ -271,6 +309,7 @@ const createPayments = (
         account === null ? move("sale", tender, amount, order) : null,
       tip_movement_id: move("tip", tender, tip, order),
       reverses_id: null,
+      items_json: items,
     });
     if (account !== null) postDebt(order, account, terms.dueOn ?? null);
   };
@@ -280,7 +319,7 @@ const createPayments = (
     const row = store.get(id);
     if (row === undefined || row.reverses_id !== null || row.amount < 0)
       throw restaurantError("NOT_FOUND", "Ödeme bulunamadı.");
-    if (store.list({ where: "reverses_id = ?", params: [id] }).length > 0)
+    if (isReversed(id))
       throw restaurantError("WRONG_STATUS", "Bu ödeme zaten geri alınmış.");
     if (row.business_day_id !== days.need().id)
       throw restaurantError(
@@ -294,7 +333,14 @@ const createPayments = (
       );
     return row;
   };
-  const giveBack = (row: PaymentRow, reason: string): OrderView => {
+  const isReversed = (id: string): boolean =>
+    store.list({ where: "reverses_id = ?", params: [id] }).length > 0;
+  /** `kept`: the movement of what stays on the customer's account instead. */
+  const giveBack = (
+    row: PaymentRow,
+    reason: string,
+    kept: MovementId | null = null
+  ): OrderView => {
     const { date } = days.need();
     for (const movement of [row.treasury_movement_id, row.tip_movement_id])
       if (movement !== null) treasury.takeBack(movement, { date, reason });
@@ -307,12 +353,17 @@ const createPayments = (
       given: 0,
       share: row.share,
       account_id: row.account_id,
-      treasury_movement_id: null,
+      treasury_movement_id: kept,
       tip_movement_id: null,
       reverses_id: row.id,
     });
     const order = orders.view(row.order_id);
-    if (row.account_id !== null) postDebt(order, row.account_id);
+    // What a refund took off a debt is owed for the order it was a part of.
+    if (row.account_id !== null)
+      postDebt(
+        order.refundOf === null ? order : orders.view(order.refundOf),
+        row.account_id
+      );
     return order;
   };
   /** The tips given out already are not taken back from the staff by a correction. */
@@ -330,8 +381,113 @@ const createPayments = (
       );
   };
 
+  const cancel: Payments["cancel"] = (id, { contactId, money, ...given }) => {
+    const order = orders.view(id);
+    const taken = rowsOf(id).filter(
+      (row) => row.reverses_id === null && !isReversed(row.id)
+    );
+    const inMoney = sum(
+      taken
+        .filter(({ account_id }) => account_id === null)
+        .map(({ amount, tip }) => amount + tip)
+    );
+    if (inMoney > 0 && money === undefined)
+      throw restaurantError(
+        "INVALID",
+        `Bu siparişe ${formatMoney(inMoney as Kurus)} alındı. Geri mi verdiniz, müşterinin hesabında mı kalsın?`,
+        "money"
+      );
+    const isKept = inMoney > 0 && money === "kept";
+    const contact = contactId ?? order.contactId;
+    if (isKept && contact === null)
+      throw restaurantError(
+        "INVALID",
+        "Paranın kimin hesabında kalacağını seçin.",
+        "contactId"
+      );
+    const receipts: string[] = [];
+    /** Writes what was taken as the customer's own money, where it already is. */
+    const keep = ({ amount, tender_id, tip }: PaymentRow): MovementId => {
+      const tender = till.tender(tender_id);
+      const { cash } = party.ledger.collect({
+        accountId: accountOf(contact as string),
+        date: days.need().date,
+        amount: (amount + tip) as Kurus,
+        cashAccountId: till.accountOf(tender).id,
+        method: METHODS[tender.kind] as PaymentMethod,
+        allocate: "oldest",
+      });
+      receipts.push(cash.sourceId);
+      return cash.sourceId as MovementId;
+    };
+    const tickets = orders.cancel(id, given, () => {
+      for (const { id: payment } of taken) {
+        const row = standing(payment);
+        tipsLeft(row.tip);
+        giveBack(
+          row,
+          "Sipariş iptali",
+          isKept && row.account_id === null ? keep(row) : null
+        );
+      }
+    });
+    return { tickets, receipts };
+  };
+  const uncancel: Payments["uncancel"] = (id) => {
+    const since = orders.cancelledAt(id);
+    const tickets = orders.uncancel(id);
+    const order = orders.view(id);
+    const { date } = days.need();
+    const gone = store.list({
+      where: "order_id = ? AND reverses_id IS NOT NULL AND created_at >= ?",
+      params: [id, since as string],
+      orderBy: "created_at, id",
+    });
+    for (const back of gone) {
+      const {
+        account_id,
+        amount,
+        commission,
+        given,
+        items_json,
+        share,
+        tender_id,
+        tip,
+      } = store.get(back.reverses_id as string) as PaymentRow;
+      if (back.treasury_movement_id !== null)
+        treasury.takeBack(back.treasury_movement_id, {
+          date,
+          reason: "İptal geri alındı",
+        });
+      const tender = till.tender(tender_id);
+      write({
+        order_id: id,
+        tender_id,
+        amount,
+        tip,
+        commission,
+        given,
+        share,
+        account_id,
+        treasury_movement_id:
+          account_id === null ? move("sale", tender, amount, order) : null,
+        tip_movement_id: move("tip", tender, tip, order),
+        reverses_id: null,
+        items_json: JSON.parse(items_json as never) as PaymentRow["items_json"],
+      });
+      if (account_id !== null) postDebt(order, account_id);
+    }
+    return tickets;
+  };
+
   return {
     accountOf,
+    cancel,
+    uncancel,
+    unrefund: (id) => {
+      orders.unrefund(id);
+      for (const row of rowsOf(id)) giveBack(row, "İade geri alındı");
+    },
     owed: (order) =>
       sum(debtsOf(order).map(({ movement }) => movement.openAmount)),
     of: (order) =>
@@ -480,5 +636,5 @@ const createPayments = (
   };
 };
 
-export type { AskedPayment, Paying, Payments };
+export type { AskedPayment, PaidMoney, Paying, Payments };
 export { createPayments, ORDER_SOURCE };

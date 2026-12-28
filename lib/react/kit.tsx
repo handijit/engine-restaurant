@@ -67,6 +67,8 @@ type RunOptions = {
   readonly done?: string | undefined;
   /** Offers "Geri al" in the message; what is read again after it. */
   readonly onUndone?: (() => void) | undefined;
+  /** The act "Geri al" does instead, of a write that only a reversing one puts right. */
+  readonly reverse?: (() => Promise<void>) | undefined;
 };
 
 /**
@@ -93,10 +95,18 @@ const useWrite = (): (<T>(
       toast.error(sayError(error));
     }
   };
+  const turnBack = async (reverse: () => Promise<void>): Promise<void> => {
+    try {
+      await reverse();
+      takenBack();
+    } catch (error) {
+      toast.error(sayError(error));
+    }
+  };
   return async <T,>(
     channel: string,
     input?: unknown,
-    { done, onUndone }: RunOptions = {}
+    { done, onUndone, reverse }: RunOptions = {}
   ) => {
     const before = onUndone === undefined ? null : await lastStep();
     const answer = await call<T>(channel, input);
@@ -104,14 +114,21 @@ const useWrite = (): (<T>(
     if (done !== undefined)
       toast.success(
         done,
-        onUndone === undefined || step === null || step === before
-          ? {}
-          : {
+        reverse !== undefined
+          ? {
               action: {
                 label: "Geri al",
-                onClick: () => void undo(step, onUndone),
+                onClick: () => void turnBack(reverse),
               },
             }
+          : onUndone === undefined || step === null || step === before
+            ? {}
+            : {
+                action: {
+                  label: "Geri al",
+                  onClick: () => void undo(step, onUndone),
+                },
+              }
       );
     return answer;
   };

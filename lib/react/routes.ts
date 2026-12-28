@@ -2,14 +2,7 @@ import type { SettingsSectionId } from "@handijitcom/app-kit/react";
 
 type StaffTab = "active" | "left" | "all";
 type CashTab =
-  | "orders"
-  | "movements"
-  | "claims"
-  | "invoices"
-  | "tips"
-  | "day-end"
-  | "tenders"
-  | "reasons";
+  "orders" | "movements" | "claims" | "invoices" | "tips" | "day-end" | "rules";
 type PeopleTab = "customers" | "debtors" | "suppliers" | "fields";
 type PersonTab = "summary" | "account" | "addresses" | "orders" | "stamps";
 type DeliveryTab =

@@ -17,6 +17,7 @@ import { useState } from "react";
 
 import { moneyText } from "../kit";
 import { TabbedList } from "../parts/list";
+import { RemovedDialog } from "../parts/removed-dialog";
 import { SmallList } from "../parts/small-list";
 import { OptionRecipesDialog } from "../stock/option-recipes";
 import { RecipesPanel } from "../stock/recipes-panel";
@@ -56,11 +57,30 @@ const CARD_COLUMNS: readonly DataTableColumn<Card>[] = [
     key: "status",
     readOnly: "computed",
     label: "Durum",
-    render: ({ active, sold_out }) => (
-      <StatusBadge tone={!active ? "neutral" : sold_out ? "danger" : "success"}>
-        {!active ? "Satışa kapalı" : sold_out ? "Tükendi" : "Satışta"}
-      </StatusBadge>
-    ),
+    render: ({ active, price, sold_out }) => {
+      const isFree = active && !sold_out && price === 0;
+      return (
+        <StatusBadge
+          tone={
+            !active
+              ? "neutral"
+              : sold_out
+                ? "danger"
+                : isFree
+                  ? "warning"
+                  : "success"
+          }
+        >
+          {!active
+            ? "Satışa kapalı"
+            : sold_out
+              ? "Tükendi"
+              : isFree
+                ? "Fiyatı 0 TL"
+                : "Satışta"}
+        </StatusBadge>
+      );
+    },
   },
 ];
 
@@ -281,7 +301,11 @@ const PANELS = [
 const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
   const navigation = useNavigation<Route>();
   const { print } = useEngine();
-  const [dialog, setDialog] = useState<"product" | "menu" | null>(null);
+  const [dialog, setDialog] = useState<"product" | "menu" | "removed" | null>(
+    null
+  );
+  /** Counted up when a deleted card is back: the list is read again. */
+  const [round, setRound] = useState(0);
   const isMenus = tab === "menus";
   const open = (id: string, isMenu: boolean): void =>
     navigation.navigate({ view: "product", id, isMenu });
@@ -293,6 +317,7 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
   return (
     <>
       <TabbedList<Card>
+        key={round}
         record="product"
         testId="menu"
         title="Menü"
@@ -328,6 +353,11 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
         panels={PANELS}
         moreActions={[
           {
+            id: "removed",
+            label: "Silinen ürünler",
+            onSelect: () => setDialog("removed"),
+          },
+          {
             id: "prices",
             label: "Fiyat listesini yazdır",
             onSelect: () =>
@@ -338,6 +368,12 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
         columns={CARD_COLUMNS}
         onOpen={({ id }) => open(id, isMenus)}
       />
+      {dialog === "removed" && (
+        <RemovedDialog
+          onClose={() => setDialog(null)}
+          onRestored={() => setRound((value) => value + 1)}
+        />
+      )}
       {dialog === "product" && (
         <ProgramRecordDialog
           record="product"

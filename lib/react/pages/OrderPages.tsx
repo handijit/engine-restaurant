@@ -38,6 +38,7 @@ import { useAddressSlip } from "../delivery/slip";
 import { useDrawer, usePrintPaper } from "../devices";
 import { moneyText, useRun } from "../kit";
 import { ChoiceDialog } from "../order/choice-dialog";
+import { CancelDialog } from "../order/cancel-dialog";
 import { ExceptionDialog, LineDialog } from "../order/line-dialogs";
 import { MoveDialog } from "../order/move-dialog";
 import { OrderDialog } from "../order/order-dialog";
@@ -45,6 +46,7 @@ import { isAway, OrderPanel } from "../order/order-panel";
 import type { OrderDialogOf } from "../order/order-panel";
 import { PayDialog } from "../order/pay-dialog";
 import type { Paid } from "../order/pay-dialog";
+import { PaymentsDialog } from "../order/payments-dialog";
 import { ProductGrid } from "../order/product-grid";
 import { useOrder } from "../order/use-order";
 import type { Opening, OrderWork } from "../order/use-order";
@@ -55,6 +57,13 @@ import { useOtherWindow, useRepeat } from "../use-repeat";
 type Reserved = NonNullable<PlanTable["reserved"]>;
 
 const EVERY_SECONDS = 20;
+
+const paidText = (credit: Paid["credit"]): string =>
+  credit === "all"
+    ? "Veresiye yazıldı"
+    : credit === "some"
+      ? "Ödeme alındı, kalanı veresiye yazıldı"
+      : "Ödeme alındı";
 
 /** Where an order is taken: the products on the left, the order on the right. */
 const Register = ({
@@ -100,15 +109,14 @@ const Register = ({
   const paid = ({
     answer: { order: now },
     change,
+    credit,
     opensDrawer,
   }: Paid): void => {
     const slip = { output: OUTPUT.paymentSlip, record: now.id };
     const isClosed = now.status === "paid";
     toast.success(
       [
-        isClosed
-          ? "Ödeme alındı, sipariş kapandı."
-          : `Ödeme alındı. Kalan ${moneyText(now.due)}.`,
+        `${paidText(credit)}${isClosed ? ", sipariş kapandı." : `. Kalan ${moneyText(now.due)}.`}`,
         ...(change > 0 ? [`Para üstü ${moneyText(change)}.`] : []),
       ].join(" "),
       isClosed
@@ -249,6 +257,12 @@ const Register = ({
           onPaid={paid}
           onClose={close}
         />
+      )}
+      {order !== null && dialog?.kind === "cancel" && (
+        <CancelDialog order={order} work={work} onClose={close} />
+      )}
+      {order !== null && dialog?.kind === "payments" && (
+        <PaymentsDialog order={order.id} work={work} onClose={close} />
       )}
       {order !== null && dialog?.kind === "order" && (
         <OrderDialog order={order} work={work} onClose={close} />

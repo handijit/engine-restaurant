@@ -173,11 +173,12 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
     version,
   });
 
+  /** The refunds that stand. */
   const refundsOf = (order: string): readonly string[] =>
     (
       db
         .prepare(
-          `SELECT id FROM restaurant_order WHERE refund_of_id = ? AND deleted_at IS NULL
+          `SELECT id FROM restaurant_order WHERE refund_of_id = ? AND status = 'paid' AND deleted_at IS NULL
             ORDER BY opened_at, id`
         )
         .all(order) as { id: string }[]
@@ -212,6 +213,11 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
       payments: payments.of(order),
       isOfToday: open?.id === businessDay,
       owed: payments.owed(order),
+      canTakeBack:
+        orders.cancelledAt(order) !== null ||
+        (view.refundOf !== null &&
+          view.status === "paid" &&
+          open?.id === businessDay),
       returnable: orders.returnable(order),
       refunds: refundsOf(order).map(briefOf),
       original:
@@ -292,7 +298,10 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         },
       }),
       "billing.payment.reverse": operation({
-        input: z.object({ payment: id, reason: written }),
+        input: z.object({
+          payment: id,
+          reason: written.default("Ödeme geri alındı"),
+        }),
         write: true,
         run: ({ payment, reason }) => ({
           order: orders.view(payments.reverse(payment, reason)),
@@ -325,6 +334,29 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
           return { id: back };
         },
       }),
+      "billing.refund.reverse": operation({
+        input: z.object({ refund: id }),
+        write: true,
+        run: ({ refund }) => {
+          const { closedAt, refundOf } = orders.view(refund);
+          if (refundOf === null)
+            throw restaurantError("NOT_FOUND", "İade bulunamadı.");
+          if (invoiceOf(refund, SALES_RETURN) !== null)
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Bu iadenin faturası var. Önce faturayı iptal edin ya da taslağını silin."
+            );
+          const invoice = invoiceOf(refundOf, SALES_INVOICE);
+          // One written after it holds only what was left.
+          if (invoice !== null && invoice.createdAt >= (closedAt as string))
+            throw restaurantError(
+              "WRONG_STATUS",
+              "Siparişin faturası bu iadeden sonra hazırlanmış. Önce faturayı iptal edin ya da taslağını silin."
+            );
+          payments.unrefund(refund);
+          return { id: refundOf };
+        },
+      }),
       "billing.collect": operation({
         input: z.object({ contact: id, amount: kurus, tender: id }),
         write: true,
@@ -354,7 +386,10 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         },
       }),
       "billing.collect.reverse": operation({
-        input: z.object({ movement: id, reason: written }),
+        input: z.object({
+          movement: id,
+          reason: written.default("Tahsilat geri alındı"),
+        }),
         write: true,
         run: ({ movement, reason }) => {
           const row = treasury.getMovement(movement as never);
@@ -480,7 +515,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
             db
               .prepare(
                 `SELECT 1 FROM restaurant_order WHERE refund_of_id = ? AND opened_at > ?
-                  AND deleted_at IS NULL`
+                  AND status = 'paid' AND deleted_at IS NULL`
               )
               .get(draft.origin?.id as string, draft.createdAt) !== undefined;
           if (changed)

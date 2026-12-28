@@ -206,7 +206,8 @@ const ReceiveForm = ({
                     options={[
                       {
                         value: LATER,
-                        label: supplier === null ? "Kasaya yazma" : "Borca yaz",
+                        label:
+                          supplier === null ? "Sonra ödenecek" : "Borca yaz",
                       },
                       ...ways.map(({ id, name }) => ({
                         value: id,

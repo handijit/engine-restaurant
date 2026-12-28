@@ -23,6 +23,7 @@ const reasonOf = ({
 const ReasonFields = ({
   error,
   given,
+  isRequired = true,
   kind,
   label = "Neden",
   onChange,
@@ -31,6 +32,8 @@ const ReasonFields = ({
   readonly given: Given;
   readonly onChange: (given: Given) => void;
   readonly label?: string;
+  /** Default true. */
+  readonly isRequired?: boolean;
   readonly error?: string | undefined;
 }): ReactElement => {
   const { call } = useEngine();
@@ -45,7 +48,7 @@ const ReasonFields = ({
   return (
     <>
       <FormGridItem span={12}>
-        <Field label={label} isRequired error={error}>
+        <Field label={label} isRequired={isRequired} error={error}>
           {(control) => (
             <ChipGroup
               {...control}

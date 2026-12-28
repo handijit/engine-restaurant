@@ -193,13 +193,15 @@ it("gives free, makes cheaper, takes back and cancels with a reason", async () =
 
   await click("Mutfağa gönder");
   await screen.findByText("Mutfağa gönderildi.");
+  // One is taken back unless more are meant.
   await act("İşlemler: Çorba", "İptal et");
-  await count("ArrowDown");
   // Without a reason nothing is taken back.
   const dialog = await screen.findByRole("dialog");
   fireEvent.click(within(dialog).getByRole("button", { name: "İptal et" }));
   expect(await screen.findByText("Bir neden seçin.")).toBeTruthy();
   await chip("Yanlış girildi");
+  // What was refused is not said any more once it is put right.
+  expect(screen.queryByText("Bir neden seçin.")).toBeNull();
   await submit("İptal et");
   expect(await inPanel("1 adet iptal edildi")).toBeTruthy();
 
@@ -209,6 +211,9 @@ it("gives free, makes cheaper, takes back and cancels with a reason", async () =
   await submit("İptal et");
   await inPanel("Henüz ürün yok.");
   expect(ordersOf(venue)[0]?.status).toBe("cancelled");
+  await takeBack("İptal edildi.");
+  await inPanel("Pilav");
+  expect(ordersOf(venue)[0]?.status).toBe("open");
 });
 
 it("holds a course back, writes who serves and marks what is ready as served", async () => {

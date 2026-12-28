@@ -782,8 +782,7 @@ const TABLES = {
 } satisfies Readonly<Record<string, SchemaTable>>;
 
 /** The first step's tables, as they were published: this step never changes. */
-const FIRST = defineSchema(ENGINE.prefix, TABLES);
-const RESTAURANT_SCHEMA_V1_SQL = FIRST.sql;
+const { sql: RESTAURANT_SCHEMA_V1_SQL } = defineSchema(ENGINE.prefix, TABLES);
 
 /** The third step's: the tills a day's end counted, which its date no longer tells. */
 const THIRD = defineTables(ENGINE.prefix, {
@@ -797,9 +796,25 @@ const THIRD = defineTables(ENGINE.prefix, {
   },
 });
 
-/** The engine's tables (engine document section 3.1). */
-const RESTAURANT_TABLE = Object.freeze({ ...FIRST.table, ...THIRD.table });
-const RESTAURANT_TABLES = Object.freeze([...FIRST.tables, ...THIRD.tables]);
+/** How many of each line a payment is for, by the line, of a bill divided by its dishes. */
+const items_json = object;
+/** The line written against a dish that a material came back, or was thrown away, with. */
+const void_id = optionalRef("restaurant_order_line");
+
+/** The engine's tables (engine document section 3.1), as every step has left them. */
+const NOW = defineSchema(ENGINE.prefix, {
+  ...TABLES,
+  payment: {
+    ...TABLES.payment,
+    columns: { ...TABLES.payment.columns, items_json },
+  },
+  consumption: {
+    ...TABLES.consumption,
+    columns: { ...TABLES.consumption.columns, void_id },
+  },
+});
+const RESTAURANT_TABLE = Object.freeze({ ...NOW.table, ...THIRD.table });
+const RESTAURANT_TABLES = Object.freeze([...NOW.tables, ...THIRD.tables]);
 
 /**
  * What an order came to, and what its campaigns took off, are read from the indexes of its lines
@@ -824,7 +839,14 @@ INSERT INTO ${ENGINE.prefix}business_day_till (id, created_at, updated_at, busin
   SELECT s.id, d.closed_at, d.closed_at, d.id, s.id
     FROM ${ENGINE.prefix}business_day d JOIN treasury_session s ON s.closing_date = d.business_date AND s.deleted_at IS NULL
     JOIN treasury_account a ON a.id = s.account_id AND a.kind = 'cash' AND a.owner_type IS NULL
-    WHERE d.status = 'closed' AND d.deleted_at IS NULL;`;
+    WHERE d.status = 'closed' AND d.deleted_at IS NULL;
+ALTER TABLE ${ENGINE.prefix}payment ADD COLUMN items_json ${items_json.sql};
+ALTER TABLE ${ENGINE.prefix}consumption ADD COLUMN void_id ${void_id.sql};
+UPDATE ${ENGINE.prefix}consumption SET void_id = (SELECT l.id FROM ${ENGINE.prefix}order_line l
+    WHERE l.void_of_id = ${ENGINE.prefix}consumption.order_line_id
+      AND l.created_at <= ${ENGINE.prefix}consumption.created_at ORDER BY l.created_at DESC, l.id DESC LIMIT 1)
+  WHERE kind IN ('return', 'waste')
+    AND business_day_id IN (SELECT id FROM ${ENGINE.prefix}business_day WHERE status = 'open');`;
 
 const SETTING_TABLE = RESTAURANT_TABLE.setting;
 

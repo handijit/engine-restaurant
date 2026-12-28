@@ -72,6 +72,8 @@ type Stockroom = {
   readonly scrap: (
     leaving: Leaving & { readonly lotId: string | null }
   ) => void;
+  /** Undoes everything a source wrote. */
+  readonly undo: (source: MovementSource) => void;
   /** What is thrown away or sent back: only what is there. */
   readonly takeOut: (
     leaving: Leaving & {
@@ -273,6 +275,9 @@ const createStockroom = (
           kind: "scrap",
         },
       ]);
+    },
+    undo: (source) => {
+      stock.reverse(source);
     },
     takeOut,
     move: ({ note, to, ...leaving }) => {

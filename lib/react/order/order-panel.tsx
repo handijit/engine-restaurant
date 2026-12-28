@@ -42,7 +42,7 @@ type OrderDialogOf =
   | { readonly kind: "exception"; readonly of: Exception }
   | { readonly kind: "move"; readonly of: Move }
   | { readonly kind: "line"; readonly line: OrderLine }
-  | { readonly kind: "pay" }
+  | { readonly kind: "cancel" | "pay" | "payments" }
   | { readonly kind: "order" };
 
 /** An order that leaves the place stands on no table and shares no bill. */
@@ -424,15 +424,20 @@ const OrderPanel = ({
                       onDialog({ kind: "move", of: { to: "merge" } }),
                   },
                 ]),
+            ...(order.paid !== 0 || order.tips !== 0
+              ? [
+                  {
+                    id: "payments",
+                    label: "Alınan ödemeler",
+                    onSelect: () => onDialog({ kind: "payments" }),
+                  },
+                ]
+              : []),
             {
               id: "cancel",
               label: `${term("order")} iptali`,
               isDanger: true,
-              onSelect: () =>
-                onDialog({
-                  kind: "exception",
-                  of: { act: "cancel", line: null },
-                }),
+              onSelect: () => onDialog({ kind: "cancel" }),
             },
           ]}
         />

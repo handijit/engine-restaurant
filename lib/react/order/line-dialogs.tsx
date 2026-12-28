@@ -39,8 +39,7 @@ type Note = {
 /** What is asked with a reason: of a line, or of the whole order. */
 type Exception =
   | { readonly act: "void" | "comp" | "price"; readonly line: OrderLine }
-  | { readonly act: "discount"; readonly line: OrderLine | null }
-  | { readonly act: "cancel"; readonly line: null };
+  | { readonly act: "discount"; readonly line: OrderLine | null };
 
 const ACTS: Readonly<
   Record<
@@ -77,15 +76,9 @@ const ACTS: Readonly<
     done: "İndirim uygulandı.",
     reason: "discount",
   },
-  cancel: {
-    title: "Adisyonu iptal et",
-    submit: "Adisyonu iptal et",
-    done: "İptal edildi.",
-    reason: "cancel",
-  },
 };
 
-/** A void, a gift, a discount, another price or a cancellation: how much, and why. */
+/** A void, a gift, a discount or another price: how much, and why. */
 const ExceptionDialog = ({
   exception: { act, line },
   onClose,
@@ -97,11 +90,10 @@ const ExceptionDialog = ({
   readonly work: OrderWork;
   readonly onClose: () => void;
 }): ReactElement => {
-  const { term } = useEngine();
   const { done, reason: kind, submit, title } = ACTS[act];
   const left = Math.floor((line?.qty ?? 0) / ONE);
   const [given, setGiven] = useState(NO_REASON);
-  const [count, setCount] = useState(left);
+  const [count, setCount] = useState(1);
   const [isPercent, setPercent] = useState(true);
   const [value, setValue] = useState<number | null>(
     act === "price" ? (line?.unitPrice ?? null) : null
@@ -136,19 +128,17 @@ const ExceptionDialog = ({
           },
           say
         );
-      case "cancel":
-        return work.change("orders.cancel", { order: order.id, ...why }, say);
     }
   };
   return (
     <ActionDialog
-      title={act === "cancel" ? `${term("order")} iptali` : title}
+      title={title}
       description={
         line === null
           ? `${order.name}, ${moneyText(order.total)}`
           : `${line.name}, ${moneyText(line.total)}`
       }
-      submitLabel={act === "cancel" ? "İptal et" : submit}
+      submitLabel={submit}
       isDirty={given !== NO_REASON}
       fields={["reasonId", "amount", "qty"]}
       missing={
@@ -207,6 +197,7 @@ const ExceptionDialog = ({
                       <PercentInput
                         {...control}
                         value={value}
+                        placeholder="En çok 100"
                         max={ONE}
                         onChange={setValue}
                       />

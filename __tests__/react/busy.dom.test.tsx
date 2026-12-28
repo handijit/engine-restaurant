@@ -51,7 +51,7 @@ it("shows a removal on the pressed row alone until all of it is answered", async
     "core.undo.peek",
     "treasury.tender:remove",
   ]);
-  await tab("Ödeme türleri");
+  await tab("Kurallar");
   await screen.findByRole("button", { name: "Sil: Kart" });
   slowDown();
   fireEvent.click(button("Sil: Kart"));
@@ -82,7 +82,7 @@ it("is free again when the write is refused", async () => {
   const { answer, slowDown } = await slow("Kasa", venue, [
     "treasury.tender:remove",
   ]);
-  await tab("Ödeme türleri");
+  await tab("Kurallar");
   await screen.findByRole("button", { name: "Sil: Nakit" });
   slowDown();
   fireEvent.click(button("Sil: Nakit"));

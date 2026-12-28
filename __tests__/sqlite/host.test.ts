@@ -131,6 +131,115 @@ describe("the migration chain", () => {
       day(24, "2026-12-22", true);
     }).not.toThrow();
   });
+
+  it("ties what an older cancellation put back to it on the open day alone, no figure changed", () => {
+    const db = new DatabaseSync(":memory:");
+    migrateModules(
+      db,
+      RESTAURANT_MIGRATION_CHAIN.map((module) =>
+        module.name === "restaurant"
+          ? { ...module, steps: module.steps.slice(0, 2) }
+          : module
+      )
+    );
+    // Only the rows the step reads are written, not the cards they name.
+    db.exec("PRAGMA foreign_keys = OFF");
+    const id = (no: number): string => String(no).padStart(36, "0");
+    const row = (table: string, values: Record<string, string | number>) => {
+      const at = String(values["at"] ?? values["ordered_at"] ?? "2026-12-22");
+      const all = { created_at: at, updated_at: at, ...values };
+      db.prepare(
+        `INSERT INTO ${table} (${Object.keys(all).join()}) VALUES (${Object.keys(all).fill("?").join()})`
+      ).run(...Object.values(all));
+    };
+    const day = (no: number, date: string, status: string): void => {
+      row("restaurant_business_day", {
+        id: id(no),
+        business_date: date,
+        status,
+        opened_at: date,
+        ...(status === "closed" ? { closed_at: date } : {}),
+        totals_json: "{}",
+      });
+    };
+    const line = (no: number, qty: number, at: string, of?: number): void => {
+      row("restaurant_order_line", {
+        id: id(no),
+        order_id: id(30),
+        name: "Kebap",
+        kitchen_name: "Kebap",
+        tax_rate: 1_000,
+        qty,
+        amount: qty * 3,
+        discount: 0,
+        campaign_amount: 0,
+        ordered_at: at,
+        ...(of === undefined ? {} : { void_of_id: id(of) }),
+      });
+    };
+    const used = (
+      no: number,
+      dayOf: number,
+      of: number,
+      kind: string,
+      at: string
+    ): void => {
+      row("restaurant_consumption", {
+        id: id(no),
+        business_day_id: id(dayOf),
+        order_line_id: id(of),
+        material_id: id(90),
+        warehouse_id: id(91),
+        kind,
+        qty: kind === "sale" ? 2_000 : -1_000,
+        cost: 500,
+        at,
+      });
+    };
+    day(21, "2026-12-21", "closed");
+    day(22, "2026-12-22", "open");
+    line(40, 20_000, "2026-12-22T10:00");
+    // Taken back in two parts, one after the other.
+    line(41, -10_000, "2026-12-22T11:00", 40);
+    line(42, -10_000, "2026-12-22T12:00", 40);
+    line(43, 10_000, "2026-12-21T10:00");
+    line(44, -10_000, "2026-12-21T11:00", 43);
+    used(50, 22, 40, "sale", "2026-12-22T10:00");
+    used(51, 22, 40, "return", "2026-12-22T11:00");
+    used(52, 22, 40, "waste", "2026-12-22T12:00");
+    used(53, 21, 43, "return", "2026-12-21T11:00");
+    row("restaurant_payment", {
+      id: id(60),
+      business_day_id: id(22),
+      order_id: id(30),
+      tender_id: id(92),
+      amount: 30_000,
+      tip: 1_000,
+      at: "2026-12-22T13:00",
+    });
+    const read = (columns: string, table: string) =>
+      db
+        .prepare(`SELECT ${columns} FROM ${table} ORDER BY id`)
+        .all()
+        .map((each) => ({ ...each }));
+    const figures = () => [
+      read("id, qty, cost, kind", "restaurant_consumption"),
+      read("id, amount, tip", "restaurant_payment"),
+      read("id, qty, amount", "restaurant_order_line"),
+    ];
+    const before = figures();
+    migrateModules(db, RESTAURANT_MIGRATION_CHAIN);
+    expect(figures()).toEqual(before);
+    expect(read("id, void_id", "restaurant_consumption")).toEqual([
+      { id: id(50), void_id: null },
+      { id: id(51), void_id: id(41) },
+      { id: id(52), void_id: id(42) },
+      { id: id(53), void_id: null },
+    ]);
+    expect(read("items_json", "restaurant_payment")).toEqual([
+      { items_json: "{}" },
+    ]);
+  });
 });
 
 describe("the data process", () => {

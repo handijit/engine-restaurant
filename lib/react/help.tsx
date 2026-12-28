@@ -59,6 +59,10 @@ const articlesOf = ({
             O gün biten ürünü kartındaki “Tükendi” düğmesiyle kapatın; ertesi
             gün kendiliğinden yeniden satışa açılır.
           </p>
+          <p>
+            Yanlışlıkla sildiğiniz ürünü Menü’de “Diğer işlemler &gt; Silinen
+            ürünler”den geri getirin.
+          </p>
         </>
       ),
       keywords: ["ürün", "fiyat", "porsiyon", "seçenek", "tükendi", "kdv"],
@@ -97,6 +101,13 @@ const articlesOf = ({
             birlikte saklanır.
           </p>
           <p>
+            Siparişin tamamı “{term("order")} iptali” ile iptal edilir. Para
+            alındıysa program sorar: geri verdiniz mi, müşterinin hesabında mı
+            kalsın? Yanlışlıkla iptal ettiyseniz bildirimdeki “Geri al”a basın;
+            bildirim kapandıysa Kasa’da siparişi açıp “Diğer işlemler &gt;
+            İptali geri al” deyin. Bu, gün sonu alınana kadar yapılabilir.
+          </p>
+          <p>
             Ürünün sonra gelmesi istenirse satırın “Not ve servis sırası”
             penceresinde “Beklet”i işaretleyin; zamanı gelince siparişin altında
             çıkan kendi “{term("sendTo")} gönder” düğmesine basın.
@@ -130,7 +141,9 @@ const articlesOf = ({
             Siparişin altındaki “Ödeme al” kalan tutarın tamamını ilk ödeme
             türüyle önerir. Müşteri 200 TL verdiyse 200 yazın; para üstünü
             program söyler. “Kişiye göre” tutarı eşit böler, “Ürüne göre” yalnız
-            seçtiğiniz ürünleri alır. Kalan varsa sipariş açık kalır.
+            seçtiğiniz ürünleri alır; ödenen ürünün yanında “Ödendi” yazar.
+            Kalan varsa sipariş açık kalır. Yanlış alınan ödemeyi siparişin
+            işlemlerindeki “Alınan ödemeler”den geri alın.
           </p>
           <p>
             Bahşişi ödemenin altındaki kutuya yazın. Bahşiş ciroya girmez; Kasa
@@ -139,7 +152,8 @@ const articlesOf = ({
           </p>
           <p>
             Veresiye için ödeme türünü “Veresiye” yapıp müşteriyi seçin. Borç
-            müşterinin sayfasında durur, “Tahsil et” ile kapanır.
+            müşterinin sayfasında durur, “Tahsil et” ile kapanır. Yanlış yazılan
+            tahsilat aynı sayfadaki Ödemeler listesinden geri alınır.
           </p>
           <p>
             Programın bastığı “Hesap dökümü” ve “Ödeme dökümü” mali belge
@@ -173,7 +187,8 @@ const articlesOf = ({
           <p>
             “Diğer işlemler &gt; İade et” geri verilen ürünü ve parayı bugüne
             yazar. Satışın yapıldığı gün ve basılmış belgesi değişmez.
-            Müşterinin borcu varsa iade önce borçtan düşer.
+            Müşterinin borcu varsa iade önce borçtan düşer. Yanlış iadeyi açıp
+            “Diğer işlemler &gt; İadeyi geri al” deyin.
           </p>
           <p>
             Fatura da aynı yerden hazırlanır: müşteriyi seçin, taslağı kontrol
@@ -198,7 +213,7 @@ const articlesOf = ({
           Kasa &gt; Kasa hareketleri’nde “Kasa giriş ve çıkış” deyin. Üstteki
           satır kasada ne kadar para olması gerektiğini gösterir. Yanlış yazılan
           hareket “Geri al” ile karşı kaydıyla düzeltilir. Ödeme türlerini ve
-          banka komisyonlarını Ödeme türleri sekmesinde değiştirirsiniz.
+          banka komisyonlarını Kurallar sekmesinde değiştirirsiniz.
         </p>
       ),
       keywords: ["gider", "kasa", "avans", "tedarikçi", "çekmece"],
