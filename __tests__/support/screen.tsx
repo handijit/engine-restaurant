@@ -97,8 +97,9 @@ const openProgram = async (
 ): Promise<Venue> => {
   venue.call("shell.firstRun.done");
   const bridge = {
-    on: (_event: string, listener: (payload: never) => void) => {
-      heard(() => listener(null as never));
+    on: (event: string, listener: (payload: never) => void) => {
+      if (event === "program:wrote" || event === "program:changed")
+        heard(() => listener(null as never));
       return () => undefined;
     },
     invoke: (channel: string, input?: unknown): Promise<unknown> => {

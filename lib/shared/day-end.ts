@@ -42,6 +42,8 @@ type DayEndRow = {
     readonly difference: number;
   }[];
   readonly note: string;
+  /** The last day closed: its end may be taken back. */
+  readonly canReopen: boolean;
 };
 
 /** What a card company or a bank has not paid out yet, by the way it was paid. */

@@ -61,7 +61,9 @@ const restoreErased = async (page: Page): Promise<void> => {
     "Geri yükle"
   ).click();
   await button(dialog(page), "Geri yükle").click();
-  await expect(page.getByText("Yedek geri yüklendi.")).toBeVisible({
+  await expect(
+    page.getByText("Yedek geri yüklendi.").filter({ visible: true })
+  ).toBeVisible({
     timeout: 60_000,
   });
 };
@@ -98,7 +100,9 @@ test("S13: the data opens whole on another computer and goes out to Excel", asyn
     await settings(other.page, "Yedekleme");
     await button(other.page, /Dosyadan geri yükle/).click();
     await button(other.page, "Yedeği seç").click();
-    await expect(other.page.getByText("Yedek geri yüklendi.")).toBeVisible({
+    await expect(
+      other.page.getByText("Yedek geri yüklendi.").filter({ visible: true })
+    ).toBeVisible({
       timeout: 60_000,
     });
     // The other computer was set up as a café: the place that came is a restaurant.
@@ -143,7 +147,9 @@ test("S13: the data opens whole on another computer and goes out to Excel", asyn
     expect(await license(other.page)).toBe(licensed);
     // No customer is left, and the kind is asked again.
     await menu(other.page, "Müşteriler");
-    await expect(other.page.getByText("Burak Koç")).toHaveCount(0);
+    await expect(
+      other.page.getByText("Burak Koç").filter({ visible: true })
+    ).toHaveCount(0);
   });
 
   await test.step("the backup it took first brings everything back", async () => {

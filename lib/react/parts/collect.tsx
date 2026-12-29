@@ -1,5 +1,6 @@
 import { useEngine } from "@handijitcom/app-kit/program-react";
 import { CollectDialog } from "@handijitcom/app-kit/react";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
 import { toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
@@ -22,6 +23,7 @@ const CollectFor = ({
   readonly onCollected: () => void;
 }): ReactElement | null => {
   const { call } = useEngine();
+  const ask = useAccept();
   const printPaper = usePrintPaper();
   const openDrawer = useDrawer();
   const tenders = useTendersOr(onClose);
@@ -40,11 +42,10 @@ const CollectFor = ({
       }))}
       onClose={onClose}
       onCollect={async ({ amount, method }) => {
-        const { id } = await call<{ id: string }>("billing.collect", {
-          contact: contact.id,
-          amount,
-          tender: method,
-        });
+        const input = { contact: contact.id, amount, tender: method };
+        const { id } = await ask(input, (yes) =>
+          call<{ id: string }>("billing.collect", { ...input, ...yes })
+        );
         toast.success(`${moneyText(amount)} tahsil edildi.`, {
           action: {
             label: "Makbuzu yazdır",

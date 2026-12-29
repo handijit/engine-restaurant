@@ -177,12 +177,30 @@ it("gives free, makes cheaper, takes back and cancels with a reason", async () =
   await total(26_000);
   await act("İşlemler: Çorba", "İndirimi kaldır");
   await total(28_000);
-  await act("Adisyon işlemleri", "Hepsine indirim yap");
-  await chip("Tutar");
-  await fill(/^İndirim/, "28");
-  await chip("Personel yemeği");
-  await submit("İndirimi uygula");
+  // Off the whole of it: a share follows the order, and nobody is asked why.
+  await act("Adisyon işlemleri", "İskonto yap");
+  await fill(/^İskonto/, "%10");
+  await submit("İskontoyu uygula");
   await total(25_200);
+  await inPanel("İskonto (%10)");
+  await takeBack("İskonto uygulandı.");
+  await total(28_000);
+  await act("Adisyon işlemleri", "İskonto yap");
+  await fill(/^İskonto/, "28");
+  await chip("Personel yemeği");
+  await submit("İskontoyu uygula");
+  await total(25_200);
+  await act("Adisyon işlemleri", "İskontoyu kaldır");
+  await total(28_000);
+  await takeBack("İskonto kaldırıldı.");
+  await total(25_200);
+  await act("Adisyon işlemleri", "İskontoyu değiştir");
+  const change = await screen.findByRole("dialog");
+  expect(
+    within(change).getByRole<HTMLInputElement>("textbox", { name: /^İskonto/ })
+      .value
+  ).toBe("28,00");
+  fireEvent.click(within(change).getByRole("button", { name: "Vazgeç" }));
   await act("İşlemler: Pilav", "Fiyatı değiştir");
   await fill(/^Yeni birim fiyat/, "70");
   await chip("Anlaşmalı fiyat");
@@ -253,15 +271,20 @@ it("holds a course back, writes who serves and marks what is ready as served", a
   fireEvent.click(screen.getByRole("radio", { name: "Mutfak" }));
   await click("Hazır: Kebap");
   await click("Hepsi servis edildi");
-  await takeBack("Servis edildi.");
+  await takeBack("Servis edildi: hepsi.");
   await screen.findByRole("button", { name: "Servis edildi: Kebap" });
   fireEvent.click(screen.getByRole("link", { name: "Masalar" }));
   await screen.findByRole("button", { name: /^Masa 1.*Siparişi hazır/ });
   await click(/^Masa 1/);
   await click("Hazırlar servis edildi");
-  await waitFor(() =>
-    expect(ordersOf(venue)[0]?.lines[0]?.status).toBe("served")
-  );
+  const isMarked = (status: string): Promise<void> =>
+    waitFor(() => expect(ordersOf(venue)[0]?.lines[0]?.status).toBe(status));
+  await isMarked("served");
+  // Pressed by mistake, it is put right on the line itself, long after the message is gone.
+  await act("İşlemler: Kebap", "Servis edilmedi");
+  await isMarked("ready");
+  await click("Hazırlar servis edildi");
+  await isMarked("served");
 
   await act("Adisyon işlemleri", "Kişi, garson, müşteri ve not");
   await fill("Kişi", "3");
@@ -380,10 +403,20 @@ it("sells by barcode and by Enter in the search", async () => {
   expect(search.value).toBe("");
 
   // A code read over an open dialog is not lost silently.
-  await act("Adisyon işlemleri", "Hepsine indirim yap");
+  await act("Adisyon işlemleri", "İskonto yap");
   await screen.findByRole("dialog");
   scan("8690000000012");
   await screen.findByText(/eklenmedi; önce açık pencereyi/);
+  expect(total()).toBe(7_000);
+  await click("Vazgeç");
+
+  // Nor one read with the keyboard in the customer's box, which keeps what it held.
+  await act("Adisyon işlemleri", "Kişi, garson, müşteri ve not");
+  const customer = await screen.findByRole("combobox", { name: /^Müşteri/ });
+  customer.focus();
+  scan("8690000000999", customer);
+  await screen.findByText(/^8690000000999 eklenmedi/);
+  expect(customer).toHaveProperty("value", "");
   expect(total()).toBe(7_000);
 });
 

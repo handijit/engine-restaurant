@@ -44,8 +44,8 @@ import { createDeliveries } from "./deliveries";
 import type { Deliveries } from "./deliveries";
 import { createGoods } from "./goods";
 import type { Goods } from "./goods";
-import { createOrderList } from "./order-list";
-import type { OrderList } from "./order-list";
+import { createOrderList, createOrderTotals } from "./order-list";
+import type { OrderList, OrderTotals } from "./order-list";
 import { createOrders } from "./orders";
 import type { LineEvent, Orders } from "./orders";
 import { createPapers } from "./papers";
@@ -100,6 +100,7 @@ type RestaurantWorld = EngineWorld & {
   /** The orders and their lines: every change of one goes through here. */
   readonly orders: Orders;
   readonly orderList: OrderList;
+  readonly orderTotals: OrderTotals;
   /** Where the money of each way to pay is kept. */
   readonly till: Till;
   /** The orders' money: payments, debts and what is given back. */
@@ -177,7 +178,7 @@ const createWorld = (
   const outputs = createOutputs({
     data,
     store: createDocTemplateStore(data),
-    company: () => companyLetterhead(data),
+    company: () => companyLetterhead(data, settings),
     stylesheet,
   });
   const work = { audit, days, now: clock.now, orders, services, till };
@@ -211,6 +212,7 @@ const createWorld = (
     catalog,
     orders,
     orderList: createOrderList(data, payments.owed),
+    orderTotals: createOrderTotals(data),
     till,
     payments,
     stockroom,

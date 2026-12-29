@@ -28,25 +28,33 @@ import { useRepeat } from "../use-repeat";
 const ALL = "all";
 const EVERY_SECONDS = 10;
 
-/** Marks dishes of a card as ready, or as served once they are. */
+type Mark = "sent" | "ready" | "served";
+/** What a press says of a dish. */
+const MARKS: Readonly<Record<Mark, string>> = {
+  sent: "Hazır değil",
+  ready: "Hazır",
+  served: "Servis edildi",
+};
+
+/** Marks dishes of a card: ready, served, or not ready after all. */
 const MarkButton = ({
+  as,
   dish,
-  isReady,
   lines,
   onMarked,
 }: {
+  readonly as: Mark;
   /** The one dish it marks; left out, it marks them all. */
   readonly dish?: string;
-  readonly isReady: boolean;
   readonly lines: BoardCard["lines"];
   readonly onMarked: () => void;
 }): ReactElement => {
   const { isBusy, run } = useRun();
-  const label = isReady ? "Servis edildi" : "Hazır";
+  const label = MARKS[as];
   return (
     <WriteButton
       type="button"
-      variant={UIVariant.SECONDARY}
+      variant={as === "sent" ? UIVariant.GHOST : UIVariant.SECONDARY}
       isLoading={isBusy}
       {...(dish === undefined
         ? {}
@@ -56,15 +64,17 @@ const MarkButton = ({
           "kitchen.mark",
           {
             lines: lines.map(({ id }) => id),
-            status: isReady ? "served" : "ready",
+            status: as,
           },
-          { done: `${label}.`, onUndone: onMarked }
+          {
+            done: `${label}: ${dish ?? "hepsi"}.`,
+            isRepeated: true,
+            onUndone: onMarked,
+          }
         ).then(onMarked);
       }}
     >
-      {dish === undefined
-        ? `Hepsi ${isReady ? "servis edildi" : "hazır"}`
-        : label}
+      {dish === undefined ? `Hepsi ${label.toLocaleLowerCase("tr")}` : label}
     </WriteButton>
   );
 };
@@ -115,18 +125,26 @@ const Card = ({
                 ))}
                 {note !== "" && <span>{`Not: ${note}`}</span>}
               </div>
-              <MarkButton
-                dish={dish}
-                isReady={status === "ready"}
-                lines={[line]}
-                onMarked={onMarked}
-              />
+              <span>
+                {(status === "ready"
+                  ? (["sent", "served"] as const)
+                  : (["ready"] as const)
+                ).map((as) => (
+                  <MarkButton
+                    key={as}
+                    as={as}
+                    dish={dish}
+                    lines={[line]}
+                    onMarked={onMarked}
+                  />
+                ))}
+              </span>
             </li>
           );
         })}
       </ul>
       <MarkButton
-        isReady={cooking.length === 0}
+        as={cooking.length === 0 ? "served" : "ready"}
         lines={cooking.length === 0 ? lines : cooking}
         onMarked={onMarked}
       />

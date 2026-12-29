@@ -12,6 +12,7 @@ import {
   TableCard,
   useNavigation,
   WriteButton,
+  useShellNavigate,
 } from "@handijitcom/app-kit/react";
 import { ONE, qtyText, STOCK_STATES } from "@handijitcom/engine-restaurant";
 import type {
@@ -466,6 +467,7 @@ type Lot = MaterialDetail["lots"][number];
 const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
+  const openAgain = useShellNavigate<Route>();
   const { run } = useRun();
   const [dialog, setDialog] = useState<
     Card | "adjust" | "remove" | "transfer" | "waste" | null
@@ -789,7 +791,10 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
           const gone = await run(
             "inventory.material:remove",
             { id, version: card.version },
-            { done: `${card.name} silindi.`, onUndone: () => undefined }
+            {
+              done: `${card.name} silindi.`,
+              onUndone: () => openAgain({ view: "material", id }),
+            }
           );
           close();
           if (gone !== undefined) navigation.replace({ view: "stock" });

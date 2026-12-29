@@ -1,3 +1,4 @@
+import { formatMoney } from "@handijitcom/app-kit";
 import { createStore } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import type { Kurus } from "@handijitcom/decimal";
@@ -9,7 +10,6 @@ import type {
   PaymentView,
   TenderKind,
 } from "@handijitcom/engine-restaurant";
-import { formatMoney } from "@handijitcom/tr";
 
 import type { Audit, GivenReason } from "./audit";
 import type { BusinessDays } from "./business-day";
@@ -96,6 +96,8 @@ type Payments = {
     order: string,
     given: Partial<GivenReason> & {
       readonly money?: PaidMoney | undefined;
+      /** Whether what took materials was made. */
+      readonly isPrepared?: boolean | undefined;
       readonly contactId?: string | null | undefined;
     }
   ) => {
@@ -416,6 +418,8 @@ const createPayments = (
         cashAccountId: till.accountOf(tender).id,
         method: METHODS[tender.kind] as PaymentMethod,
         allocate: "oldest",
+        // It was asked already: the money stays as the customer's own.
+        accept: ["over_debt"],
       });
       receipts.push(cash.sourceId);
       return cash.sourceId as MovementId;

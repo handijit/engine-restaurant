@@ -307,8 +307,11 @@ const MenuPage: FC<{ readonly tab?: MenuTab }> = ({ tab = "products" }) => {
   /** Counted up when a deleted card is back: the list is read again. */
   const [round, setRound] = useState(0);
   const isMenus = tab === "menus";
-  const open = (id: string, isMenu: boolean): void =>
+  const open = (id: string, isMenu: boolean): void => {
+    // A dialog that saved is closed first: the list stays open in its tab.
+    setDialog(null);
     navigation.navigate({ view: "product", id, isMenu });
+  };
   const addProduct = {
     label: "Yeni ürün",
     onClick: () => setDialog("product"),

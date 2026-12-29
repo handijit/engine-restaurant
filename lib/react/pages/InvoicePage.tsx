@@ -30,6 +30,8 @@ type Invoice = SalesInvoiceRow & {
   };
 };
 
+const LIST: Route = { view: "cash", tab: "invoices" };
+
 /** Fatura: made from a paid order or from what was given back of it, with its e-document. */
 const InvoicePage: FC<{ readonly id: string }> = ({ id }) => {
   const { call, print, saveFile, term } = useEngine();
@@ -45,8 +47,7 @@ const InvoicePage: FC<{ readonly id: string }> = ({ id }) => {
       toast.error(sayError(error));
     }
   };
-  const toList = (): void =>
-    navigation.navigate({ view: "cash", tab: "invoices" });
+  const toList = (): void => navigation.navigate(LIST);
   return (
     <>
       <SalesInvoicePage<Invoice>
@@ -145,7 +146,7 @@ const InvoicePage: FC<{ readonly id: string }> = ({ id }) => {
                       toast.success(
                         "Taslak silindi; fatura siparişten yeniden kesilebilir."
                       );
-                      toList();
+                      navigation.replace(LIST);
                     }),
                 },
               ]

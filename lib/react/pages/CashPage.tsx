@@ -1,8 +1,10 @@
+import type { Period } from "@handijitcom/app-kit";
 import { ListPage, useNavigation } from "@handijitcom/app-kit/react";
 import { useEngine } from "@handijitcom/app-kit/program-react";
 import {
   REASON_KINDS,
   STOCK_EFFECTS,
+  STOCK_REASONS,
   TENDER_KINDS,
 } from "@handijitcom/engine-restaurant";
 import type {
@@ -21,7 +23,7 @@ import { OrdersTab } from "../cash/orders-tab";
 import { TipsTab } from "../cash/tips-tab";
 import { labelIn } from "../kit";
 import { SmallList } from "../parts/small-list";
-import type { CashTab, Route } from "../routes";
+import type { CashTab, OrderState, Route } from "../routes";
 import type { Frame } from "../use-listed";
 
 type Reason = {
@@ -56,7 +58,10 @@ const Reasons = (): ReactElement => (
       {
         key: "stock_effect",
         label: "Malzemesi",
-        render: ({ stock_effect }) => labelIn(STOCK_EFFECTS, stock_effect),
+        render: ({ kind, stock_effect }) =>
+          STOCK_REASONS.includes(kind)
+            ? labelIn(STOCK_EFFECTS, stock_effect)
+            : "–",
       },
     ]}
   />
@@ -118,7 +123,11 @@ const TABS: readonly { readonly id: CashTab; readonly label: string }[] = [
 ];
 
 /** Kasa: the money of the day, how it is paid and why its exceptions are made. */
-const CashPage: FC<{ readonly tab?: CashTab }> = ({ tab = "orders" }) => {
+const CashPage: FC<{
+  readonly tab?: CashTab;
+  readonly status?: OrderState | undefined;
+  readonly days?: "today" | Period | undefined;
+}> = ({ days, status, tab = "orders" }) => {
   const { term } = useEngine();
   const navigation = useNavigation<Route>();
   const frame: Frame = {
@@ -133,7 +142,7 @@ const CashPage: FC<{ readonly tab?: CashTab }> = ({ tab = "orders" }) => {
   };
   switch (tab) {
     case "orders":
-      return <OrdersTab frame={frame} />;
+      return <OrdersTab frame={frame} status={status} days={days} />;
     case "movements":
       return <MovementsTab frame={frame} />;
     case "claims":

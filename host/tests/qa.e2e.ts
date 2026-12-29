@@ -49,6 +49,16 @@ const opening =
     if (listTab !== undefined) await tab(page, listTab);
     await openRow(page, text);
   };
+/**
+ * The same on the page's first tab: a page keeps the tab it was left on while it stands in the strip,
+ * and its dialogs are behind the first one.
+ */
+const onFirst =
+  (open: (page: QaPage) => Promise<void>, first: RegExp) =>
+  async (page: QaPage): Promise<void> => {
+    await open(page);
+    await tab(asPage(page), first);
+  };
 const dialog = (name: string, ...steps: readonly string[]) => ({
   name,
   open: async (qaPage: QaPage): Promise<void> => {
@@ -86,6 +96,7 @@ const billAt =
     await openTable(page, table, hall);
     const isThere = await page
       .locator(".restaurant-line")
+      .filter({ visible: true })
       .first()
       .waitFor({ timeout: 5_000 })
       .then(
@@ -98,6 +109,18 @@ const billAt =
     }
   };
 const bill = billAt("Bahçe 3", /^Bahçe/, "Künefe", "Mutfağa gönder");
+/** Another bill, ten liras of it paid: what was taken is listed, and asked about as it is cancelled. */
+const partlyPaid = async (qaPage: QaPage): Promise<void> => {
+  await billAt("Bahçe 4", /^Bahçe/, "Künefe", "Mutfağa gönder")(qaPage);
+  const page = asPage(qaPage);
+  const taken = page.getByText("Alınan", { exact: true });
+  if ((await taken.filter({ visible: true }).count()) > 0) return;
+  await click(page, "Ödeme al");
+  const asked = page.getByRole("dialog");
+  await asked.getByRole("textbox", { name: /^1\. ödeme/ }).fill("10");
+  await asked.getByRole("button", { name: "Ödemeyi al" }).click();
+  await asked.waitFor({ state: "hidden" });
+};
 /** What is chosen of the open bill's own menu. */
 const ofBill = (name: string) => dialog(name, "Adisyon işlemleri", name);
 /** What is chosen of its first line's menu. */
@@ -143,15 +166,16 @@ const PANELS: readonly (readonly [string, string, ...string[]])[] = [
   ["Stok", "Mal kabul"],
   ["Stok", "Sayım"],
   ["Stok", "Depolar", "Yeni depo"],
-  ["Müşteriler", "Borçlular"],
   ["Müşteriler", "Tedarikçiler", "Yeni tedarikçi"],
-  ["Kasa", "Kasa hareketleri", "Kasa giriş ve çıkış"],
   ["Kasa", "Kart alacakları", "Bankaya yattı: Kart"],
+  // Neither first nor second in their group: there the bar's figures are pressed, shown and then
+  // hidden, and "Veresiye" and "Kasa" lead to these two.
+  ["Müşteriler", "Borçlular"],
+  ["Kasa", "Kasa hareketleri", "Kasa giriş ve çıkış"],
   ["Kasa", "Faturalar"],
   ["Kasa", "Bahşiş dağıtımı", "Bahşişi dağıt"],
   ["Kasa", "Gün sonu"],
-  ["Kasa", "Ödeme türleri", "Yeni ödeme türü"],
-  ["Kasa", "Nedenler", "Yeni neden"],
+  ["Kasa", "Kurallar", "Yeni ödeme türü", "Yeni neden"],
 ];
 /** Ayarlar's closed list. */
 const SETTINGS = [
@@ -204,7 +228,7 @@ const RESTAURANT: readonly RouteSpec[] = [
     dialogs: [
       dialog("Ödeme al"),
       ofBill("Kişi, garson, müşteri ve not"),
-      ofBill("Hepsine indirim yap"),
+      ofBill("İskonto yap"),
       ofBill("Masa değiştir"),
       ofBill("Ürün taşı"),
       ofBill("Başka adisyonla birleştir"),
@@ -215,6 +239,11 @@ const RESTAURANT: readonly RouteSpec[] = [
       ofLine("Başka adisyona taşı"),
       starting("İptal et", /^İptal et: /),
     ],
+  },
+  {
+    name: "Bir kısmı ödenmiş adisyon",
+    open: partlyPaid,
+    dialogs: [ofBill("Alınan ödemeler"), ofBill("Adisyon iptali")],
   },
   { name: "Satış", open: { menu: "Satış" } },
   { name: "Mutfak ekranı", open: behind("Satış", "Mutfak ekranı") },
@@ -234,13 +263,13 @@ const RESTAURANT: readonly RouteSpec[] = [
   },
   {
     name: "Menü",
-    open: { menu: "Menü" },
+    open: at("Menü", /^Ürünler/),
     tabs: ["Ürünler", "Menüler"],
-    dialogs: [dialog("Yeni ürün")],
+    dialogs: [dialog("Yeni ürün"), more("Silinen ürünler")],
   },
   {
     name: "Ürün",
-    open: opening("Menü", /Adana kebap/, /^Ürünler/),
+    open: onFirst(opening("Menü", /Adana kebap/, /^Ürünler/), /^Özet/),
     tabs: ["Özet", "Reçete"],
     dialogs: [
       card("Ürün bilgileri"),
@@ -255,7 +284,7 @@ const RESTAURANT: readonly RouteSpec[] = [
   },
   {
     name: "Malzeme",
-    open: opening("Stok", /Beyaz peynir/, /^Malzemeler/),
+    open: onFirst(opening("Stok", /Beyaz peynir/, /^Malzemeler/), /^Özet/),
     tabs: ["Özet", "Hareketler"],
     dialogs: [
       dialog("Stok düzelt"),
@@ -293,7 +322,7 @@ const RESTAURANT: readonly RouteSpec[] = [
   },
   {
     name: "Borçlu müşteri",
-    open: opening("Müşteriler", /Burak Koç/, /^Müşteriler/),
+    open: onFirst(opening("Müşteriler", /Burak Koç/, /^Müşteriler/), /^Özet/),
     tabs: ["Özet", "Hesap dökümü", "Adresler", "Siparişler"],
     dialogs: [
       dialog("Tahsil et"),
@@ -314,7 +343,6 @@ const RESTAURANT: readonly RouteSpec[] = [
     open: async (qaPage: QaPage) => {
       const page = asPage(qaPage);
       await menu(page, "Kasa");
-      await page.getByRole("radio", { name: "Tüm günler" }).click();
       await openRow(page, /Masa 8.*Ödendi/);
     },
     tabs: ["Özet", "Ödemeler"],
@@ -441,15 +469,21 @@ const readOnly = RESTAURANT.filter(({ name }) => !WRITING.includes(name)).map(
   (route) => ({ ...route, dialogs: [] })
 );
 
-/** Where a tile or a row of Bugün lands: the list its number counts, by how its label begins. */
+/** Where a tile or a row of Bugün lands: the list its number counts, by how its label begins (`\b` takes "ı" and "ş" for no letters). */
 const LANDINGS: readonly (readonly [RegExp, string])[] = [
-  // The question before a changed page is left: what was under it stays.
-  [/^Kaydetmeden devam et$/u, "Masalar"],
+  // The figures of the bar at the foot, before the tiles whose names begin alike.
+  [/^Dolu masa(?=\s|$)/u, "Masalar"],
+  [/^Açık (?:adisyon|sipariş) tutarı(?=\s|$)/u, "Kasa"],
+  [/^Bugünkü satış(?=\s|$)/u, "Kasa"],
+  [/^Kasa (?=[\d•])/u, "Kasa"],
+  [/^Veresiye(?=\s|$)/u, "Müşteriler"],
   [/^Açık (?:adisyon|sipariş)(?=,|\s|$)/u, "Masalar"],
-  [/^Teslim edilecek paket\b/u, "Paket servis"],
-  [/^Beklenen rezervasyon\b/u, "Rezervasyonlar"],
-  [/^Vadesi geçen borçlu\b/u, "Müşteriler"],
-  [/^Azalan malzeme\b/u, "Stok"],
+  [/^Teslim edilecek paket(?=\s|$)/u, "Paket servis"],
+  [/^Beklenen rezervasyon(?=\s|$)/u, "Rezervasyonlar"],
+  [/^Vadesi geçen borçlu(?=\s|$)/u, "Müşteriler"],
+  [/^Azalan malzeme(?=\s|$)/u, "Stok"],
+  // An order's number in a statement; the record is named "Adisyon 1".
+  [/^\d+$/u, "Kasa"],
   // The guest awaited in the sample.
   [/^Ayşe Yılmaz$/u, "Rezervasyonlar"],
 ];
@@ -483,6 +517,8 @@ const allow = [
   /^(?:[\d.]+,\d\d TL )?Hesap istendi$/u,
   /^Hesap yazdır$/u,
   /^Hesabı böl$/u,
+  // Whose the firm's account at a bank is (Ayarlar › Firma).
+  /^Hesap sahibi$/u,
   // The customer's own account.
   /^Hesap durumu$/u,
 ];

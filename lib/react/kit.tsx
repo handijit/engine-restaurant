@@ -1,3 +1,4 @@
+import type { Period } from "@handijitcom/app-kit";
 import { formatDateTime, formatMoney } from "@handijitcom/app-kit";
 import {
   sayError,
@@ -67,9 +68,20 @@ type RunOptions = {
   readonly done?: string | undefined;
   /** Offers "Geri al" in the message; what is read again after it. */
   readonly onUndone?: (() => void) | undefined;
+  /**
+   * Pressed many times in a row (the kitchen's "Hazır"): the message takes the place of the one before
+   * it and goes sooner, for with "Geri al" they lie over the buttons pressed next. The screen itself
+   * must have a way back.
+   */
+  readonly isRepeated?: boolean;
   /** The act "Geri al" does instead, of a write that only a reversing one puts right. */
   readonly reverse?: (() => Promise<void>) | undefined;
 };
+
+/** How long the message of a repeated press stays (ms). */
+const REPEATED_FOR = 5_000;
+/** The last message of a press that is repeated. */
+let repeated: number | null = null;
 
 /**
  * Does a write and says that it is done. "Geri al" beside the message takes back that write and no
@@ -106,15 +118,16 @@ const useWrite = (): (<T>(
   return async <T,>(
     channel: string,
     input?: unknown,
-    { done, onUndone, reverse }: RunOptions = {}
+    { done, isRepeated = false, onUndone, reverse }: RunOptions = {}
   ) => {
     const before = onUndone === undefined ? null : await lastStep();
     const answer = await call<T>(channel, input);
     const step = onUndone === undefined ? null : await lastStep();
-    if (done !== undefined)
-      toast.success(
-        done,
-        reverse !== undefined
+    if (done !== undefined) {
+      if (isRepeated && repeated !== null) toast.dismiss(repeated);
+      const said = toast.success(done, {
+        ...(isRepeated ? { duration: REPEATED_FOR } : {}),
+        ...(reverse !== undefined
           ? {
               action: {
                 label: "Geri al",
@@ -128,8 +141,10 @@ const useWrite = (): (<T>(
                   label: "Geri al",
                   onClick: () => void undo(step, onUndone),
                 },
-              }
-      );
+              }),
+      });
+      if (isRepeated) repeated = said;
+    }
     return answer;
   };
 };
@@ -174,4 +189,27 @@ const useRun = (): {
 };
 
 export type { Page, RunOptions };
-export { Fact, labelIn, minutesText, moneyText, timeText, useRun, useWrite };
+/** One line of a tab about its list, over the table. */
+const TabNote = ({ children }: { readonly children: string }): ReactElement => (
+  <p className="restaurant-tab-note">{children}</p>
+);
+
+/** The days a channel is asked for: an open end says nothing. */
+const daysOf = (
+  period: Period | undefined
+): { readonly from?: string; readonly to?: string } => ({
+  ...(period?.from ? { from: period.from } : {}),
+  ...(period?.to ? { to: period.to } : {}),
+});
+
+export {
+  daysOf,
+  TabNote,
+  Fact,
+  labelIn,
+  minutesText,
+  moneyText,
+  timeText,
+  useRun,
+  useWrite,
+};

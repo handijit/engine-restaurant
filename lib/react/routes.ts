@@ -1,8 +1,11 @@
+import type { Period } from "@handijitcom/app-kit";
 import type { SettingsSectionId } from "@handijitcom/app-kit/react";
 
 type StaffTab = "active" | "left" | "all";
 type CashTab =
   "orders" | "movements" | "claims" | "invoices" | "tips" | "day-end" | "rules";
+/** The state the orders of Kasa are shown in. */
+type OrderState = "all" | "open" | "paid" | "sold" | "refund" | "cancelled";
 type PeopleTab = "customers" | "debtors" | "suppliers" | "fields";
 type PersonTab = "summary" | "account" | "addresses" | "orders" | "stamps";
 type DeliveryTab =
@@ -39,8 +42,16 @@ type Route =
   /** `order`: one of the open orders that stand on no table. */
   | { readonly view: "sale"; readonly order?: string }
   | { readonly view: "delivery"; readonly tab?: DeliveryTab }
-  /** An order by phone: whom it goes to beside the products, the first dish opens it. */
-  | { readonly view: "delivery-new" }
+  /**
+   * An order by phone: whom it goes to beside the products, the first dish opens it. Another `round`
+   * is another call: the order of the last one stays in its list, not in the way. `contact`: the
+   * customer it was begun from.
+   */
+  | {
+      readonly view: "delivery-new";
+      readonly round?: number;
+      readonly contact?: string;
+    }
   /** An order that leaves the place, by the order's id. */
   | { readonly view: "packet"; readonly id: string }
   /** `day`: the day its first tab shows. */
@@ -72,7 +83,13 @@ type Route =
   | { readonly view: "campaign"; readonly id: string }
   | { readonly view: "people"; readonly tab?: PeopleTab }
   | { readonly view: "person"; readonly id: string; readonly tab?: PersonTab }
-  | { readonly view: "cash"; readonly tab?: CashTab }
+  | {
+      readonly view: "cash";
+      readonly tab?: CashTab;
+      /** The orders' state the list shows, and their days; `today`: the business day it is. */
+      readonly status?: OrderState | undefined;
+      readonly days?: "today" | Period | undefined;
+    }
   /** The open day being counted and closed. */
   | { readonly view: "day-end" }
   /** An order as a paper: its lines, payments and what was given back of it. */
@@ -89,6 +106,7 @@ export type {
   CashTab,
   DeliveryTab,
   MenuTab,
+  OrderState,
   PeopleTab,
   PersonTab,
   ReservationTab,

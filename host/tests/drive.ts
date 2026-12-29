@@ -60,8 +60,9 @@ export const chip = (scope: Page | Locator, name: RegExp | string) =>
 /** Opens a choice with the mouse and takes what is typed. */
 export const choose = async (page: Page, field: Locator, text: string) => {
   await field.click();
-  // As a fast hand does: Enter waits for the answer to what was typed.
-  await page.keyboard.type(text);
+  // As a fast hand does: Enter waits for the answer to what was typed. Keys with nothing between
+  // them are a barcode reader's, whose code belongs to the screen and not to the box.
+  await page.keyboard.type(text, { delay: 60 });
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toHaveCount(0);
 };
@@ -75,27 +76,27 @@ export const box = (scope: Page | Locator, name: RegExp | string) =>
 export const field = (scope: Page | Locator, name: RegExp | string) =>
   scope.getByRole("textbox", { name }).first();
 export const said = (page: Page, text: RegExp | string) =>
-  expect(page.getByText(text).first()).toBeVisible();
+  expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible();
 export const at = (page: Page, name: RegExp | string) =>
   expect(page.getByRole("heading", { name }).first()).toBeVisible();
 export const closed = (page: Page) =>
   expect(page.getByRole("dialog")).toHaveCount(0);
 
-/** A table of the plan, by its name. */
+/** A table of the plan, by its name: of the tab that is open, as all that is read by its class. */
 export const table = (page: Page, name: string): Locator =>
   page
     .locator(".restaurant-table")
-    .filter({ has: page.getByText(name, { exact: true }) })
+    .filter({ has: page.getByText(name, { exact: true }), visible: true })
     .first();
 /** A dish of the sale's grid. */
 export const dish = (page: Page, name: string): Locator =>
   page
     .locator(".restaurant-product")
-    .filter({ has: page.getByText(name, { exact: true }) })
+    .filter({ has: page.getByText(name, { exact: true }), visible: true })
     .first();
 /** The order beside the dishes. */
 export const order = (page: Page): Locator =>
-  page.locator(".restaurant-order").first();
+  page.locator(".restaurant-order").filter({ visible: true }).first();
 /** Opens a hall's table. */
 export const openTable = async (
   page: Page,
@@ -123,6 +124,22 @@ export const takeMoney = async (page: Page): Promise<void> => {
   await button(dialog(page), "Ödemeyi al").click();
   await closed(page);
 };
+
+/** Writes the count of the till 10 TL short of what should be in it: a difference, but not a far one. */
+export const countedShort = async (page: Page): Promise<void> => {
+  const due = await page
+    .getByRole("term")
+    .filter({ hasText: "Kasada olması gereken" })
+    .locator("xpath=following-sibling::dd[1]")
+    .filter({ visible: true })
+    .first()
+    .innerText();
+  const lira = Number(due.replace(/[^\d,]/g, "").replace(",", "."));
+  await field(page, /Sayılan/).fill((lira - 10).toFixed(2).replace(".", ","));
+};
+/** The page's tab above it, and the button that closes it. */
+export const openTab = (page: Page, name: RegExp | string): Locator =>
+  button(page.getByRole("navigation", { name: "Açık sekmeler" }), name);
 
 /** What an invoice and an e-document need of the place itself. */
 export const company = async (page: Page): Promise<void> => {

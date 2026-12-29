@@ -52,6 +52,8 @@ type DeliveryView = {
   readonly channel: string;
   readonly externalRef: string;
   readonly note: string;
+  /** What was ordered, in one line. */
+  readonly work: string;
   readonly courierId: string | null;
   readonly courier: string | null;
   readonly openedAt: string;

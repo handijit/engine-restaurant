@@ -15,17 +15,46 @@ All notable changes to this package are documented here. The format follows
   Only what is marked "Beklet" waits, and its own button says "Ana yemek: Mutfağa gönder".
 - **A cancelled order asks what became of the money taken**: "Geri verdim" or "Hesabında kalsın"; none is chosen
   beforehand. It was refused until every payment had been taken back one by one. A reason is asked only when something
-  had been sent.
+  had been sent. Of a dish that took its material it asks whether it was made: made, it is waste; not made, it
+  goes back to the stock.
+- **Money that looks wrong is asked about instead of refused**: more than the till holds by what is written, more taken
+  than the customer owes, a count 1.000 TL or more off. Pressing the button once more is the yes (domain-treasury 3.19).
+- **No paper but the statement says what a customer owes besides.** An order's slip and an invoice say what this sale is,
+  what was paid of it and what is left of it. A paper printed before is printed again as it was.
+- Every list and the statement open on every day, the newest first; the orders of Kasa opened on today's. "Göster"
+  beside the day end's open orders opens those alone.
 - Kasa has one tab "Kurallar" for the ways to pay and the reasons.
+- **What is off the whole order is "İskonto"**, an amount or a share, on the order and in Kasa's list. A share is worked out
+  again as the order changes, over the delivery fee too; an amount stays. Every paper says "Ara toplam", "İskonto (%10)" and
+  the total. It took the place of "Hepsine indirim yap", which wrote it on each line; what was written so is kept as it was.
+- **The screens stay open in tabs** over a bar of the day's figures (app-kit 8.34); each figure opens its own list. A dialog
+  that saved is not left open behind, and a deleted record's tab goes back to its list.
+- **The lists say what a row is without opening it**: what was ordered, paid and left, the courier, the phone, what a customer
+  spent so far, what came from a supplier. No amount is written as "0,00".
+- The statement has the kind, the number and what was ordered or how it was paid in columns of their own, on the screen, on
+  paper and in the Excel file.
+- A file is named after whose it is, the paper and its number or day ("ayse-yilmaz-hesap-dokumu-2026-12-22").
+- Kasa's orders are chosen by a period; the page's words no longer push its tabs. "Ödenen" stands between "Tutar" and "Kalan",
+  in sight on the smallest window.
+- F4, F5 and F8 say why they do nothing.
 - Cancelling a line starts at one, not at all of it. Paket servis opens on "Tümü".
+- Needs app-kit 8.36.2, ui 4.34.2, report 1.9.1, devices 1.2, engine-kit 2.33, domain-party 1.28, domain-treasury 3.21.1,
+  domain-stock 2.9, domain-commercial-document 2.32 and React 19.2.
 
 ### Added
 
 - **What was done by mistake is undone**: a cancelled order (its dishes, materials, stamps and money come back, the kitchen
   is told again), a refund, a payment of an open order ("Alınan ödemeler"), a customer's payment on their page, and a
   deleted dish or menu ("Silinen ürünler"). No row is erased; what is written against it is of the day it is done on.
+- **"Borç yaz"** on a customer's page: a debt that comes from no order. It is corrected or deleted from its row in the
+  statement; what was collected of it is asked about.
+- "Paket sipariş al" and "Rezervasyon al" on a customer's page, with the customer filled in.
+- The IBANs of Ayarlar › Firma on invoices and statements.
+- **The last day's end is taken back** ("Geri al" on its row): the day is open again, the count and the difference it
+  wrote go, and closed anew it has a paper of its own. Refused once something was sold after it.
 - A payment by dish keeps which dishes it was for: they say "Ödendi" and are not offered again.
-- The database step adds `restaurant_payment.items_json` and `restaurant_consumption.void_id`; no figure changes.
+- The database step adds `restaurant_payment.items_json` and `restaurant_consumption.void_id`,
+  `restaurant_order.off_rate` and `off_amount`, and `restaurant_order_line.order_off`; no figure changes.
 
 ### Fixed
 
@@ -34,6 +63,13 @@ All notable changes to this package are documented here. The format follows
 - A dish of 0 TL is warned of on its card and in the list.
 - The day's end says what tips are in the till beside its sum.
 - An error in a dialog goes once what it is about is put right.
+- A barcode read with the keyboard in the customer's box was written into it and said nothing. The box keeps what it held and the
+  screen gets the code (devices 1.2).
+- On the kitchen's screen three messages "Hazır." with "Geri al" lay over the buttons pressed next for 15 seconds. The last one
+  stands alone and names the dish; a dish marked ready by mistake has "Hazır değil" on its row, one
+  marked served has "Servis edilmedi" among its actions on the order.
+- A supplier's statement read as a customer's: what they billed stood under "Ödenen" with a minus. Its columns say "Ödenen",
+  "Alacak" and "Kalan", on the screen, on paper and in Excel.
 
 ## [1.0.7] - 2026-12-28
 

@@ -359,6 +359,144 @@ describe("The day's end", () => {
   });
 });
 
+describe("The day's end taken back", () => {
+  const sell = (place: ReturnType<typeof venue>, lira: number) => {
+    const { id } = place.counter(lira * TL);
+    place.pay(id, [{ tender: place.tender("cash"), amount: lira * TL }]);
+    return id;
+  };
+  const reopen = (place: ReturnType<typeof venue>, day: string) =>
+    place.call("treasury.session.reopen", { day });
+  const paper = (place: ReturnType<typeof venue>, record: string) =>
+    place.call<{ html: string }>("outputs.render", {
+      output: "cash-close",
+      record,
+    }).html;
+
+  it("opens the day again with its till, and counted anew gives a paper of its own", () => {
+    const place = venue();
+    const order = sell(place, 300);
+    const id = place.close(250 * TL, { note: "Yanlış saydım" }).id;
+    expect(place.closed().rows).toMatchObject([{ id, canReopen: true }]);
+    expect(paper(place, id)).toContain("Yanlış saydım");
+    reopen(place, id);
+    expect(place.closed().total).toBe(0);
+    // Neither the count nor the difference it wrote is left in the till.
+    expect(place.till().cash).toBe(300 * TL);
+    expect(place.read().tills[0].summary.expected).toBe(300 * TL);
+    // What it locked can be written again.
+    const [payment] = place.call<{ payments: { id: string }[] }>(
+      "orders.detail",
+      { order }
+    ).payments;
+    place.call("billing.payment.correct", {
+      payment: payment?.id,
+      tender: place.tender("card"),
+      reason: "Kartla ödendi",
+    });
+    expect(place.close(0).id).toBe(id);
+    expect(place.closed().rows).toMatchObject([
+      { id, counted: 0, sales: 300 * TL, tills: [{ difference: 0 }] },
+    ]);
+    expect(paper(place, id)).not.toContain("Yanlış saydım");
+  });
+
+  it("takes back every till of the day", () => {
+    const place = venue();
+    const { treasury } = place.engine().services;
+    sell(place, 100);
+    treasury.createAccount({ kind: "cash", name: "Bar kasası" });
+    const tills = () =>
+      place.read().tills as readonly OpenDay["tills"][number][];
+    const { id } = place.call<{ id: string }>("treasury.session.close", {
+      counts: tills().map(({ summary }, index) => ({
+        sessionId: summary.session.id,
+        counted: summary.expected + index * 5 * TL,
+        note: "Bahşiş kalmış",
+      })),
+    });
+    reopen(place, id);
+    expect(tills().map(({ summary }) => summary.expected)).toEqual([
+      100 * TL,
+      0,
+    ]);
+  });
+
+  it("carries what was written since the end over to the day, unless something was sold", () => {
+    const place = venue();
+    sell(place, 100);
+    const { id } = place.close(100 * TL);
+    place.call("treasury.entry", {
+      kind: "cash_in",
+      tender: place.tender("cash"),
+      amount: 50 * TL,
+      description: "Bozuk para",
+    });
+    reopen(place, id);
+    expect(place.read().tills[0].summary.expected).toBe(150 * TL);
+    place.close(150 * TL);
+    sell(place, 40);
+    expect(place.refused("treasury.session.reopen", { day: id })).toContain(
+      "sonra yeni satış yapıldı"
+    );
+    expect(place.closed().total).toBe(1);
+  });
+
+  it("is only for the day closed last", () => {
+    const place = venue();
+    sell(place, 100);
+    const { id: first } = place.close(100 * TL);
+    place.at("2026-12-23T12:00");
+    sell(place, 50);
+    const { id: last } = place.close(150 * TL);
+    expect(
+      place.closed().rows.map(({ canReopen, id }) => [id, canReopen])
+    ).toEqual([
+      [last, true],
+      [first, false],
+    ]);
+    expect(place.refused("treasury.session.reopen", { day: first })).toBe(
+      "Yalnız son yapılan gün sonu geri alınabilir."
+    );
+    reopen(place, last);
+    expect(place.closed().rows).toMatchObject([{ id: first, canReopen: true }]);
+    expect(place.today()).toMatchObject({ date: "2026-12-23", sales: 50 * TL });
+  });
+});
+
+describe("Money that looks wrong is asked about, never stopped", () => {
+  it("a count far from what the till should hold", () => {
+    const place = venue();
+    const { id } = place.counter(5_000 * TL);
+    place.pay(id, [{ tender: place.tender("cash"), amount: 5_000 * TL }]);
+    const short = { note: "Sayım" };
+    expect(
+      place.refusal("treasury.session.close", place.count(500 * TL, short))
+    ).toBe("BLOCKED");
+    place.close(500 * TL, { ...short, accept: ["large_difference"] });
+    expect(place.closed().rows).toMatchObject([
+      { tills: [{ difference: -4_500 * TL }] },
+    ]);
+  });
+
+  it("money the till does not hold by what is written", () => {
+    const place = venue();
+    const entry = {
+      kind: "expense",
+      tender: place.tender("cash"),
+      amount: 80 * TL,
+      description: "Manav",
+    };
+    expect(place.refusal("treasury.entry", entry)).not.toBe("");
+    expect(place.till().cash).toBe(0);
+    place.call("treasury.entry", {
+      ...entry,
+      accept: ["insufficient_balance"],
+    });
+    expect(place.till().cash).toBe(-80 * TL);
+  });
+});
+
 describe("What the cards still owe", () => {
   it("is taken to the bank with what they keep of it", () => {
     const place = venue();

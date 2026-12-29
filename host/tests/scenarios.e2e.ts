@@ -83,7 +83,7 @@ scenario(
     await menu(page, "Masalar");
     await table(page, "Masa 2").click();
     await button(page, "Hazırlar servis edildi").click();
-    await button(page, "Ana yemek: sırası geldi").click();
+    await button(page, "Ana yemek: Mutfağa gönder").click();
     await expect(order(page)).not.toContainText("Bekletiliyor");
 
     await pick(page, /^İşlemler: Mercimek/, "İkram et");
@@ -130,6 +130,7 @@ scenario(
     await button(dialog(page), "Taşı").click();
     await closed(page);
     await menu(page, "Masalar");
+    await tab(page, /^İç salon/);
     await expect(table(page, "Masa 5")).toContainText("TL");
     await tab(page, /^Bahçe/);
     // The two stand together: their bill is shown on both.
@@ -205,6 +206,10 @@ scenario("S08: the day waits for its open bills, then closes", async (page) => {
   // A difference is not closed without a word on it.
   await field(page, /^Fark nedeni/).fill("Bankaya yatırıldı");
   await button(page, "Kasayı kapat").click();
+  // A count this far from the till's sum may be a slip of the hand.
+  await said(page, /TL farklı\. Yine de kapatılsın mı/);
+  await button(dialog(page), "Evet, yine de").click();
+  await closed(page);
   await said(page, "Bankaya yatırıldı");
   await button(page, "Gün sonu yap").click();
   await said(page, "Kapatılacak gün yok.");
@@ -308,7 +313,9 @@ scenario(
     await button(dialog(page), "Taslağı hazırla").click();
     await button(page, "Faturayı kes").click();
     await said(page, "Fatura kesildi.");
-    await said(page, /Müşteri kartında adresin ilçesini ve ilini yazın/);
+    // The part stays closed for a place that only prints: the passive button says to open it.
+    await page.getByText("e-Belge", { exact: true }).click();
+    await said(page, /Müşteri bilgisi eksik ya da hatalı: .*ilçe ve il/);
     await expect(
       page
         .getByRole("button")

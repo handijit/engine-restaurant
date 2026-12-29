@@ -15,6 +15,7 @@ import {
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import { omit, qtyText } from "@handijitcom/engine-restaurant";
 import type {
   GoodsDetail,
@@ -78,6 +79,7 @@ const ReceiveForm = ({
   readonly initial: readonly Bought[];
 }): ReactElement => {
   const navigation = useNavigation<Route>();
+  const ask = useAccept();
   const write = useWrite();
   const { read: tendersRead, tenders } = useTenders();
   const [supplier, setSupplier] = useState(order?.supplierId ?? null);
@@ -98,25 +100,28 @@ const ReceiveForm = ({
   }, [navigation, saved]);
   const save = (): Promise<boolean> =>
     form.run(async () => {
-      const { id } = await write<{ id: string }>(
-        "inventory.receive",
-        {
-          supplier,
-          date,
-          docNo,
-          note,
-          pricesIncludeVat: hasVat,
-          vatCorrections: corrections,
-          warehouse: place === OWN_PLACE ? null : place,
-          order: order?.id ?? null,
-          tender: paid === LATER ? null : paid,
-          lines: lines.map(({ material, ordered, ...line }) => ({
-            ...omit(line, "key"),
-            material: material.id,
-            orderLine: ordered?.line ?? null,
-          })),
-        },
-        { done: "Mal kabul yazıldı, stok arttı." }
+      const input = {
+        supplier,
+        date,
+        docNo,
+        note,
+        pricesIncludeVat: hasVat,
+        vatCorrections: corrections,
+        warehouse: place === OWN_PLACE ? null : place,
+        order: order?.id ?? null,
+        tender: paid === LATER ? null : paid,
+        lines: lines.map(({ material, ordered, ...line }) => ({
+          ...omit(line, "key"),
+          material: material.id,
+          orderLine: ordered?.line ?? null,
+        })),
+      };
+      const { id } = await ask(input, (yes) =>
+        write<{ id: string }>(
+          "inventory.receive",
+          { ...input, ...yes },
+          { done: "Mal kabul yazıldı, stok arttı." }
+        )
       );
       setSaved(id);
     });

@@ -1,4 +1,4 @@
-import type { Pct2 } from "@handijitcom/decimal";
+import type { Kurus, Pct2 } from "@handijitcom/decimal";
 import { SETTING, TILL_KINDS } from "@handijitcom/engine-restaurant";
 import { readCompany } from "@handijitcom/data/sqlite";
 import { SALES_INVOICE_TYPES } from "@handijitcom/domain-commercial-document";
@@ -50,12 +50,23 @@ const REFERENCES = {
   "party.account": referencesTo(RESTAURANT_TABLES, "party_account"),
 } as const;
 
+/** A day's end this far from what the till should hold is asked once more: 1.000 TL. */
+const LARGE_DIFFERENCE = 100_000 as Kurus;
+
 /** The domain packages' services of one open file. */
 type RestaurantServices = {
   readonly party: PartyStore;
   /** What waits for a contact follows their card. */
   readonly cards: CardFollow;
   readonly treasury: TreasuryService;
+  /**
+   * Runs a write with the questions its user said yes to: money that leaves an account, and money
+   * taken from a customer, asks through the treasury whichever service writes it.
+   */
+  readonly answered: <Result>(
+    accept: readonly string[],
+    write: () => Result
+  ) => Result;
   readonly documents: CommercialDocumentService;
   readonly invoices: SalesInvoices;
   readonly tasks: TaskService;
@@ -100,21 +111,22 @@ const createServices = (
       (party.accounts.get(accountId as AccountId) as Account).contactId
     ) as Contact;
 
-  const treasury = createTreasuryService(facts, {
+  let accept: readonly string[] = [];
+  const book = createTreasuryService(facts, {
     ledger: () => party.ledger,
     onEvent,
     requireReversalReason: true,
     extraMovementKinds: TILL_KINDS,
-    texts: {
-      errors: {
-        // No account of a restaurant is let below zero by a setting; what is missing is written.
-        INSUFFICIENT_BALANCE:
-          "“{name}” hesabında yazılı para {balance}. Kasada daha çok varsa önce Kasa hareketleri’nden “Kasaya para koyma” olarak yazın.",
-      },
-    },
+    // A day in the future is not refused here: the business day goes on from the last one closed,
+    // and a computer whose clock was once ahead would sell nothing until that day came.
+    ask: { overDebt: true, largeDifference: LARGE_DIFFERENCE },
   });
+  const treasury: TreasuryService = {
+    ...book,
+    recordMovement: (input) => book.recordMovement({ accept, ...input }),
+  };
   const contactFields = createContactFields(data);
-  const party = createPartyStore(data, {
+  const partyStore = createPartyStore(data, {
     cash: treasury.cashBridge,
     onEvent,
     onContactMerge: (from, to) => {
@@ -124,6 +136,15 @@ const createServices = (
     onAccountMerge: mover("party.account"),
     tables: RESTAURANT_MIGRATION_CHAIN.flatMap(({ tables }) => tables),
   });
+  const { ledger } = partyStore;
+  const party: PartyStore = {
+    ...partyStore,
+    ledger: {
+      ...ledger,
+      collect: (input) => ledger.collect({ accept, ...input }),
+      pay: (input) => ledger.pay({ accept, ...input }),
+    },
+  };
   const documents = createCommercialDocumentService(facts, {
     ledger: () => party.ledger,
     partyOf: (accountId) => {
@@ -192,6 +213,14 @@ const createServices = (
     cards,
     contactFields,
     treasury,
+    answered: (words, write) => {
+      accept = words;
+      try {
+        return write();
+      } finally {
+        accept = [];
+      }
+    },
     documents,
     invoices: createSalesInvoices(documents, {
       contactOf,

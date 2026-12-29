@@ -8,7 +8,9 @@ import {
   RecordPage,
   TableCard,
   useNavigation,
+  useSection,
   WriteButton,
+  useShellNavigate,
 } from "@handijitcom/app-kit/react";
 import { ALLERGENS } from "@handijitcom/engine-restaurant";
 import {
@@ -226,10 +228,11 @@ const ProductPage: FC<{
   readonly tab?: "recipe" | "summary";
 }> = ({ id, isMenu = false, tab = "summary" }) => {
   const navigation = useNavigation<Route>();
+  const openAgain = useShellNavigate<Route>();
   const { call } = useEngine();
   const { isBusy, run } = useRun();
   const write = useCellWrite();
-  const [current, setCurrent] = useState<string>(tab);
+  const [current, setCurrent] = useSection<string>(tab);
   const [dialog, setDialog] = useState<Section | "close" | "remove" | null>(
     null
   );
@@ -514,7 +517,10 @@ const ProductPage: FC<{
           const gone = await run(
             `${channel}:remove`,
             { id, version: product.version },
-            { done: `${product.name} silindi.`, onUndone: () => undefined }
+            {
+              done: `${product.name} silindi.`,
+              onUndone: () => openAgain({ view: "product", id, isMenu }),
+            }
           );
           close();
           if (gone !== undefined) navigation.replace(list);

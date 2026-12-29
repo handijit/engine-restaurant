@@ -89,7 +89,7 @@ it("adds a material, takes a delivery of it, sends a part back and takes it all 
   await submit("Geri al");
   await screen.findByText("Bu kayıt geri alındı: Yanlış girildi");
   expect(place.stock(milk as never)).toBe(0);
-}, 20_000);
+});
 
 it("throws away what is out of date, puts the stock right and takes that back", async () => {
   const place = larder();
@@ -357,4 +357,4 @@ it("keeps a material in two depots, carries it over and counts one of them", asy
   await submit("Sayımı başlat");
   await screen.findByRole("heading", { name: /^Bodrum, / });
   await screen.findByText("0 / 1 malzeme sayıldı");
-}, 20_000);
+});

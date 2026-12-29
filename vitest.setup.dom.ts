@@ -1,3 +1,4 @@
+import { toast } from "@handijitcom/ui";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
@@ -8,7 +9,18 @@ import { afterEach } from "vitest";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 // A whole program answers in a moment, on a busy machine in a few seconds.
-configure({ asyncUtilTimeout: 5_000 });
+// A screen in a tab behind the one looked at is drawn and hidden: nobody reads it, nor does a test
+// by its text. The name on a tab repeats its screen's title.
+configure({
+  asyncUtilTimeout: 5_000,
+  defaultIgnore: [
+    "script",
+    "style",
+    ".hd-tab-strip__name",
+    '[style*="display: none"]',
+    '[style*="display: none"] *',
+  ].join(),
+});
 
 // jsdom lacks what ui's components lean on: a modal <dialog>, scrolling an option into view and
 // media queries. Each stand-in is the browser's quiet default.
@@ -56,6 +68,8 @@ HTMLCanvasElement.prototype.getContext = (): null => null;
 
 afterEach(() => {
   cleanup();
+  // The messages outlive the screen that gave them; the next test starts without any.
+  toast.clear();
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute("data-platform");
 });

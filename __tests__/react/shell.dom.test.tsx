@@ -26,6 +26,46 @@ it("takes an order with the keys: the sale, the kitchen, the payment", async () 
   expect(await screen.findByRole("dialog")).toBeTruthy();
 });
 
+it("pays, sends and prints the bill of a table's open order with F4, F5 and F8", async () => {
+  const venue = openVenue();
+  venue.table("Masa 1");
+  venue.product("Ayran", 3_000);
+  await openProgram("Masalar", { venue });
+  await click(/^Masa 1/);
+  await click(/^Ayran/);
+  await screen.findByRole("button", { name: "Mutfağa gönder" });
+  press("F5");
+  await screen.findByText("Mutfağa gönderildi.");
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Mutfağa gönder" })).toBeNull()
+  );
+  press("F5");
+  await screen.findByText("Gönderilecek yeni ürün yok.");
+  press("F8");
+  await screen.findByText("Hesap istendi");
+  press("F4");
+  expect(await screen.findByRole("dialog", { name: /^Ödeme al/ })).toBeTruthy();
+});
+
+it("says why F4, F5 and F8 can do nothing", async () => {
+  const venue = openVenue();
+  venue.table("Masa 1");
+  venue.product("Ayran", 3_000);
+  await openProgram("Kasa", { venue });
+  await screen.findByRole("heading", { name: "Kasa" });
+  for (const key of ["F4", "F5", "F8"]) press(key);
+  await waitFor(() =>
+    expect(
+      screen.getAllByText("Önce bir masa ya da sipariş açın.").length
+    ).toBeGreaterThan(0)
+  );
+  press("F6");
+  await click(/^Masa 1/);
+  await screen.findByText("Henüz ürün yok.");
+  press("F4");
+  expect(await screen.findByText("Önce ürün ekleyin.")).toBeTruthy();
+});
+
 it("says in a café where the order is sent in its own word, in the help too", async () => {
   const venue = openVenue({ kind: "cafe" });
   venue.product("Latte", 12_000);

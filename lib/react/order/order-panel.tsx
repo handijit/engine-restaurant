@@ -17,6 +17,7 @@ import {
   formatNumber,
   StatusBadge,
   Text,
+  toast,
   TotalsList,
   UISize,
   UIVariant,
@@ -34,6 +35,8 @@ import { moneyText } from "../kit";
 import { PersonField } from "../parts/picker";
 import { StampStrip } from "../stamps";
 import type { Exception } from "./line-dialogs";
+import { offAgain } from "./off-dialog";
+import { offRows } from "./totals";
 import type { Move } from "./move-dialog";
 import type { OrderWork } from "./use-order";
 
@@ -42,7 +45,7 @@ type OrderDialogOf =
   | { readonly kind: "exception"; readonly of: Exception }
   | { readonly kind: "move"; readonly of: Move }
   | { readonly kind: "line"; readonly line: OrderLine }
-  | { readonly kind: "cancel" | "pay" | "payments" }
+  | { readonly kind: "cancel" | "off" | "pay" | "payments" }
   | { readonly kind: "order" };
 
 /** An order that leaves the place stands on no table and shares no bill. */
@@ -79,6 +82,15 @@ const lineActions = (
             id: "served",
             label: "Servis edildi",
             onSelect: () => work.serve([line.id]),
+          },
+        ]
+      : []),
+    ...(line.isBrought && line.qty > 0
+      ? [
+          {
+            id: "not-served",
+            label: "Servis edilmedi",
+            onSelect: () => work.serve([line.id], false),
           },
         ]
       : []),
@@ -264,7 +276,8 @@ const Line = ({
         </div>
       )}
       <span className="restaurant-line__total">
-        {moneyText(line.total)}
+        {/* What is off the whole order stands under the lines, not in them. */}
+        {moneyText(line.total + line.orderOff)}
         {line.discount > 0 && !line.isComp && <s>{moneyText(line.amount)}</s>}
       </span>
       {isGone || line.isFee ? (
@@ -299,9 +312,7 @@ const OrderPanel = ({
   // A message never lies over the buttons under the order.
   const clearance = useFooterClearance();
   const { order } = work;
-  const isReadOnly = useReadOnly() !== null;
-  const canCharge =
-    !isReadOnly && order !== null && order.lines.some(({ qty }) => qty > 0);
+  const readOnly = useReadOnly();
   const send = (id: string): Promise<void> =>
     work.attempt(
       "orders.send",
@@ -310,18 +321,26 @@ const OrderPanel = ({
     );
   const billButton = useRef<HTMLButtonElement>(null);
   const sendButton = useRef<HTMLButtonElement>(null);
-  // F4, F5 and F8 press the buttons under the order: one at work takes no second press.
-  useKeys(
-    canCharge
-      ? {
-          pay: () => onDialog({ kind: "pay" }),
-          bill: () => billButton.current?.click(),
-          ...(order.hasDrafts
-            ? { send: () => sendButton.current?.click() }
-            : {}),
-        }
-      : {}
-  );
+  // F4, F5 and F8 press the buttons under the order: one at work takes no second press. What cannot
+  // be done now says why.
+  const refusal =
+    readOnly !== null
+      ? readOnly.tooltip
+      : order?.lines.some(({ qty }) => qty > 0) === true
+        ? null
+        : "Önce ürün ekleyin.";
+  const unsent =
+    refusal ??
+    (order?.hasDrafts === true ? null : "Gönderilecek yeni ürün yok.");
+  const sayWhy = (why: string) => (): void => {
+    toast.warning(why);
+  };
+  useKeys({
+    pay: refusal === null ? () => onDialog({ kind: "pay" }) : sayWhy(refusal),
+    bill:
+      refusal === null ? () => billButton.current?.click() : sayWhy(refusal),
+    send: unsent === null ? () => sendButton.current?.click() : sayWhy(unsent),
+  });
   /** The labels of an order's cups and boxes, or of one line's. */
   const printLabels = (record: string): Promise<void> =>
     print({ output: OUTPUT.cupLabel, record });
@@ -381,14 +400,27 @@ const OrderPanel = ({
                   },
                 ]),
             {
-              id: "discount",
-              label: "Hepsine indirim yap",
-              onSelect: () =>
-                onDialog({
-                  kind: "exception",
-                  of: { act: "discount", line: null },
-                }),
+              id: "off",
+              label: order.off === null ? "İskonto yap" : "İskontoyu değiştir",
+              onSelect: () => onDialog({ kind: "off" }),
             },
+            ...(order.off === null
+              ? []
+              : [
+                  {
+                    id: "off-remove",
+                    label: "İskontoyu kaldır",
+                    onSelect: () =>
+                      work.attempt(
+                        "orders.off",
+                        { order: order.id, off: null },
+                        {
+                          text: "İskonto kaldırıldı.",
+                          reverse: offAgain(order.off),
+                        }
+                      ),
+                  },
+                ]),
             {
               id: "labels",
               label: "Etiketleri yazdır",
@@ -471,20 +503,7 @@ const OrderPanel = ({
       <footer ref={clearance} className="restaurant-order__foot">
         <TotalsList
           items={[
-            ...(order.discount + order.comp > 0
-              ? [{ term: "Ara toplam", description: moneyText(order.gross) }]
-              : []),
-            ...(order.discount > 0
-              ? [
-                  {
-                    term: "İndirim",
-                    description: moneyText(0 - order.discount),
-                  },
-                ]
-              : []),
-            ...(order.comp > 0
-              ? [{ term: "İkram", description: moneyText(0 - order.comp) }]
-              : []),
+            ...offRows(order),
             {
               term: "Toplam",
               description: moneyText(order.total),

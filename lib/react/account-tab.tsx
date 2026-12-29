@@ -1,12 +1,18 @@
-import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
+import type { Period } from "@handijitcom/app-kit";
+import {
+  ListCount,
+  useEngine,
+  useLoad,
+  useMoreList,
+} from "@handijitcom/app-kit/program-react";
 import {
   StatementTable,
   TableCard,
   useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
-import type { StatementRange } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
+import { statementRowDetail } from "@handijitcom/domain-party";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
 import type { CashMovement } from "@handijitcom/engine-restaurant";
 import {
@@ -18,11 +24,11 @@ import {
 } from "@handijitcom/ui";
 import { dateCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { HandDebtDialog } from "./charge";
 import { usePrintPaper } from "./devices";
-import { moneyText, useRun } from "./kit";
-import type { Page } from "./kit";
+import { daysOf, moneyText, useRun } from "./kit";
 import type { Route } from "./routes";
 import { readOnly, useCellWrite } from "./parts/cells";
 
@@ -48,6 +54,9 @@ type StatementLine = {
   readonly document: string;
   readonly documentId: string;
   readonly label: string;
+  readonly type?: string;
+  readonly number: string;
+  readonly description?: string;
   readonly debit: number;
   readonly credit: number;
   readonly balance: number;
@@ -57,35 +66,48 @@ type StatementLine = {
 const AccountTab = ({
   account,
   contact,
+  name,
+  isSupplier,
   onChanged,
 }: {
   readonly contact: string;
+  readonly name: string;
+  /** The columns read what was paid to them and what they billed. */
+  readonly isSupplier: boolean;
   readonly account: Account;
   readonly onChanged: () => void;
 }): ReactElement => {
   const { call, excel, print } = useEngine();
   const navigation = useNavigation<Route>();
   const printPaper = usePrintPaper();
-  const [range, setRange] = useState<StatementRange>(() => ({
-    from: `${today().slice(0, 4)}-01-01`,
-    to: today(),
-  }));
+  const [range, setRange] = useState<Period>();
+  const days = daysOf(range);
   const write = useCellWrite();
   const [asked, setAsked] = useState<CashMovement | null>(null);
+  /** The debt written by hand that is open. */
+  const [debt, setDebt] = useState<string | null>(null);
   const statement = useLoad(
     () =>
       call<{ opening: number; rows: readonly StatementLine[] }>(
         "party.account.statement",
-        { contact, ...range }
+        { contact, ...days }
       ),
     // A payment changes the balance: the statement is read again with it.
     [contact, range, account]
   );
   const { run } = useRun();
-  const payments = useLoad(
-    () => call<Page<CashMovement>>("treasury.movements", { contact, ...range }),
-    [contact, range, account]
-  );
+  const payments = useMoreList<CashMovement>("treasury.movements", {
+    contact,
+    ...days,
+  });
+  const { reload } = payments;
+  const read = useRef(account);
+  // A payment changes the account: the payments are read again with it.
+  useEffect(() => {
+    if (read.current === account) return;
+    read.current = account;
+    reload();
+  }, [account, reload]);
   const standing = (payments.data?.rows ?? []).filter(
     ({ isCollection }) => isCollection
   );
@@ -101,7 +123,7 @@ const AccountTab = ({
   const paper = {
     output: OUTPUT.accountStatement,
     record: contact,
-    params: { ...range },
+    params: days,
   };
   const openerOf = ({
     document,
@@ -114,6 +136,8 @@ const AccountTab = ({
       case "collection":
       case "payment":
         return () => printPaper({ output: OUTPUT.receipt, record: documentId });
+      case "charge":
+        return () => setDebt(documentId);
       default:
         return undefined;
     }
@@ -168,19 +192,23 @@ const AccountTab = ({
       <StatementTable
         rows={(statement.data?.rows ?? []).map((line) => {
           const onOpen = openerOf(line);
+          const { description, no, type } = statementRowDetail(line);
           return {
             id: line.id,
             date: line.date,
             debit: line.debit,
             credit: line.credit,
             balance: line.balance,
+            type,
+            description,
             document: {
-              label: line.label,
+              label: no,
               ...(onOpen === undefined ? {} : { onOpen }),
             },
           };
         })}
         opening={statement.data?.opening ?? 0}
+        isSupplier={isSupplier}
         range={range}
         onRangeChange={setRange}
         onPrint={() => print(paper)}
@@ -188,10 +216,14 @@ const AccountTab = ({
         isLoading={statement.isLoading && statement.data === null}
         error={statement.error}
         onRetry={statement.reload}
-        emptyText="Bu tarihler arasında hareket yok."
+        emptyText={
+          Object.keys(days).length === 0
+            ? "Henüz hareket yok."
+            : "Bu tarihler arasında hareket yok."
+        }
       />
       {standing.length > 0 && (
-        <TableCard title="Ödemeler">
+        <TableCard title="Ödemeler" footer={<ListCount list={payments} />}>
           <DataTable<CashMovement>
             label="Ödemeler"
             rows={standing}
@@ -240,6 +272,17 @@ const AccountTab = ({
             ])}
           />
         </TableCard>
+      )}
+      {debt !== null && (
+        <HandDebtDialog
+          contact={{ id: contact, name }}
+          debt={debt}
+          onClose={() => setDebt(null)}
+          onDone={() => {
+            setDebt(null);
+            onChanged();
+          }}
+        />
       )}
       {asked !== null && (
         <ConfirmDialog

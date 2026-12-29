@@ -321,12 +321,13 @@ const Reservations = ({
               key: "contact",
               label: "Müşteri",
               isAlwaysVisible: true,
-              render: ({ contact, phone }) => (
-                <div className="restaurant-cell">
-                  <span>{contact}</span>
-                  {phone !== null && <span>{formatPhone(phone)}</span>}
-                </div>
-              ),
+              render: ({ contact }) => contact,
+            },
+            {
+              key: "phone",
+              label: "Telefon",
+              render: ({ phone }) =>
+                phone === null ? "–" : formatPhone(phone),
             },
             {
               key: "guests",

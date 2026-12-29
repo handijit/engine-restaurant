@@ -800,10 +800,23 @@ const THIRD = defineTables(ENGINE.prefix, {
 const items_json = object;
 /** The line written against a dish that a material came back, or was thrown away, with. */
 const void_id = optionalRef("restaurant_order_line");
+/** What is taken off an order as a whole: a share (`Pct2`) or an amount, never both. */
+const off_rate = optionalWhole("$ BETWEEN 1 AND 10000");
+const off_amount = optionalWhole("$ >= 1");
+/** A line's part of it, which its `discount` has in it. */
+const order_off = signed("kurus");
 
 /** The engine's tables (engine document section 3.1), as every step has left them. */
 const NOW = defineSchema(ENGINE.prefix, {
   ...TABLES,
+  order: {
+    ...TABLES.order,
+    columns: { ...TABLES.order.columns, off_rate, off_amount },
+  },
+  order_line: {
+    ...TABLES.order_line,
+    columns: { ...TABLES.order_line.columns, order_off },
+  },
   payment: {
     ...TABLES.payment,
     columns: { ...TABLES.payment.columns, items_json },
@@ -842,6 +855,9 @@ INSERT INTO ${ENGINE.prefix}business_day_till (id, created_at, updated_at, busin
     WHERE d.status = 'closed' AND d.deleted_at IS NULL;
 ALTER TABLE ${ENGINE.prefix}payment ADD COLUMN items_json ${items_json.sql};
 ALTER TABLE ${ENGINE.prefix}consumption ADD COLUMN void_id ${void_id.sql};
+ALTER TABLE ${ENGINE.prefix}order ADD COLUMN off_rate ${off_rate.sql.replaceAll("$", "off_rate")};
+ALTER TABLE ${ENGINE.prefix}order ADD COLUMN off_amount ${off_amount.sql.replaceAll("$", "off_amount")};
+ALTER TABLE ${ENGINE.prefix}order_line ADD COLUMN order_off ${order_off.sql} DEFAULT 0;
 UPDATE ${ENGINE.prefix}consumption SET void_id = (SELECT l.id FROM ${ENGINE.prefix}order_line l
     WHERE l.void_of_id = ${ENGINE.prefix}consumption.order_line_id
       AND l.created_at <= ${ENGINE.prefix}consumption.created_at ORDER BY l.created_at DESC, l.id DESC LIMIT 1)

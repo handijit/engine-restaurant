@@ -23,6 +23,7 @@ import { z } from "zod";
 import { createDeliveryList, DELIVERY_TABS } from "../delivery-list";
 import type { DeliveryTab } from "../delivery-list";
 import {
+  accept,
   debtTerms,
   destination,
   id,
@@ -133,6 +134,7 @@ const deliveryModule = (world: RestaurantWorld): OperationTable => {
     outputs,
     papers,
     payments,
+    services: { answered },
     settings,
   } = world;
   const { counts, list } = createDeliveryList(data, clock.now);
@@ -276,10 +278,10 @@ const deliveryModule = (world: RestaurantWorld): OperationTable => {
       }),
       "delivery.couriers": operation({ input: nothing, run: couriers.state }),
       "delivery.float": operation({
-        input: z.object({ courier: id, amount: kurus }),
+        input: z.object({ courier: id, amount: kurus, accept }),
         write: true,
-        run: ({ amount, courier }) => {
-          couriers.float(courier, amount);
+        run: ({ accept: yes, amount, courier }) => {
+          answered(yes, () => couriers.float(courier, amount));
           return {};
         },
       }),

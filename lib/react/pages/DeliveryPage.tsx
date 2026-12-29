@@ -174,7 +174,8 @@ const Packets = ({
   const add = {
     label: "Yeni paket sipariş",
     isWrite: true,
-    onClick: () => navigation.navigate({ view: "delivery-new" }),
+    onClick: () =>
+      navigation.navigate({ view: "delivery-new", round: Date.now() }),
   };
   return (
     <>
@@ -206,61 +207,72 @@ const Packets = ({
               key: "contact",
               label: "Müşteri",
               isAlwaysVisible: true,
-              render: ({ contact, phone }) => (
-                <div className="restaurant-cell">
-                  <span>{contact}</span>
-                  {phone !== null && <span>{formatPhone(phone)}</span>}
-                </div>
-              ),
+              render: ({ contact }) => contact,
+            },
+            {
+              key: "work",
+              label: "Ne istendi",
+              render: ({ work }) => (work === "" ? "–" : work),
             },
             {
               key: "address",
               label: "Adres",
-              render: ({ address, isPickup, zone }) => (
-                <div className="restaurant-cell">
-                  <span>{isPickup ? "Gel al" : address}</span>
-                  {zone !== null && <span>{zone}</span>}
-                </div>
-              ),
-            },
-            {
-              key: "at",
-              label: "Saat",
-              render: ({ dueAt, openedAt }) => (
-                <div className="restaurant-cell">
-                  <span>{timeText(openedAt)}</span>
-                  {dueAt !== null && <span>{`Söz ${timeText(dueAt)}`}</span>}
-                </div>
-              ),
+              render: ({ address, isPickup }) =>
+                isPickup ? "Gel al" : address,
             },
             {
               key: "status",
               label: "Durum",
               isAlwaysVisible: true,
-              render: ({ courier, isLate, status }) => (
-                <div className="restaurant-cell">
-                  <span className="restaurant-line__marks">
-                    <PacketStatus status={status} isLate={isLate} />
-                  </span>
-                  {courier !== null && <span>{courier}</span>}
-                </div>
+              render: ({ isLate, status }) => (
+                <PacketStatus status={status} isLate={isLate} />
               ),
+            },
+            {
+              key: "courier",
+              label: "Kurye",
+              render: ({ courier }) => courier ?? "–",
             },
             {
               key: "total",
               label: "Tutar",
               isMoney: true,
               isAlwaysVisible: true,
-              render: ({ due, status, total }) => (
-                <div className="restaurant-cell">
-                  <span>{moneyText(total)}</span>
-                  {status !== "cancelled" && (
-                    <span>
-                      {due > 0 ? `Alınacak ${moneyText(due)}` : "Ödendi"}
-                    </span>
-                  )}
-                </div>
-              ),
+              render: ({ total }) => (total === 0 ? "–" : moneyText(total)),
+            },
+            {
+              key: "due",
+              label: "Alınacak",
+              isMoney: true,
+              isAlwaysVisible: true,
+              render: ({ due, status }) =>
+                status === "cancelled" || due <= 0 ? "–" : moneyText(due),
+            },
+            {
+              key: "at",
+              label: "Saat",
+              render: ({ openedAt }) => timeText(openedAt),
+            },
+            {
+              key: "due-at",
+              label: "Söz verilen",
+              render: ({ dueAt }) => (dueAt === null ? "–" : timeText(dueAt)),
+            },
+            {
+              key: "phone",
+              label: "Telefon",
+              render: ({ phone }) =>
+                phone === null ? "–" : formatPhone(phone),
+            },
+            {
+              key: "zone",
+              label: "Bölge",
+              render: ({ zone }) => zone ?? "–",
+            },
+            {
+              key: "note",
+              label: "Not",
+              render: ({ note }) => (note === "" ? "–" : note),
             },
             {
               key: "next",

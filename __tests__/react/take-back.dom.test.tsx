@@ -4,6 +4,7 @@ import type { OrderView } from "@handijitcom/engine-restaurant";
 import { expect, it } from "vitest";
 
 import { choose, click, openProgram, submit, tab } from "../support/screen";
+import { KG, larder } from "../support/larder";
 import { shop, TL } from "../support/shop";
 
 const dialog = async () => within(await screen.findByRole("dialog"));
@@ -63,6 +64,28 @@ it("asks what became of the money taken before an order is cancelled", async () 
   await submit("İptal et");
   await waitFor(() => expect(get().status).toBe("cancelled"));
   expect(place.till().cash).toBe(0);
+});
+
+it("asks whether the food was made when it took materials", async () => {
+  const place = larder();
+  const meat = place.material("Kıyma");
+  const kebap = place.product("Kebap", 300 * TL);
+  place.receive([{ material: meat.id, qty: 10 * KG, unitPrice: 5_000_000 }]);
+  place.recipe(kebap, [[meat, 2_000]]);
+  const { id } = place.order({ product: kebap.id }, null, {
+    kind: "table",
+    tableId: place.table("Masa 1").id,
+  });
+  place.send(id);
+  await openProgram("Masalar", { venue: place });
+  await click(/^Masa 1/);
+  await act("Adisyon işlemleri", "Adisyon iptali");
+  await screen.findByRole("radiogroup", { name: "Yemek hazırlanmış mıydı?" });
+  fireEvent.click((await dialog()).getByRole("button", { name: "İptal et" }));
+  await screen.findByText("Yemeğin hazırlanıp hazırlanmadığını seçin.");
+  await chip("Hazırlanmadı");
+  await submit("İptal et");
+  await waitFor(() => expect(place.stock(meat)).toBe(10));
 });
 
 it("takes one payment back from the open order", async () => {

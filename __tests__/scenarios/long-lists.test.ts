@@ -73,9 +73,13 @@ it("writes every invoice of a customer on the statement", () => {
     CREATE TEMP TABLE copy AS SELECT d.* FROM commercialdocument_document d WHERE d.id = '${draft.id}';
     CREATE TEMP TABLE many AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000)
       SELECT copy.*, n.i AS i FROM copy, n;
-    UPDATE many SET id = substr(id, 1, 32) || printf('%04d', i), number = number || '-' || i;
+    UPDATE many SET id = substr(id, 1, 31) || printf('x%04d', i), number = number || '-' || i;
     ALTER TABLE many DROP COLUMN i;
-    INSERT INTO commercialdocument_document SELECT * FROM many;`);
+    INSERT INTO commercialdocument_document SELECT * FROM many;
+    CREATE TEMP TABLE lines AS SELECT l.*, many.id AS document FROM commercialdocument_line l, many WHERE l.document_id = '${draft.id}';
+    UPDATE lines SET id = document, document_id = document;
+    ALTER TABLE lines DROP COLUMN document;
+    INSERT INTO commercialdocument_line SELECT * FROM lines;`);
   const { rows } = place.call<{ rows: readonly { label: string }[] }>(
     "party.account.statement",
     { contact }

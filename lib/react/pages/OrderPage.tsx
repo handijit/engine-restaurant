@@ -5,6 +5,7 @@ import {
   Reference,
   TableCard,
   useNavigation,
+  useSection,
   useOpen,
   WriteButton,
 } from "@handijitcom/app-kit/react";
@@ -33,6 +34,7 @@ import {
   RefundDialog,
 } from "../cash/order-dialogs";
 import { orderStatus } from "../cash/order-table";
+import { offRows } from "../order/totals";
 import { usePrintPaper, usePrintSlips } from "../devices";
 import { labelIn, moneyText, useRun } from "../kit";
 import { CollectFor } from "../parts/collect";
@@ -49,15 +51,7 @@ const Lines = ({ order }: Pick<OrderDetail, "order">): ReactElement => (
     totals={
       <TotalsList
         items={[
-          ...(order.discount + order.comp > 0
-            ? [{ term: "Ara toplam", description: moneyText(order.gross) }]
-            : []),
-          ...(order.discount > 0
-            ? [{ term: "İndirim", description: moneyText(0 - order.discount) }]
-            : []),
-          ...(order.comp > 0
-            ? [{ term: "İkram", description: moneyText(0 - order.comp) }]
-            : []),
+          ...offRows(order),
           {
             term: "Toplam",
             description: moneyText(order.total),
@@ -113,7 +107,7 @@ const Lines = ({ order }: Pick<OrderDetail, "order">): ReactElement => (
           label: "Tutar",
           isMoney: true,
           isAlwaysVisible: true,
-          render: ({ total }) => moneyText(total),
+          render: ({ orderOff, total }) => moneyText(total + orderOff),
         },
       ])}
     />
@@ -256,7 +250,7 @@ const OrderPage: FC<{ readonly id: string }> = ({ id }) => {
   const { run } = useRun();
   const printPaper = usePrintPaper();
   const printSlips = usePrintSlips();
-  const [tab, setTab] = useState("summary");
+  const [tab, setTab] = useSection<string>("summary");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const load = useLoad(
     () => call<OrderDetail>("orders.detail", { order: id }),

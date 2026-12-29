@@ -41,6 +41,7 @@ import { ChoiceDialog } from "../order/choice-dialog";
 import { CancelDialog } from "../order/cancel-dialog";
 import { ExceptionDialog, LineDialog } from "../order/line-dialogs";
 import { MoveDialog } from "../order/move-dialog";
+import { OffDialog } from "../order/off-dialog";
 import { OrderDialog } from "../order/order-dialog";
 import { isAway, OrderPanel } from "../order/order-panel";
 import type { OrderDialogOf } from "../order/order-panel";
@@ -166,7 +167,11 @@ const Register = ({
       toast.error(sayError(error));
     }
   };
-  useBarcodeScanner({ onScan: ({ code }) => void read(code) });
+  // Also one read with the keyboard in a choice that is typed in: it is no text for that box.
+  useBarcodeScanner({
+    scope: "screen",
+    onScan: ({ code }) => void read(code),
+  });
   const close = (): void => setDialog(null);
   const goTo = (moved: OrderView): void => {
     const [table] = moved.tables;
@@ -261,6 +266,9 @@ const Register = ({
       {order !== null && dialog?.kind === "cancel" && (
         <CancelDialog order={order} work={work} onClose={close} />
       )}
+      {order !== null && dialog?.kind === "off" && (
+        <OffDialog order={order} work={work} onClose={close} />
+      )}
       {order !== null && dialog?.kind === "payments" && (
         <PaymentsDialog order={order.id} work={work} onClose={close} />
       )}
@@ -340,7 +348,8 @@ const TableRegister = ({
     <Register
       grid={grid}
       work={work}
-      onClosed={() => navigation.navigate({ view: "tables" })}
+      // The table is free: its tab goes with its order.
+      onClosed={() => navigation.replace({ view: "tables" })}
     >
       {reserved !== null && work.order === null && (
         <ReservedNote reserved={reserved} onSeated={onSeated} />

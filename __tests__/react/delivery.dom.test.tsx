@@ -48,9 +48,10 @@ it("takes an order by phone, gives it to the courier and closes their account (A
   // Nobody is chosen yet: the dish says what is missing.
   await click(/^Pide/);
   await screen.findByText("Müşteriyi seçin.");
-  fireEvent.click(await screen.findByRole("combobox", { name: /^Müşteri/ }));
+  const customer = await screen.findByRole("combobox", { name: /^Müşteri/ });
+  fireEvent.click(customer);
   await screen.findByRole("option", { name: "Zeki Ak" });
-  fireEvent.change(screen.getByPlaceholderText("Ad ya da telefon"), {
+  fireEvent.change(customer, {
     target: { value: "0532 111 22 33" },
   });
   await waitFor(() =>
@@ -203,8 +204,13 @@ it("brings what was paid before, and hands over one that is fetched", async () =
   await screen.findByText("Teslim alındı.");
   expect(till).toHaveBeenCalledWith("drawer");
   await tab("Yolda");
-  await screen.findByText("Ödendi");
-  fireEvent.click(await screen.findByText("Ayşe Yılmaz"));
+  const name = await screen.findByText("Ayşe Yılmaz");
+  // Paid before: nothing is left to be taken at the door.
+  const { cellIndex } = screen.getByRole<HTMLTableCellElement>("columnheader", {
+    name: /^Alınacak/,
+  });
+  expect(name.closest("tr")?.cells[cellIndex]?.textContent).toBe("–");
+  fireEvent.click(name);
   await item("Teslimat işlemleri", "Adres fişi yazdır");
   await waitFor(() =>
     expect(till).toHaveBeenCalledWith("address-slip", expect.any(String))

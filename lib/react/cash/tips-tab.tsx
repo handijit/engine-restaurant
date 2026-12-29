@@ -11,6 +11,7 @@ import {
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import type { FormRead } from "@handijitcom/app-kit/react";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import { TIP_RULES } from "@handijitcom/engine-restaurant";
 import type { TipRule, TipState } from "@handijitcom/engine-restaurant";
 import {
@@ -53,6 +54,7 @@ const ShareDialog = ({
   readonly onDone: () => void;
 }): ReactElement => {
   const { call } = useEngine();
+  const ask = useAccept();
   const [rule, setRule] = useState<TipRule>("equal");
   const [typed, setAmount] = useState<number | null>();
   const amount = typed === undefined ? waiting : typed;
@@ -82,14 +84,17 @@ const ShareDialog = ({
       }
       onClose={onClose}
       onSubmit={async () => {
-        await call("staff.tips.distribute", {
+        const input = {
           rule,
           amount,
           people: [...people].map((id) => ({
             staff: id,
             ...(rule === "hours" ? { minutes: minutesOf(hours[id] ?? 0) } : {}),
           })),
-        });
+        };
+        await ask(input, (yes) =>
+          call("staff.tips.distribute", { ...input, ...yes })
+        );
         toast.success("Bahşiş dağıtıldı.");
         onDone();
       }}

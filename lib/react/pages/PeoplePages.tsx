@@ -14,7 +14,9 @@ import {
   RecordPage,
   TableCard,
   useNavigation,
+  useSection,
   WriteButton,
+  useShellNavigate,
 } from "@handijitcom/app-kit/react";
 import { today } from "@handijitcom/date";
 import { formatCustomValue } from "@handijitcom/domain-custom-field";
@@ -42,6 +44,7 @@ import { useState } from "react";
 
 import { AccountTab } from "../account-tab";
 import type { Account } from "../account-tab";
+import { HandDebtDialog } from "../charge";
 import { OrderTable } from "../cash/order-table";
 import { Fact, labelIn, moneyText, useRun } from "../kit";
 import { MergeDialog, useUnmerge } from "../merge-dialog";
@@ -54,6 +57,7 @@ import type { PeopleTab, PersonTab, Route } from "../routes";
 import { useListed } from "../use-listed";
 import type { Frame } from "../use-listed";
 import { useRecordColumns } from "../parts/cells";
+import { BookDialog } from "../parts/reservation-dialogs";
 
 type Person = {
   readonly id: string;
@@ -62,6 +66,9 @@ type Person = {
   readonly kind: ContactKindId;
   /** The business day of the last order; null without one. */
   readonly last_order: string | null;
+  /** Their paid orders and what those came to; of the list alone. */
+  readonly orders?: number;
+  readonly spent?: number;
   readonly custom: CustomFieldValues;
   readonly phone: string | null;
   readonly email: string | null;
@@ -162,6 +169,14 @@ const CardList = ({
         render: ({ name }) => name,
       },
       {
+        key: "balance",
+        readOnly: "computed",
+        label: kind === "customer" ? "Borcu" : "Hesap",
+        isNumeric: true,
+        isAlwaysVisible: true,
+        render: ({ balance }) => formatBalance(balance),
+      },
+      {
         key: "phone",
         label: "Telefon",
         render: ({ phone }) => phoneText(phone),
@@ -180,6 +195,22 @@ const CardList = ({
               render: ({ last_order }: Person) =>
                 last_order === null ? "–" : formatDate(last_order),
             },
+            {
+              key: "orders",
+              readOnly: "computed" as const,
+              label: "Sipariş sayısı",
+              isNumeric: true,
+              render: ({ orders = 0 }: Person) =>
+                orders === 0 ? "–" : String(orders),
+            },
+            {
+              key: "spent",
+              readOnly: "computed" as const,
+              label: "Bugüne kadarki tutar",
+              isMoney: true,
+              render: ({ spent = 0 }: Person) =>
+                spent === 0 ? "–" : moneyText(spent),
+            },
           ]
         : []),
       ...(own?.fields ?? [])
@@ -191,14 +222,6 @@ const CardList = ({
           render: ({ custom }: Person) =>
             formatCustomValue(field, custom[field.key]) || "–",
         })),
-      {
-        key: "balance",
-        readOnly: "computed",
-        label: kind === "customer" ? "Borcu" : "Hesap",
-        isNumeric: true,
-        isAlwaysVisible: true,
-        render: ({ balance }) => formatBalance(balance),
-      },
     ],
   });
   const add = {
@@ -243,7 +266,11 @@ const CardList = ({
           ]}
           initial={{ kind }}
           onClose={() => setAdding(false)}
-          onSaved={({ id }) => navigation.navigate({ view: "person", id })}
+          onSaved={({ id }) => {
+            // Closed first: the list stays open in its tab.
+            setAdding(false);
+            navigation.navigate({ view: "person", id });
+          }}
         />
       )}
     </>
@@ -374,6 +401,7 @@ const PersonOrders = ({
       <OrderTable
         rows={load.data?.rows ?? []}
         hasDate
+        onChanged={load.reload}
         onOpen={(id) => navigation.navigate({ view: "order", id })}
       />
     </TableCard>
@@ -445,10 +473,11 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
 }) => {
   const { call, has, term } = useEngine();
   const navigation = useNavigation<Route>();
+  const openAgain = useShellNavigate<Route>();
   const { run } = useRun();
-  const [current, setCurrent] = useState<string>(tab);
+  const [current, setCurrent] = useSection<string>(tab);
   const [dialog, setDialog] = useState<
-    Card | "collect" | "merge" | "remove" | "unmerge" | null
+    Card | "book" | "charge" | "collect" | "merge" | "remove" | "unmerge" | null
   >(null);
   const load = useLoad(async () => {
     const [person, account, merged] = await Promise.all([
@@ -463,13 +492,13 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
   }, [id]);
   const unmerge = useUnmerge(load.reload);
   const isSupplier = load.data?.person.kind === "supplier";
+  const list: Route = {
+    view: "people",
+    ...(isSupplier ? { tab: "suppliers" } : {}),
+  };
   const back = {
     label: term("contact.plural"),
-    onClick: () =>
-      navigation.navigate({
-        view: "people",
-        ...(isSupplier ? { tab: "suppliers" as const } : {}),
-      }),
+    onClick: () => navigation.navigate(list),
   };
   if (load.data === null)
     return (
@@ -529,6 +558,42 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
               },
             })}
         actions={[
+          ...(isSupplier
+            ? []
+            : [
+                // What is begun here is begun for them: nobody is looked for again.
+                ...(has("delivery")
+                  ? [
+                      {
+                        id: "packet",
+                        label: "Paket sipariş al",
+                        isWrite: true,
+                        onSelect: () =>
+                          navigation.navigate({
+                            view: "delivery-new",
+                            contact: id,
+                            round: Date.now(),
+                          }),
+                      },
+                    ]
+                  : []),
+                ...(has("reservations")
+                  ? [
+                      {
+                        id: "book",
+                        label: "Rezervasyon al",
+                        isWrite: true,
+                        onSelect: () => setDialog("book"),
+                      },
+                    ]
+                  : []),
+                {
+                  id: "charge",
+                  label: "Borç yaz",
+                  isWrite: true,
+                  onSelect: () => setDialog("charge"),
+                },
+              ]),
           {
             id: "merge",
             label: "Birleştir",
@@ -619,7 +684,13 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
             label: "Hesap dökümü",
             frame: "cards",
             content: (
-              <AccountTab contact={id} account={account} onChanged={changed} />
+              <AccountTab
+                contact={id}
+                name={person.name}
+                isSupplier={isSupplier}
+                account={account}
+                onChanged={changed}
+              />
             ),
           },
           ...(isSupplier
@@ -654,6 +725,12 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
               ]),
         ]}
       />
+      {dialog === "book" && (
+        <BookDialog contact={id} day={today()} onClose={close} onDone={close} />
+      )}
+      {dialog === "charge" && (
+        <HandDebtDialog contact={person} onClose={close} onDone={changed} />
+      )}
       {dialog === "collect" && (
         <CollectFor
           contact={person}
@@ -702,10 +779,13 @@ const PersonPage: FC<{ readonly id: string; readonly tab?: PersonTab }> = ({
           const gone = await run(
             "party.contact:remove",
             { id, version: person.version },
-            { done: "Kayıt silindi.", onUndone: () => undefined }
+            {
+              done: "Kayıt silindi.",
+              onUndone: () => openAgain({ view: "person", id }),
+            }
           );
           close();
-          if (gone !== undefined) back.onClick();
+          if (gone !== undefined) navigation.replace(list);
         }}
       />
     </>

@@ -232,10 +232,9 @@ const createRecipes = (
   const voided = ({
     lineId,
     qty,
-    reason,
+    stockEffect,
     voidId,
   }: Extract<LineEvent, { type: "restaurant.line.voided" }>): void => {
-    const { stockEffect } = reason;
     // What was eaten stays eaten.
     if (stockEffect === "none") return;
     const { qty: whole } = lineOf(lineId);

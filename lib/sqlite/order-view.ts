@@ -4,6 +4,7 @@ import type {
   ChosenOption,
   OrderKind,
   OrderLine,
+  OrderOff,
   OrderStatus,
   OrderView,
   PrepStatus,
@@ -27,6 +28,8 @@ type OrderRow = {
   readonly closed_at: string | null;
   readonly merged_into_id: string | null;
   readonly refund_of_id: string | null;
+  readonly off_rate: number | null;
+  readonly off_amount: number | null;
 };
 type LineRow = {
   readonly id: string;
@@ -53,6 +56,8 @@ type LineRow = {
   readonly campaign_id: string | null;
   readonly campaign: string;
   readonly campaign_amount: number;
+  /** Its part of what is taken off the whole order; `discount` has it in it. */
+  readonly order_off: number;
   readonly is_comp: boolean;
   readonly note: string;
   readonly course: number;
@@ -65,6 +70,15 @@ type LineRow = {
   readonly served_at: string | null;
   readonly void_of_id: string | null;
   readonly reason_id: string | null;
+};
+
+/** The discount on the whole order, as it was given. */
+const offOf = ({
+  off_amount,
+  off_rate,
+}: Pick<OrderRow, "off_amount" | "off_rate">): OrderOff | null => {
+  if (off_rate !== null) return { rate: off_rate };
+  return off_amount === null ? null : { amount: off_amount };
 };
 
 /** Reads an order's row and its lines as the screens show them. */
@@ -128,11 +142,19 @@ const createOrderView = ({
       .map((row): OrderLine => {
         const taken = rows.filter(({ void_of_id }) => void_of_id === row.id);
         const sum = (
-          of: "amount" | "campaign_amount" | "discount" | "qty"
+          of: "amount" | "campaign_amount" | "discount" | "order_off" | "qty"
         ): number => taken.reduce((total, each) => total + each[of], row[of]);
         const amount = sum("amount");
         const discount = sum("discount");
+        const orderOff = sum("order_off");
         const qty = sum("qty");
+        const parts = rows.filter(
+          ({ menu_line_id, void_of_id }) =>
+            menu_line_id === row.id && void_of_id === null
+        );
+        const made = [row, ...parts].filter(
+          ({ station_id }) => station_id !== null
+        );
         return {
           id: row.id,
           productId: row.product_id,
@@ -140,16 +162,11 @@ const createOrderView = ({
           name: row.name,
           portion: row.portion,
           options: row.options_json,
-          parts: rows
-            .filter(
-              ({ menu_line_id, void_of_id }) =>
-                menu_line_id === row.id && void_of_id === null
-            )
-            .map(({ name, options_json, prep_status }) => ({
-              name,
-              options: options_json,
-              status: prep_status,
-            })),
+          parts: parts.map(({ name, options_json, prep_status }) => ({
+            name,
+            options: options_json,
+            status: prep_status,
+          })),
           note: row.note,
           course: row.course,
           held: row.held,
@@ -159,12 +176,16 @@ const createOrderView = ({
           unitPrice: row.unit_price,
           listPrice: row.list_price,
           amount,
-          discount,
+          discount: discount - orderOff,
+          orderOff,
           campaign: row.campaign,
           campaignAmount: sum("campaign_amount"),
           total: row.is_comp ? 0 : amount - discount,
           isComp: row.is_comp,
           taxRate: row.tax_rate,
+          isBrought:
+            made.length > 0 &&
+            made.every(({ prep_status }) => prep_status === "served"),
           status: row.prep_status,
         };
       });
@@ -195,8 +216,10 @@ const createOrderView = ({
       closedAt: order.closed_at,
       refundOf: order.refund_of_id,
       lines: shown,
+      off: offOf(order),
       gross: total(({ amount }) => amount),
       discount: total(({ discount, isComp }) => (isComp ? 0 : discount)),
+      offAmount: total(({ orderOff }) => orderOff),
       comp: total(({ amount, isComp }) => (isComp ? amount : 0)),
       total: asked,
       paid,
@@ -215,4 +238,4 @@ const createOrderView = ({
 };
 
 export type { LineRow, OrderRow };
-export { createOrderView };
+export { createOrderView, offOf };

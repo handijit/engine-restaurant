@@ -9,6 +9,7 @@ import {
 } from "@handijitcom/engine-restaurant";
 import type { OrderView } from "@handijitcom/engine-restaurant";
 
+import { fileOf, orderFile } from "./file-name";
 import type { RestaurantWorld } from "./world";
 
 /** What the law wants of a price list: everything sold, its price with VAT and the day it began. */
@@ -99,6 +100,7 @@ const registerMenuPapers = ({
     layouts: {
       A4: layoutOf(OUTPUT.priceList, "A4", PRICES_SOURCE, PRICES_CSS),
     },
+    fileName: () => fileOf(OUTPUT.priceList, null, clock.today()),
     data: (_day, company) => {
       const rows = db.raw
         .prepare(
@@ -177,6 +179,10 @@ const registerMenuPapers = ({
       ),
     },
     title: (asked) => `Etiket · ${cupsOf(asked).order.name}`,
+    fileName: (asked) => {
+      const { name, no, openedAt: at } = cupsOf(asked).order;
+      return orderFile(OUTPUT.cupLabel, { at, name, no });
+    },
     data: (asked, company) => {
       const { line, order } = cupsOf(asked);
       const pieces = order.lines
@@ -214,6 +220,12 @@ const registerMenuPapers = ({
         QR_SOURCE,
         QR_LABEL_CSS
       ),
+    },
+    fileName: (hall) => {
+      const row = db.raw
+        .prepare("SELECT name FROM restaurant_hall WHERE id = ?")
+        .get(hall) as { name: string } | undefined;
+      return fileOf(OUTPUT.tableCode, row?.name, clock.today());
     },
     data: (hall, company) => {
       const link = settings.read(SETTING.menuLink) as string;

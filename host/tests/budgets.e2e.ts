@@ -18,6 +18,7 @@ import {
   closed,
   company,
   contact,
+  countedShort,
   dialog,
   dish,
   field,
@@ -186,7 +187,7 @@ task({
     // The dialog opens in its only field.
     await expect(box(dialog(page), "Yeni masa")).toBeFocused();
     await page.keyboard.press("Enter");
-    await page.keyboard.type("Masa 3");
+    await page.keyboard.type("Masa 3", { delay: 60 });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await button(dialog(page), "Masayı değiştir").click();
@@ -240,7 +241,7 @@ task({
   run: async (page) => {
     await tab(page, /^Gün sonu/);
     await button(page, "Gün sonu yap").click();
-    await field(page, /Sayılan/).fill("60.000,00");
+    await countedShort(page);
     await field(page, /^Fark nedeni/).fill("Sayım farkı");
     await button(page, "Kasayı kapat").click();
     await button(page, "Tutanağı yazdır").click();
@@ -263,7 +264,7 @@ task({
     await button(page, "Tahsil et").click();
     await button(dialog(page), "Tahsil et").click();
     await closed(page);
-    await said(page, "Hesabı kapalı");
+    await said(page, "Borç yok");
   },
 });
 

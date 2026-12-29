@@ -22,8 +22,8 @@ const STOCK_EFFECTS = Object.freeze([
 
 type StockEffect = (typeof STOCK_EFFECTS)[number]["value"];
 
-/** The kinds whose materials were taken from the stock already. */
-const STOCK_REASONS: readonly ReasonKind[] = ["void", "refund", "cancel"];
+/** The kinds whose reason says what became of the materials; a cancelled order is asked it itself. */
+const STOCK_REASONS: readonly ReasonKind[] = ["void", "refund"];
 
 /** What the audit writes down, each with a reason (engine document section 3.1). */
 const AUDIT_ACTIONS = Object.freeze([

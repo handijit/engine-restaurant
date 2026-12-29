@@ -17,7 +17,13 @@ const MONEY = [
 ] as const;
 type Money = (typeof MONEY)[number]["value"];
 
-/** Cancels the whole order: what becomes of the money taken, and why when something was sent. */
+const MADE = [
+  { value: "made", label: "Hazırlandı" },
+  { value: "not", label: "Hazırlanmadı" },
+] as const;
+type Made = (typeof MADE)[number]["value"];
+
+/** Cancels the whole order: what becomes of the money taken and of the materials. */
 const CancelDialog = ({
   onClose,
   order,
@@ -34,30 +40,30 @@ const CancelDialog = ({
   );
   const [given, setGiven] = useState(NO_REASON);
   const [money, setMoney] = useState<Money | null>(null);
+  const [made, setMade] = useState<Made | null>(null);
   const [contact, setContact] = useState(order.contactId);
   // What was left on account was never taken: its debt goes with the order.
   const taken = standing(detail.data?.payments ?? [])
     .filter(({ kind }) => kind !== "credit")
     .reduce((sum, { amount, tip }) => sum + amount + tip, 0);
   const isKept = taken > 0 && money === "kept";
-  // Only the reason says what became of what was made.
-  const isSent = order.lines.some(
-    ({ isFee, qty, status }) => !isFee && qty > 0 && status !== "draft"
-  );
+  const hasTaken = detail.data?.hasTaken === true;
   return (
     <ActionDialog
       title={`${term("order")} iptali`}
       description={`${order.name}, ${moneyText(order.total)}`}
       submitLabel="İptal et"
       reads={[detail]}
-      isDirty={given !== NO_REASON || money !== null}
-      fields={["reasonId", "money", "contactId"]}
+      isDirty={given !== NO_REASON || money !== null || made !== null}
+      fields={["reasonId", "money", "contactId", "isPrepared"]}
       missing={
         taken > 0 && money === null
           ? "Alınan paranın ne olduğunu seçin."
           : isKept && contact === null
             ? "Paranın kimin hesabında kalacağını seçin."
-            : undefined
+            : hasTaken && made === null
+              ? "Yemeğin hazırlanıp hazırlanmadığını seçin."
+              : undefined
       }
       onClose={onClose}
       onSubmit={() =>
@@ -67,9 +73,16 @@ const CancelDialog = ({
             order: order.id,
             ...reasonOf(given),
             ...(taken > 0 ? { money } : {}),
+            ...(hasTaken ? { isPrepared: made === "made" } : {}),
             ...(isKept ? { contactId: contact } : {}),
           },
-          { text: "İptal edildi.", reverse: "orders.cancel.reverse" }
+          {
+            text: "İptal edildi.",
+            reverse: {
+              channel: "orders.cancel.reverse",
+              text: "İptal geri alındı.",
+            },
+          }
         )
       }
     >
@@ -104,9 +117,29 @@ const CancelDialog = ({
               />
             </FormGridItem>
           )}
+          {hasTaken && (
+            <FormGridItem span={12}>
+              <Field
+                label="Yemek hazırlanmış mıydı?"
+                hint="Hazırlandıysa malzemesi fire yazılır, hazırlanmadıysa stoğa döner."
+                isRequired
+                error={problem("isPrepared")}
+              >
+                {(control) => (
+                  <ChipGroup<Made>
+                    {...control}
+                    label="Yemek hazırlanmış mıydı?"
+                    options={[...MADE]}
+                    value={made}
+                    onChange={setMade}
+                  />
+                )}
+              </Field>
+            </FormGridItem>
+          )}
           <ReasonFields
             kind="cancel"
-            isRequired={isSent}
+            isRequired={false}
             given={given}
             onChange={setGiven}
             error={problem("reasonId")}

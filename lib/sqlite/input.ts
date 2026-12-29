@@ -24,6 +24,9 @@ const chosen = z.object({
   note: z.string().trim().max(200).optional(),
 });
 
+/** The questions the user said yes to: the words refusals carried in `details.accept`. */
+const accept = z.array(z.string().max(40)).max(5).default([]);
+
 /** An amount in kuruş that may be nothing. */
 const money = z.number().int().min(0).max(100_000_000_000);
 /** The payments of an order, each with its tip and the cash handed over. */
@@ -62,6 +65,7 @@ const wallNow = (now: string): string => {
 };
 
 export {
+  accept,
   chosen,
   day,
   debtTerms,

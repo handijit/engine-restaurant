@@ -7,7 +7,7 @@ import type {
   RepeatAnswer,
 } from "@handijitcom/engine-restaurant";
 import { toast } from "@handijitcom/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { usePrintSlips } from "../devices";
 import { useWrite } from "../kit";
@@ -36,8 +36,12 @@ type OrderWork = {
     done?: {
       readonly text: string;
       readonly canTakeBack?: boolean;
-      /** The channel that takes it back, given the order. */
-      readonly reverse?: string;
+      /** The channel that takes it back, given the order and `input`, and what is said then. */
+      readonly reverse?: {
+        readonly channel: string;
+        readonly input?: Readonly<Record<string, unknown>>;
+        readonly text: string;
+      };
     }
   ) => Promise<OrderAnswer>;
   /** The same from a button: a refusal is said in a message. */
@@ -50,7 +54,11 @@ type OrderWork = {
   /** One less of a line that still waits; the last one takes the line with it. */
   readonly less: (line: string) => Promise<void>;
   /** Marks what is ready as given. */
-  readonly serve: (lines: readonly string[]) => Promise<void>;
+  /** Marks lines as served, or as ready again when they were not. */
+  readonly serve: (
+    lines: readonly string[],
+    isServed?: boolean
+  ) => Promise<void>;
   /** Moves some lines to another order; this one stays on the screen. */
   readonly moveLines: (
     input: Readonly<Record<string, unknown>>,
@@ -86,18 +94,36 @@ const useOrder = (first: OrderView | null, opening: Opening): OrderWork => {
       if (latest.current === null) return;
       show(await call<OrderView>("orders.get", { order: latest.current.id }));
     });
-  const turnBack = (channel: string): Promise<void> =>
+  // Its tab was behind another: what was done to the order meanwhile is read as it comes back.
+  const isSeen = useRef(false);
+  const again = useRef(reload);
+  useEffect(() => {
+    again.current = reload;
+  });
+  useEffect(() => {
+    if (isSeen.current) void again.current().catch(() => undefined);
+    isSeen.current = true;
+  }, []);
+  const turnBack = ({
+    channel,
+    input,
+    text,
+  }: NonNullable<
+    NonNullable<Parameters<OrderWork["change"]>[2]>["reverse"]
+  >): Promise<void> =>
     next(async () => {
       const answer = await call<OrderAnswer>(channel, {
+        ...input,
         order: (latest.current as OrderView).id,
       });
       void print(answer.tickets);
       show(answer.order);
-      toast.success("İptal geri alındı.");
+      toast.success(text);
     });
   const ask = async (
     ...[channel, input, done]: Parameters<OrderWork["change"]>
   ): Promise<OrderAnswer> => {
+    const reverse = done?.reverse;
     const answer = await write<OrderAnswer>(
       channel,
       input,
@@ -106,9 +132,7 @@ const useOrder = (first: OrderView | null, opening: Opening): OrderWork => {
         : {
             done: done.text,
             reverse:
-              done.reverse === undefined
-                ? undefined
-                : () => turnBack(done.reverse as string),
+              reverse === undefined ? undefined : () => turnBack(reverse),
             onUndone:
               done.canTakeBack === true ? () => void reload() : undefined,
           }
@@ -187,14 +211,17 @@ const useOrder = (first: OrderView | null, opening: Opening): OrderWork => {
           );
         })
       ),
-    serve: (lines) =>
+    serve: (lines, isServed = true) =>
       said(
         next(async () => {
           const { id } = latest.current as OrderView;
           await write(
             "kitchen.mark",
-            { lines, status: "served" },
-            { done: "Servis edildi.", onUndone: () => void reload() }
+            { lines, status: isServed ? "served" : "ready" },
+            {
+              done: isServed ? "Servis edildi." : "Yeniden hazır görünüyor.",
+              onUndone: () => void reload(),
+            }
           );
           show(await call<OrderView>("orders.get", { order: id }));
         })

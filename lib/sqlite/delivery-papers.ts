@@ -13,6 +13,7 @@ import type {
 } from "@handijitcom/engine-restaurant";
 
 import { ITEMS_CSS } from "./kitchen-ticket";
+import { dayOf, fileOf } from "./file-name";
 import type { RestaurantWorld } from "./world";
 
 /** Adres fişi: what the courier takes along. */
@@ -100,6 +101,12 @@ const registerDeliveryPapers = ({
     code: OUTPUT.addressSlip,
     layouts: layoutsOf(OUTPUT.addressSlip, ROLLS, ADDRESS_SOURCE, ITEMS_CSS),
     title: (id) => `Adres fişi · Sipariş ${String(papers.read(id).said["no"])}`,
+    fileName: (_id, _params, { at, customer, no }) =>
+      fileOf(
+        OUTPUT.addressSlip,
+        customer,
+        `${no as string} ${dayOf(at as string)}`
+      ),
     data: (id, company) => {
       const { said, seq } = papers.read(id);
       const { isPickup, lines, no } = said as AddressSaid;
@@ -127,6 +134,8 @@ const registerDeliveryPapers = ({
       COURIER_SOURCE
     ),
     title: (id) => `Kurye teslim dökümü · ${couriers.paper(id).courier}`,
+    fileName: (_id, _params, { at, courier }) =>
+      fileOf(OUTPUT.courierStatement, courier, dayOf(at as string)),
     data: (id, company) => {
       const { difference, orders, ...paper } = couriers.paper(id);
       return {
@@ -144,6 +153,7 @@ const registerDeliveryPapers = ({
     layouts: layoutsOf(OUTPUT.reservationList, ["A4"], RESERVATION_SOURCE),
     title: (date) =>
       `Rezervasyon listesi ${date.split("-").reverse().join(".")}`,
+    fileName: (date) => fileOf(OUTPUT.reservationList, null, date),
     data: (date, company) => {
       const rows = db
         .prepare(

@@ -86,6 +86,23 @@
   gap: var(--hd-space-2);
 }
 
+/* What a tab says of its list, over the table: under the page's title it would push the tabs down. */
+.restaurant-tab-note {
+  margin: 0;
+  padding: var(--app-card-padding);
+  border-block-end: 1px solid var(--hd-border);
+  color: var(--hd-text-2);
+}
+
+/* Beside a page's title the filters stand on one line: a taller title would push the tabs down. */
+.hd-tpl__actions > .restaurant-actions {
+  justify-content: end;
+}
+.hd-tpl__actions > .restaurant-actions > * {
+  flex: none;
+  width: auto;
+}
+
 /* A table's or a slip's colour from its state (program-docs ux/restaurant.md section 3). */
 .restaurant-legend > li,
 .restaurant-table,
@@ -188,6 +205,9 @@
   grid-auto-rows: 84px;
   gap: var(--hd-space-2);
   align-content: start;
+  /* Down to the figures at the window's foot; the room under the last product scrolls with them. */
+  margin-block-end: calc(-1 * var(--app-pane-end, 0px));
+  padding-block-end: var(--app-pane-end, 0px);
   overflow-y: auto;
 }
 .restaurant-product {
@@ -348,6 +368,7 @@
 }
 .restaurant-ticket li {
   display: flex;
+  flex-wrap: wrap;
   align-items: start;
   justify-content: space-between;
   gap: var(--hd-space-2);
@@ -356,7 +377,14 @@
 }
 .restaurant-ticket li > div {
   display: flex;
+  flex: 1 1 7rem;
   flex-direction: column;
+}
+/* Under the dish where a card is narrow. */
+.restaurant-ticket li > span {
+  display: flex;
+  gap: var(--hd-space-1);
+  margin-inline-start: auto;
 }
 .restaurant-ticket li strong {
   font-size: var(--hd-type-lead-size);

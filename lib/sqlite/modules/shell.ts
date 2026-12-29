@@ -1,3 +1,4 @@
+import { formatMoney } from "@handijitcom/app-kit";
 import { searchWords } from "@handijitcom/data";
 import {
   CONTACT,
@@ -14,8 +15,8 @@ import type {
   OperationTable,
   SearchSource,
 } from "@handijitcom/engine-kit/sqlite";
-import { formatDateTr, formatMoney, formatPhone } from "@handijitcom/tr";
-import type { Kurus } from "@handijitcom/tr";
+import { formatDateTr, formatPhone } from "@handijitcom/tr";
+import type { Kurus } from "@handijitcom/decimal";
 
 import type { RestaurantWorld } from "../world";
 

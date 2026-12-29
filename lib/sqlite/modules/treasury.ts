@@ -23,7 +23,16 @@ import type {
 } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
-import { chosen, day, id, kurus, money, nothing, written } from "../input";
+import {
+  accept,
+  chosen,
+  day,
+  id,
+  kurus,
+  money,
+  nothing,
+  written,
+} from "../input";
 import { freeKey } from "../names";
 import { RESTAURANT_TABLE } from "../schema";
 import { TILL_KINDS } from "../services";
@@ -128,7 +137,7 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
     operations,
     outputs,
     payments,
-    services: { party, treasury },
+    services: { answered, party, treasury },
     till,
     tips,
   } = world;
@@ -207,9 +216,17 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
           amount: kurus,
           description: z.string().trim().max(300).default(""),
           contact: id.nullable().default(null),
+          accept,
         }),
         write: true,
-        run: ({ amount, contact, description, kind, tender: tenderId }) => {
+        run: ({
+          accept: yes,
+          amount,
+          contact,
+          description,
+          kind,
+          tender: tenderId,
+        }) => {
           const tender = till.tender(tenderId);
           const isHandOver = kind === "cash_in" || kind === "cash_out";
           if (
@@ -227,15 +244,17 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
           if (kind === "supplier") {
             if (contact === null)
               throw restaurantError("INVALID", "Tedarikçiyi seçin.", "contact");
-            const { cash } = party.ledger.pay({
-              accountId: payments.accountOf(contact),
-              date,
-              amount: amount as Kurus,
-              cashAccountId: account.id,
-              method,
-              allocate: "oldest",
-              ...(description === "" ? {} : { description }),
-            });
+            const { cash } = answered(yes, () =>
+              party.ledger.pay({
+                accountId: payments.accountOf(contact),
+                date,
+                amount: amount as Kurus,
+                cashAccountId: account.id,
+                method,
+                allocate: "oldest",
+                ...(description === "" ? {} : { description }),
+              })
+            );
             outputs.render({ output: OUTPUT.receipt, record: cash.sourceId });
             return { id: cash.sourceId, isReceipt: true };
           }
@@ -246,14 +265,16 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
               "description"
             );
           return {
-            id: treasury.recordMovement({
-              kind,
-              accountId: account.id,
-              amount: amount as Kurus,
-              date,
-              method,
-              description,
-            }).id,
+            id: answered(yes, () =>
+              treasury.recordMovement({
+                kind,
+                accountId: account.id,
+                amount: amount as Kurus,
+                date,
+                method,
+                description,
+              })
+            ).id,
             isReceipt: false,
           };
         },
@@ -329,12 +350,21 @@ const treasuryModule = (world: RestaurantWorld): OperationTable => {
                   .array(z.object({ label: z.string(), reported: money }))
                   .default([]),
                 note: z.string().trim().max(300).nullable().default(null),
+                accept,
               })
             )
             .min(1),
         }),
         write: true,
         run: ({ counts }) => ({ id: dayEnd.close(counts) }),
+      }),
+      "treasury.session.reopen": operation({
+        input: z.object({ day: id }),
+        write: true,
+        run: ({ day: closed }) => {
+          dayEnd.reopen(closed);
+          return {};
+        },
       }),
       "treasury.session.list": operation({
         input: z.object({

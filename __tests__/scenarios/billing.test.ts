@@ -430,6 +430,56 @@ describe("Tips", () => {
 });
 
 describe("Veresiye", () => {
+  it("says what a customer owes besides on no paper but their statement", () => {
+    const place = venue();
+    const { id: contact } = place.customer("Ayşe Yılmaz");
+    const onAccount = (name: string, price: number): string => {
+      const { id } = place.order([name, price]);
+      place.pay(
+        id,
+        [
+          { tender: place.tender("cash"), amount: 100 * TL },
+          { tender: place.tender("credit"), amount: price - 100 * TL },
+        ],
+        { contactId: contact }
+      );
+      return id;
+    };
+    onAccount("Eski yemek", 133_456);
+    const order = onAccount("Yeni yemek", 400 * TL);
+    const { id: invoice, version } = place.call<AnyRow>(
+      "billing.invoice.draft",
+      { order, contact }
+    );
+    place.call("billing.invoice.issue", { invoice, version });
+    const { id: receipt } = place.call<{ id: string }>("billing.collect", {
+      contact,
+      amount: 50 * TL,
+      tender: place.tender("cash"),
+    });
+    const { bill } = place.call<{ bill: string }>("billing.bill", {
+      order: place.order(["Çay", 20 * TL]).id,
+    });
+    const text = (output: string, record: string): string =>
+      place
+        .call<{ html: string }>("outputs.render", { output, record })
+        .html.replaceAll("\u00a0", " ");
+    const papers = [
+      text("payment-slip", order),
+      text("invoice", invoice as string),
+      text("receipt", receipt),
+      text("bill", bill),
+    ];
+    // 1.234,56 of before; 1.534,56 with this one, 1.484,56 after what was collected.
+    for (const paper of papers)
+      expect(paper).not.toMatch(
+        /1\.234,56|1\.534,56|1\.484,56|Önceki borc|Toplam borc/u
+      );
+    expect(papers[0]).toMatch(/Veresiye.*300,00/su);
+    expect(papers[1]).toMatch(/Ödenen.*100,00.*Kalan.*300,00/su);
+    expect(text("account-statement", contact as string)).toContain("1.484,56");
+  });
+
   it("is a customer's debt of the order, collected and taken back (A9)", () => {
     const place = venue();
     const order = place.order(["Tabldot", 1_000 * TL]);
@@ -471,13 +521,6 @@ describe("Veresiye", () => {
       balance: 1_000 * TL,
       debts: [{ label: "Adisyon 1", open: 1_000 * TL, dueOn: "2027-01-10" }],
     });
-    // The paper ends with the account: what was owed before, this one, what is owed now.
-    expect(
-      place.call<{ html: string }>("outputs.render", {
-        output: "payment-slip",
-        record: order.id,
-      }).html
-    ).toContain("Toplam borcunuz");
 
     const { id: movement } = place.call<{ id: string }>("billing.collect", {
       contact: firm.id,
@@ -650,7 +693,7 @@ describe("Giving back (S4)", () => {
     expect(place.detail(order.id).owed).toBe(100 * TL);
     expect(place.state().cash).toBe(600 * TL);
     expect(place.refused("billing.refund", refund(2, "credit"))).toMatch(
-      /100,00 para olarak iade edilir/
+      /100,00\sTL para olarak iade edilir/
     );
     place.call("billing.refund", refund(2, "cash"));
     expect(place.detail(order.id).owed).toBe(0);
@@ -855,7 +898,7 @@ describe("The invoice", () => {
     });
     each();
     expect(lacking(true)).toEqual([second]);
-    // The order and its debt are still the first customer's; the paper says nothing of an account.
+    // The order and its debt are still the first customer's; the paper says nothing of a payment.
     expect(place.detail(order.id)).toMatchObject({
       owed: 200 * TL,
       order: { contactName: "Deniz" },
@@ -863,8 +906,8 @@ describe("The invoice", () => {
     expect(
       place.call("billing.invoice.detail", { invoice: second })
     ).toMatchObject({ order: { contactId: wrong.id, contactName: "Deniz" } });
-    expect(paper(first)).toContain("Toplam borcunuz");
-    expect(paper(second)).not.toContain("Toplam borcunuz");
+    expect(paper(first)).toContain("Kalan");
+    expect(paper(second)).not.toContain("Kalan");
   });
 
   it("takes the customer it brought off the order when it is cancelled", () => {

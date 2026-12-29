@@ -201,6 +201,7 @@ export type {
   OrderAnswer,
   OrderDetail,
   OrderLine,
+  OrderOff,
   OrderRowView,
   RemovedProduct,
   OrderTotals,

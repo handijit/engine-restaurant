@@ -10,6 +10,7 @@ import {
 
 import { whatToBuy } from "./modules/inventory";
 import { createDishes } from "./modules/recipes";
+import { dayOf, fileOf } from "./file-name";
 import type { RestaurantWorld } from "./world";
 
 /** Sayım: an open one is written on by hand, a finished one says what it found. */
@@ -60,16 +61,16 @@ const ORDER_SOURCE = `{{> letterhead}}
 <p class="hd-muted">{{date | day}}{{#if deliveryDate}} · Teslim tarihi {{deliveryDate | day}}{{/if}}</p>
 <div class="hd-field hd-field--key"><span class="hd-field__label">Tedarikçi</span><span class="hd-field__value">{{supplier}}</span></div>
 <table class="hd-table">
-<thead><tr><th>Malzeme</th><th class="num">Miktar</th><th class="num">Birim fiyat</th><th class="num">KDV</th><th class="num">Tutar</th></tr></thead>
+<thead><tr><th>Malzeme</th><th class="num">Miktar</th>{{#if isUnpriced}}{{else}}<th class="num">Birim fiyat</th><th class="num">KDV</th><th class="num">Tutar</th>{{/if}}</tr></thead>
 <tbody>
-{{#each lines as line}}<tr><td>{{line.name}}</td><td class="num">{{line.qty}}</td><td class="num">{{line.price | amount}}</td><td class="num">{{line.vat}}</td><td class="num">{{line.amount | amount}}</td></tr>
+{{#each lines as line}}<tr><td>{{line.name}}</td><td class="num">{{line.qty}}</td>{{#if isUnpriced}}{{else}}<td class="num">{{line.price | amount}}</td><td class="num">{{line.vat}}</td><td class="num">{{line.amount | amount}}</td>{{/if}}</tr>
 {{/each}}</tbody>
 </table>
-<table class="hd-totals">
+{{#if isUnpriced}}{{else}}<table class="hd-totals">
 <tr><td>Ara toplam</td><td>{{subtotal | money}}</td></tr>
 <tr><td>KDV</td><td>{{vat | money}}</td></tr>
 <tr><td><strong>Toplam (KDV dahil)</strong></td><td><strong>{{total | money}}</strong></td></tr>
-</table>
+</table>{{/if}}
 {{#if note}}<p>{{note}}</p>{{/if}}
 {{> footer}}`;
 
@@ -93,6 +94,8 @@ const registerStockPapers = (world: RestaurantWorld): void => {
   outputs.register({
     code: OUTPUT.countSheet,
     layouts: onA4(OUTPUT.countSheet, COUNT_SOURCE),
+    fileName: (_id, _params, { startedAt }) =>
+      fileOf(OUTPUT.countSheet, null, dayOf(startedAt as string)),
     data: (id, company) => {
       const { lines, ...count } = counts.detail(id);
       return {
@@ -117,6 +120,7 @@ const registerStockPapers = (world: RestaurantWorld): void => {
     code: OUTPUT.recipeCard,
     layouts: onA4(OUTPUT.recipeCard, RECIPE_SOURCE),
     title: (product) => `Reçete · ${dish(product).name}`,
+    fileName: (product) => fileOf(OUTPUT.recipeCard, dish(product).name, null),
     data: (product, company) => {
       const { name, portions, recipes, unit } = dish(product);
       return {
@@ -143,6 +147,8 @@ const registerStockPapers = (world: RestaurantWorld): void => {
     code: OUTPUT.purchaseOrder,
     layouts: onA4(OUTPUT.purchaseOrder, ORDER_SOURCE),
     title: (id) => `Sipariş ${purchases.detail(id).number as string}`,
+    fileName: (_id, _params, { number, supplier }) =>
+      fileOf(OUTPUT.purchaseOrder, supplier, number),
     data: (id, company) => {
       const { lines, number, status, ...order } = purchases.detail(id);
       if (status === "draft")
@@ -155,6 +161,8 @@ const registerStockPapers = (world: RestaurantWorld): void => {
         ...order,
         number,
         vat: order.total - order.subtotal,
+        // No price was agreed on: the supplier is told what is wanted, not that it is for nothing.
+        isUnpriced: order.total === 0,
         lines: lines.map(({ amount, name, qty, unit, unitPrice, vatRate }) => ({
           name,
           qty: qtyText(qty, unit),
@@ -176,6 +184,7 @@ const registerStockPapers = (world: RestaurantWorld): void => {
   outputs.register({
     code: OUTPUT.toBuy,
     layouts: onA4(OUTPUT.toBuy, BUY_SOURCE),
+    fileName: () => fileOf(OUTPUT.toBuy, null, clock.today()),
     data: (_day, company) => {
       const rows = whatToBuy(world);
       const hasOrdered = rows.some(({ ordered }) => ordered !== 0);

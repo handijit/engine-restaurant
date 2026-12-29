@@ -28,7 +28,7 @@ const REASON = defineRecord({
       label: "Malzemesi",
       options: STOCK_EFFECTS,
       default: "none",
-      help: "İptal edilen ürünün malzemesine ne olduğu.",
+      help: "Yalnız satır iptali ve iade için: ürünün malzemesine ne olduğu.",
     },
   },
   title: "label",

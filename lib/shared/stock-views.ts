@@ -64,7 +64,8 @@ type GoodsRowView = {
   readonly docNo: string;
   readonly date: string;
   readonly total: number;
-  readonly lines: number;
+  /** The materials of it, in one line. */
+  readonly work: string;
   readonly isReversed: boolean;
 };
 
@@ -120,12 +121,14 @@ type PurchaseOrderRow = {
   readonly date: string;
   readonly deliveryDate: string | null;
   readonly supplier: string;
+  /** The materials of it, in one line. */
+  readonly work: string;
   readonly total: number;
   readonly status: PurchaseStatus;
 };
 
 /** An order to a supplier, with its lines and what came of it. */
-type PurchaseOrderDetail = PurchaseOrderRow & {
+type PurchaseOrderDetail = Omit<PurchaseOrderRow, "work"> & {
   readonly version: number;
   readonly supplierId: string;
   readonly note: string;

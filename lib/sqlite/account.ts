@@ -8,7 +8,9 @@ import type {
 } from "@handijitcom/domain-party";
 import { customerStatement } from "@handijitcom/domain-party/sqlite";
 
+import { CHARGE_SOURCE } from "./charges";
 import { ORDER_SOURCE } from "./payments";
+import { createWork } from "./work";
 import type { RestaurantWorld } from "./world";
 
 type Days = {
@@ -31,12 +33,19 @@ type Accounts = {
 
 const createAccounts = ({
   clock,
+  data,
   program,
   services: {
     documents,
     party: { ledger },
   },
-}: Pick<RestaurantWorld, "clock" | "program" | "services">): Accounts => {
+}: Pick<
+  RestaurantWorld,
+  "clock" | "data" | "program" | "services"
+>): Accounts => {
+  const ordered = data.db.prepare(
+    "SELECT DISTINCT source_id AS id FROM party_movement WHERE source_type = ? AND account_id = ?"
+  );
   const orderLabel = (number: string): string =>
     `${program.term("order")} ${number}`;
   const debts: Accounts["debts"] = (account) =>
@@ -47,7 +56,7 @@ const createAccounts = ({
         label:
           debt.movement.sourceType === ORDER_SOURCE
             ? orderLabel(debt.movement.reference)
-            : debt.movement.description,
+            : debt.movement.description || "Borç",
       }));
   return {
     debts,
@@ -58,6 +67,14 @@ const createAccounts = ({
         .reduce((sum, { movement }) => sum + movement.openAmount, 0),
     }),
     statement: (account, { from, to } = {}) => {
+      const work = createWork(
+        data,
+        "order"
+      )(
+        (ordered.all(ORDER_SOURCE, account) as { id: string }[]).map(
+          ({ id }) => id
+        )
+      );
       const range = {
         ...(from === undefined ? {} : { from }),
         ...(to === undefined ? {} : { to }),
@@ -73,6 +90,26 @@ const createAccounts = ({
                 documentId,
                 number: row.documentLabel,
                 label: orderLabel(row.documentLabel),
+                type: program.term("order"),
+                description: work(documentId),
+              }),
+            ],
+            [
+              CHARGE_SOURCE,
+              (documentId, { description }) => ({
+                // Its first line and what put it right later open it; one deleted has nothing to open.
+                document:
+                  ledger.sourceDebts({
+                    sourceType: CHARGE_SOURCE,
+                    sourceId: documentId,
+                  }).length === 0
+                    ? "movement"
+                    : "charge",
+                documentId,
+                number: "",
+                label: "Borç",
+                type: "Borç",
+                description,
               }),
             ],
           ]),
@@ -99,6 +136,8 @@ const createAccounts = ({
                   documentId: id,
                   number,
                   label: `Fatura ${number}`,
+                  type: "Fatura",
+                  description: "",
                 };
                 if (cancelledAt === null) return [cut];
                 const cancelledOn = instantToZonedTime(
@@ -114,6 +153,7 @@ const createAccounts = ({
                         date: cancelledOn,
                         postedAt: cancelledAt,
                         label: `Fatura ${number} iptal edildi`,
+                        description: "İptal edildi",
                       },
                     ];
               }),

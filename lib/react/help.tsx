@@ -89,8 +89,9 @@ const articlesOf = ({
           </p>
           <p>
             Klavyeden: F2 satış, {isModuleOn("delivery") && "F3 paket servis, "}
-            {hasTables && "F6 masalar, "}F5 siparişi gönder, F8 Hesap dökümü, F4
-            ödeme al, F9 kasa. Ctrl+K müşteriyi, ürünü,{" "}
+            {hasTables && "F6 masalar, "}F9 kasa. Açık siparişin ekranında F5
+            siparişi gönderir, F8 hesabı yazdırır, F4 ödeme alır; o an
+            yapılamıyorsa nedenini söyler. Ctrl+K müşteriyi, ürünü,{" "}
             {hasTables && "masayı, "}
             sipariş numarasını bulur.
           </p>
@@ -101,11 +102,19 @@ const articlesOf = ({
             birlikte saklanır.
           </p>
           <p>
+            Hesabın tamamından düşmek için siparişin menüsünden “İskonto yap”
+            deyin; “250” tutar, “%10” yüzdedir. Yüzde, ürün ekledikçe yeniden
+            hesaplanır. Ödenmemiş siparişte Kasa’daki listenin İskonto kolonuna
+            da yazabilirsiniz.
+          </p>
+          <p>
             Siparişin tamamı “{term("order")} iptali” ile iptal edilir. Para
             alındıysa program sorar: geri verdiniz mi, müşterinin hesabında mı
-            kalsın? Yanlışlıkla iptal ettiyseniz bildirimdeki “Geri al”a basın;
-            bildirim kapandıysa Kasa’da siparişi açıp “Diğer işlemler &gt;
-            İptali geri al” deyin. Bu, gün sonu alınana kadar yapılabilir.
+            kalsın? Malzemesi stoktan düşen yemekte hazırlanıp hazırlanmadığını
+            da sorar: hazırlanmadıysa malzeme stoğa döner. Yanlışlıkla iptal
+            ettiyseniz bildirimdeki “Geri al”a basın; bildirim kapandıysa
+            Kasa’da siparişi açıp “Diğer işlemler &gt; İptali geri al” deyin.
+            Bu, gün sonu alınana kadar yapılabilir.
           </p>
           <p>
             Ürünün sonra gelmesi istenirse satırın “Not ve servis sırası”
@@ -243,13 +252,26 @@ const articlesOf = ({
             satışlar için gün sonu bir kez daha yapılır.
           </p>
           <p>
+            Yanlış saydıysanız son gün sonunun satırında “Geri al” deyin: gün
+            yeniden açılır, sayım ve yazılan fark geri alınır, gün sonunu
+            yeniden yaparsınız. Sonrasında satış yapıldıysa farkı Kasa
+            hareketleri’nde yazın.
+          </p>
+          <p>
             Kasada saydığınız para sonraki açılışa kendiliğinden devreder;
             yeniden yazmayın. Dışarıdan bozuk para koyarsanız onu “Kasaya para
             koyma” olarak yazın.
           </p>
         </>
       ),
-      keywords: ["gün sonu", "kasa sayımı", "z raporu", "kapanış", "fark"],
+      keywords: [
+        "gün sonu",
+        "kasa sayımı",
+        "z raporu",
+        "kapanış",
+        "fark",
+        "geri al",
+      ],
       screens: ["day-end", "cash", "today"],
       route: { view: "cash", tab: "day-end" },
     },
@@ -276,8 +298,10 @@ const articlesOf = ({
         <p>
           Müşteriler &gt; Borçlular borcu olanları gösterir. Kişiye tıklayınca
           açık borçları, bütün hareketleri ve siparişleri görünür; dökümü
-          yazdırabilirsiniz. Aynı kişi iki kez yazıldıysa “Diğer işlemler &gt;
-          Birleştir” seçtiğiniz kaydın siparişlerini,{" "}
+          yazdırabilirsiniz. Siparişten gelmeyen bir borcu “Diğer işlemler &gt;
+          Borç yaz” ile ekleyin; yanlışsa dökümde satırına tıklayıp düzeltin ya
+          da silin. Aynı kişi iki kez yazıldıysa “Diğer işlemler &gt; Birleştir”
+          seçtiğiniz kaydın siparişlerini,{" "}
           {hasReservations && "rezervasyonlarını, "}hesabını ve belgelerini açık
           olan kayda taşır, seçtiğinizi kapatır. Onaylamadan önce hangi kaydın
           kaldığı, kaç kaydın ve ne kadar bakiyenin taşındığı yazar. Ek bilgi
@@ -432,7 +456,10 @@ const articlesOf = ({
             {hasTables
               ? "masa yeşil olur, servis edilince"
               : "müşteriye verilince"}{" "}
-            “Servis edildi” deyin. Hedef süreyi geçen sipariş kırmızı görünür.
+            “Servis edildi” deyin. Yanlış işaretlenen ürünün satırında “Hazır
+            değil”e basın; servis edildi dediğinizi adisyonda satırın
+            işlemlerinden “Servis edilmedi” ile düzeltin. Hedef süreyi geçen
+            sipariş kırmızı görünür.
           </p>
           <p>
             Mutfakta ikinci bir monitör varsa “Ayrı pencerede aç” deyin ve

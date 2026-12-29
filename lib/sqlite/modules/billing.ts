@@ -18,13 +18,20 @@ import {
   NUMBER_SERIES,
   NUMBERED_DOCUMENTS,
   omit,
+  ONE,
   OUTPUT,
   restaurantError,
+  shareOf,
 } from "@handijitcom/engine-restaurant";
-import type { OrderDetail, OrderView } from "@handijitcom/engine-restaurant";
+import type {
+  OrderDetail,
+  OrderLine,
+  OrderView,
+} from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
 import {
+  accept,
   chosen,
   day,
   debtTerms,
@@ -51,6 +58,16 @@ const parts = z
   .min(1, "İade edilecek ürünü seçin.")
   .max(500);
 /** `billing`: the bill, the payments and what is given back of them, the debts and the invoices. */
+/** Which orders are asked for: the same question for their list and for what they come to. */
+const ordersAsked = {
+  search: z.string().max(200).optional(),
+  /** Only those of the business day it is: past midnight still the evening's. */
+  today: z.boolean().default(false),
+  from: day.optional(),
+  to: day.optional(),
+  status: z.enum(["open", "paid", "refund", "sold", "cancelled"]).optional(),
+};
+
 const billingModule = (world: RestaurantWorld): OperationTable => {
   const {
     bridge,
@@ -59,11 +76,20 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
     days,
     operations,
     orderList,
+    orderTotals,
     orders,
     outputs,
     papers,
     payments,
-    services: { cards, documents, invoices, party, products, treasury },
+    services: {
+      answered,
+      cards,
+      documents,
+      invoices,
+      party,
+      products,
+      treasury,
+    },
     till,
   } = world;
   const { db } = data;
@@ -145,9 +171,12 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
     const left = orders.returnable(order.id);
     return order.lines.flatMap((line) => {
       const quantity = left[line.id] ?? 0;
-      if (quantity === 0 || line.total === 0) return [];
+      if (quantity === 0 || line.total + line.orderOff === 0) return [];
       const unitPrice = (line.unitPrice * 100) as Price4;
-      const paid = Math.round((line.total * quantity) / line.qty);
+      // What is off the whole order is the invoice's own discount, not the line's.
+      const paid = Math.round(
+        ((line.total + line.orderOff) * quantity) / line.qty
+      );
       return [
         {
           item: { type: LINE_SOURCE, id: line.id },
@@ -167,6 +196,32 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         },
       ];
     });
+  };
+  /**
+   * The order's own discount on its invoice: as the share it was given as, or as what is left of
+   * it when the share does not come to the same kuruş or a part was given back.
+   */
+  const invoiceOff = (
+    { lines, off }: OrderView,
+    invoiced: readonly LineInput[]
+  ): { readonly amount: Kurus } | { readonly rate: Pct2 } | null => {
+    const amount = invoiced.reduce((sum, { item, quantity }) => {
+      const line = lines.find((each) => each.id === item?.id) as OrderLine;
+      return sum + Math.round((line.orderOff * quantity) / line.qty);
+    }, 0);
+    if (amount === 0) return null;
+    const whole = invoiced.reduce(
+      (sum, { discountAmount, quantity, unitPrice }) =>
+        sum +
+        lineAmount(quantity, unitPrice as Price4) -
+        (discountAmount as Kurus),
+      0
+    );
+    return off !== null &&
+      "rate" in off &&
+      shareOf(whole, off.rate, ONE) === amount
+      ? { rate: off.rate as Pct2 }
+      : { amount: amount as Kurus };
   };
   const drafted = ({ id: invoice, version }: CommercialDocument) => ({
     id: invoice,
@@ -218,6 +273,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         (view.refundOf !== null &&
           view.status === "paid" &&
           open?.id === businessDay),
+      hasTaken: orders.hasTaken(order),
       returnable: orders.returnable(order),
       refunds: refundsOf(order).map(briefOf),
       original:
@@ -238,6 +294,9 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
     };
   };
 
+  const dayOf = (isToday: boolean): { readonly day?: string } =>
+    isToday ? { day: days.state().date } : {};
+
   return {
     ...bridge(INVOICE, invoiceRecord as never),
     ...bridge(
@@ -249,20 +308,17 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
     ...operationTable(operations, "billing", {
       "orders.list": operation({
         input: z.object({
-          search: z.string().max(200).optional(),
-          /** Only those of the day it is. */
-          today: z.boolean().default(false),
-          from: day.optional(),
-          to: day.optional(),
-          status: z.enum(["open", "paid", "refund", "cancelled"]).optional(),
+          ...ordersAsked,
           offset: z.number().int().min(0).optional(),
           limit: z.number().int().min(1).max(500).optional(),
         }),
+        run: ({ today, ...query }) => orderList({ ...query, ...dayOf(today) }),
+      }),
+      // What the orders of the same question come to.
+      "orders.totals": operation({
+        input: z.object(ordersAsked),
         run: ({ today, ...query }) =>
-          orderList({
-            ...query,
-            ...(today ? { day: days.state().date } : {}),
-          }),
+          orderTotals({ ...query, ...dayOf(today) }),
       }),
       "orders.detail": operation({
         input: z.object({ order: id }),
@@ -326,10 +382,13 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
           lines: parts,
           tender: id,
           reason: chosen,
+          accept,
         }),
         write: true,
-        run: ({ lines, order, reason, tender }) => {
-          const back = payments.refund(order, lines, tender, reason);
+        run: ({ accept: yes, lines, order, reason, tender }) => {
+          const back = answered(yes, () =>
+            payments.refund(order, lines, tender, reason)
+          );
           outputs.render({ output: OUTPUT.paymentSlip, record: back });
           return { id: back };
         },
@@ -358,9 +417,9 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
         },
       }),
       "billing.collect": operation({
-        input: z.object({ contact: id, amount: kurus, tender: id }),
+        input: z.object({ contact: id, amount: kurus, tender: id, accept }),
         write: true,
-        run: ({ amount, contact, tender: tenderId }) => {
+        run: ({ accept: yes, amount, contact, tender: tenderId }) => {
           const tender = till.tender(tenderId);
           if (tender.kind === "credit")
             throw restaurantError(
@@ -368,19 +427,21 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
               "Borç veresiyeyle kapanmaz; ödeme türünü seçin.",
               "tender"
             );
-          const { cash } = party.ledger.collect({
-            accountId: payments.accountOf(contact),
-            date: days.need().date,
-            amount: amount as Kurus,
-            cashAccountId: till.accountOf(tender).id,
-            method:
-              tender.kind === "cash"
-                ? "cash"
-                : tender.kind === "transfer"
-                  ? "wire_transfer"
-                  : "card",
-            allocate: "oldest",
-          });
+          const { cash } = answered(yes, () =>
+            party.ledger.collect({
+              accountId: payments.accountOf(contact),
+              date: days.need().date,
+              amount: amount as Kurus,
+              cashAccountId: till.accountOf(tender).id,
+              method:
+                tender.kind === "cash"
+                  ? "cash"
+                  : tender.kind === "transfer"
+                    ? "wire_transfer"
+                    : "card",
+              allocate: "oldest",
+            })
+          );
           outputs.render({ output: OUTPUT.receipt, record: cash.sourceId });
           return { id: cash.sourceId };
         },
@@ -434,7 +495,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
               "Bu siparişin faturası zaten var."
             );
           const lines = invoiceLines(view);
-          if (lines.length === 0)
+          if (lines.length === 0 || view.total === 0)
             throw restaurantError(
               "WRONG_STATUS",
               "Faturaya yazılacak ürün kalmamış."
@@ -446,6 +507,7 @@ const billingModule = (world: RestaurantWorld): OperationTable => {
             origin: { type: ORDER_SOURCE, id: order },
             pricesIncludeVat: true,
             lines,
+            documentDiscount: invoiceOff(view, lines),
           });
           // Of an order nobody was named on; a named one keeps its customer, the debt and the payments.
           orders.nameCustomer(order, recipient, draft.id);

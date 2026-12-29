@@ -40,7 +40,7 @@ const waiters = (term: Term): ReportDefinition =>
     id: "waiters",
     group: "staff",
     title: `${term("waiter")} performansı`,
-    description: `Her çalışanın ${term("order.plural").toLocaleLowerCase("tr")}, satışı, ikram ve indirimleri.`,
+    description: `Her çalışanın ${term("order").toLocaleLowerCase("tr")} sayısı, satışı, ikram ve indirimleri.`,
     keywords: "garson satış personel prim bahşiş",
     source: (values) => ({
       sql: `SELECT *, CASE orders WHEN 0 THEN NULL ELSE CAST(ROUND(total * 1.0 / orders) AS INTEGER) END AS average FROM (

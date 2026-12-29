@@ -38,7 +38,8 @@ import { z } from "zod";
 
 import type { Accounts } from "../account";
 import { keptBy } from "../card-follow";
-import { day, id } from "../input";
+import { createCharges } from "../charges";
+import { accept, day, id, kurus, nothing } from "../input";
 import type { RestaurantWorld } from "../world";
 
 /** What keeps the card it names, by what the user knows it as. */
@@ -166,8 +167,35 @@ const contactService = ({
         `Bu kayıt silinemez: üzerinde ${used.name} var.`
       );
   };
+  const ordered = data.db.prepare(
+    `SELECT o.contact_id AS id, SUM(o.refund_of_id IS NULL) AS orders,
+        SUM((SELECT COALESCE(SUM(CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END), 0)
+          FROM restaurant_order_line l WHERE l.order_id = o.id AND l.deleted_at IS NULL)) AS spent
+      FROM restaurant_order o WHERE o.contact_id IN (SELECT value FROM json_each(?))
+        AND o.status = 'paid' AND o.deleted_at IS NULL GROUP BY o.contact_id`
+  );
   return {
     ...cards,
+    // How often they came and what they left here: read once for the page.
+    list: (query) => {
+      const { rows, ...page } = cards.list(query);
+      const came = new Map(
+        (
+          ordered.all(JSON.stringify(rows.map((row) => row.id))) as {
+            id: string;
+            orders: number;
+            spent: number;
+          }[]
+        ).map(({ id, ...sums }) => [id, sums])
+      );
+      return {
+        ...page,
+        rows: rows.map((row) => ({
+          ...row,
+          ...(came.get(row.id) ?? { orders: 0, spent: 0 }),
+        })),
+      };
+    },
     save: ({ values, ...row }, previous) => {
       const address = textOf(values["delivery_address"]);
       const write = () =>
@@ -257,6 +285,13 @@ const saidOf = <T>(work: () => T): T => {
 };
 const versioned = z.object({ id, version: z.number().int().min(1) });
 
+/** A debt written by hand, as the user writes it. */
+const charged = {
+  amount: kurus,
+  date: day,
+  description: z.string().trim().max(200).default(""),
+};
+
 /** `party`: the customers and the suppliers, their accounts, and two cards made one. */
 const partyModule = (
   world: RestaurantWorld,
@@ -267,6 +302,7 @@ const partyModule = (
   const { cards: follow } = services;
   const fields = services.contactFields;
   const contacts = contactService(world);
+  const charges = createCharges(world);
   const need = (contact: string) => {
     const row = contacts.get(contact);
     if (row === null) throw restaurantError("NOT_FOUND", "Müşteri bulunamadı.");
@@ -316,6 +352,29 @@ const partyModule = (
           return {};
         },
       }),
+      "party.charge": operation({
+        input: z.object({ contact: id, ...charged }),
+        write: true,
+        run: ({ contact, ...charge }) => ({
+          id: charges.write(payments.accountOf(need(contact).id), charge),
+        }),
+      }),
+      "party.charge.get": operation({
+        input: z.object({ charge: id }),
+        run: ({ charge }) => charges.get(charge),
+      }),
+      "party.charge.change": operation({
+        input: z.object({ charge: id, ...charged, accept }),
+        write: true,
+        run: ({ charge, accept: yes, ...right }) =>
+          charges.change(charge, right, yes),
+      }),
+      "party.charge.reverse": operation({
+        input: z.object({ charge: id, accept }),
+        write: true,
+        run: ({ charge, accept: yes }) =>
+          charges.change(charge, { amount: 0 }, yes),
+      }),
       "party.debtors": operation({
         input: z.object({
           search: z.string().max(200).default(""),
@@ -340,6 +399,11 @@ const partyModule = (
             })),
           };
         },
+      }),
+      // What the people of that list owe together.
+      "party.debtors.total": operation({
+        input: nothing,
+        run: () => ledger.receivables({ today: clock.today() }),
       }),
       // What a customer ordered, the newest first.
       "party.orders": operation({

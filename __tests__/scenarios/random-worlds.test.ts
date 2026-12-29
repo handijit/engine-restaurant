@@ -286,6 +286,16 @@ const STEPS: Readonly<Record<string, Step>> = {
       percent: Math.floor(percent * 5_000),
       reason: reasonOf(world, "discount"),
     }),
+  off: (world, [order, how = 0, much = 0]) =>
+    ask(world, "orders.off", {
+      order: someOrder(world, order)?.id ?? "x",
+      off:
+        how < 0.2
+          ? null
+          : how < 0.6
+            ? { rate: 1 + Math.floor(much * 9_999) }
+            : { amount: 1 + Math.floor(much * 20_000) },
+    }),
   moveTable: (world, [order, table]) =>
     ask(world, "orders.move-table", {
       order: someOrder(world, order)?.id ?? "x",
@@ -304,9 +314,10 @@ const STEPS: Readonly<Record<string, Step>> = {
       from: someOrder(world, from)?.id ?? "x",
       into: someOrder(world, into)?.id ?? "x",
     }),
-  cancel: (world, [order]) =>
+  cancel: (world, [order, made = 0]) =>
     ask(world, "orders.cancel", {
       order: someOrder(world, order)?.id ?? "x",
+      isPrepared: made > 0.5,
       ...reasonOf(world, "cancel"),
     }),
   bill: (world, [order]) =>
@@ -486,6 +497,7 @@ const STEPS: Readonly<Record<string, Step>> = {
       if (
         ask(world, "orders.cancel", {
           order: id,
+          isPrepared: false,
           ...reasonOf(world, "cancel"),
         }) !== "ok"
       )
@@ -635,11 +647,11 @@ const INVARIANTS: readonly Invariant<World>[] = [
     "a stamp card never goes below nothing",
     "SELECT contact_id AS id, SUM(delta) AS left FROM restaurant_stamp GROUP BY contact_id, rule_id HAVING left < 0"
   ),
-  // 7: nothing is given up without a reason.
+  // 7: nothing is given up without a reason, but a discount, whose reason may be left out.
   none(
     "what is given up has its reason",
     `SELECT id, action FROM restaurant_audit_event
-     WHERE action IN ('void', 'comp', 'discount', 'refund', 'cancel', 'price_override') AND reason = '' AND note = ''`
+     WHERE action IN ('void', 'comp', 'refund', 'cancel', 'price_override') AND reason = '' AND note = ''`
   ),
   {
     // 5, 13, 14: a closed day, and a paper once printed, stay as they were.
@@ -751,16 +763,23 @@ const OPS = [
 // S16: orders, what is taken back, given free, divided, moved, paid and refunded, in any order.
 describe("S16: random worlds keep section 3.4's promises", () => {
   const count = Number(process.env["WORLDS"] ?? 200);
-  it.each([
+  const kinds = [
     ["restaurant", 0, OPS.filter((op) => op !== "redeem")],
     ["cafe", 1, OPS],
-  ] as const)(
-    "keeps every invariant in a %s",
-    (kind, rest, ops) => {
+  ] as const;
+  // In parts: a busy computer takes minutes over a hundred worlds, and each part has its own time.
+  const PARTS = 4;
+  it.each(
+    kinds.flatMap(([kind, rest, ops]) =>
+      Array.from({ length: PARTS }, (_, part) => ({ kind, rest, ops, part }))
+    )
+  )(
+    "keeps every invariant in a $kind, part $part",
+    ({ kind, rest, ops, part }) => {
       expect(
         checkWorlds({
           seeds: Array.from({ length: count }, (_, index) => index + 1).filter(
-            (seed) => seed % 2 === rest
+            (seed) => seed % 2 === rest && (seed >> 1) % PARTS === part
           ),
           length: 40,
           ops,
@@ -782,6 +801,7 @@ describe("S16: random worlds keep section 3.4's promises", () => {
         "orders.line.comp",
         "orders.line.price",
         "orders.discount",
+        "orders.off",
         "orders.move-table",
         "orders.move-lines",
         "orders.merge",

@@ -32,7 +32,7 @@ const kitchen = (kind = "restaurant") => {
   const cancel = (order: string, more: object = {}) =>
     place.call<OrderAnswer>("orders.cancel", {
       order,
-      reasonId: place.reason("cancel"),
+      isPrepared: false,
       ...more,
     });
   const uncancel = (order: string) =>
@@ -77,7 +77,7 @@ const kitchen = (kind = "restaurant") => {
 };
 
 describe("a cancelled order", () => {
-  it("asks for a reason only when something was sent", () => {
+  it("asks whether it was made only when it took materials", () => {
     const place = kitchen();
     const { id } = place.order({ product: place.kebap.id }, null, place.open);
     expect(
@@ -85,9 +85,15 @@ describe("a cancelled order", () => {
     ).toBe("cancelled");
     const next = place.order({ product: place.kebap.id }, null, place.open);
     place.send(next.id);
+    expect(place.detail(next.id).hasTaken).toBe(true);
     expect(place.refused("orders.cancel", { order: next.id })).toBe(
-      "Bir neden seçin."
+      "Yemek hazırlanmış mıydı? “Hazırlandı” ya da “Hazırlanmadı” seçin."
     );
+    place.cancel(next.id);
+    const drink = place.order({ product: place.ayran.id }, null, place.open);
+    place.send(drink.id);
+    expect(place.detail(drink.id).hasTaken).toBe(false);
+    place.call("orders.cancel", { order: drink.id });
   });
 
   it("stands on its table again with its lines, its materials and its money", () => {
@@ -138,25 +144,25 @@ describe("a cancelled order", () => {
     expect(place.stock(place.meat)).toBe(9.8);
   });
 
-  it("puts its materials back by its reason, and takes them again", () => {
+  it("throws away what was made and puts back what was not; undone, it is taken again", () => {
     const place = kitchen();
-    const effectOf = (label: string) => place.reason("cancel", label);
-    const labels = place
-      .rows("core.reason", { filters: { kind: ["cancel"] } })
-      .map((row) => String(row["label"]));
-    for (const label of labels) {
+    const used = 9.8;
+    for (const [isPrepared, left] of [
+      [true, 9.8],
+      [false, 10],
+    ] as const) {
       const { id } = place.order({ product: place.kebap.id }, null, place.open);
       place.send(id);
-      const used = place.stock(place.meat);
-      place.call("orders.cancel", { order: id, reasonId: effectOf(label) });
+      expect(place.stock(place.meat)).toBe(used);
+      place.cancel(id, { isPrepared });
+      expect(place.stock(place.meat), String(isPrepared)).toBe(left);
       place.uncancel(id);
-      expect(place.stock(place.meat), label).toBe(used);
+      expect(place.stock(place.meat)).toBe(used);
       expect(
         place.read(
           `SELECT SUM(k.qty) AS qty FROM restaurant_consumption k
             JOIN restaurant_order_line l ON l.id = k.order_line_id WHERE l.order_id = '${id}'`
-        ),
-        label
+        )
       ).toEqual([{ qty: 2_000 }]);
       place.cancel(id);
     }

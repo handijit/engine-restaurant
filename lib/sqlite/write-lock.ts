@@ -20,8 +20,11 @@ const createWriteLock = (
   const isClosed = db.prepare(
     "SELECT 1 FROM restaurant_business_day WHERE id = ? AND status = 'closed'"
   );
-  return ({ previous, table }) => {
+  return ({ previous, row, table }) => {
     if (previous === null) return;
+    // The end of the last day taken back (`DayEnd.reopen`): no other write opens a closed day.
+    if (table.name === "restaurant_business_day" && row["status"] === "open")
+      return;
     const day =
       table.name === "restaurant_business_day"
         ? previous["id"]

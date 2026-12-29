@@ -151,9 +151,9 @@ describe("an order's edges", () => {
       total: 0,
       comp: 4_000,
     });
-    expect(said(venue, "orders.cancel", { order: a.id, reasonId: "" })).toMatch(
-      /neden/i
-    );
+    expect(
+      said(venue, "orders.cancel", { order: a.id, reasonId: "yok" })
+    ).toMatch(/neden/i);
     // Water is made nowhere: no place is told that the table changed.
     const { order, tickets } = venue.call<OrderAnswer>("orders.merge", {
       from: a.id,
@@ -365,7 +365,7 @@ describe("the money's edges", () => {
     const entry = { amount: 1_000, description: "Manav" };
     expect(
       said(venue, "treasury.entry", { kind: "expense", tender: cash, ...entry })
-    ).toMatch(/önce Kasa hareketleri’nden/);
+    ).toMatch(/hesap eksiye düşer\. Yine de kaydedilsin mi\?/);
     venue.call("treasury.entry", { kind: "cash_in", tender: cash, ...entry });
     venue.call("treasury.entry", {
       kind: "income",

@@ -20,7 +20,9 @@ import type {
 } from "@handijitcom/engine-restaurant";
 
 import { createDeliveryList } from "./delivery-list";
-import { IS_OPEN, RESTAURANT_TABLE } from "./schema";
+import { fileOf } from "./file-name";
+import { moveReferences, referencesTo } from "./merge";
+import { IS_OPEN, RESTAURANT_TABLE, RESTAURANT_TABLES } from "./schema";
 import { TILL_KINDS } from "./services";
 import type { RestaurantWorld } from "./world";
 
@@ -49,7 +51,11 @@ type Closing = {
   readonly counted: number;
   readonly comparisons: readonly Omit<Reported, "expected">[];
   readonly note: string | null;
+  /** The questions about it the user said yes to (a large difference). */
+  readonly accept: readonly string[];
 };
+/** What a closed day keeps: its figures, and how many times its end was taken back before. */
+type Totals = DayFigures & { readonly reopened?: number };
 /** One way of paying, and what a day took by it. */
 type Tendered = Line & { readonly kind: string; readonly tip: number };
 type DaySold = Pick<
@@ -69,6 +75,8 @@ type DayEnd = {
   readonly read: () => OpenDay;
   /** Closes the open day with the count of each till; answers the day. */
   readonly close: (closings: readonly Closing[]) => string;
+  /** Takes the end of the last closed day back: the day is open again, its tills as they were. */
+  readonly reopen: (day: string) => void;
   readonly list: (page: {
     /** A part of the date as it is shown: `22.12.2026`. */
     readonly search: string;
@@ -87,6 +95,16 @@ const NO_DAY = "Kapatılacak gün yok; ilk satışla yeni gün açılır.";
 /** The tills counted at a day's end; what a courier hands over closes empty beside them. */
 const DAY_TILLS = `restaurant_business_day_till w JOIN treasury_session s ON s.id = w.session_id
   JOIN treasury_account a ON a.id = s.account_id WHERE w.business_day_id = d.id AND w.deleted_at IS NULL`;
+
+/** The day closed last. */
+const LAST_CLOSED = `SELECT id FROM restaurant_business_day WHERE status = 'closed' AND deleted_at IS NULL
+  ORDER BY closed_at DESC, id DESC LIMIT 1`;
+
+/** What is written on a day, by its table. */
+const DAY_REFERENCES = referencesTo(
+  RESTAURANT_TABLES,
+  "restaurant_business_day"
+);
 
 const LINE_TOTAL =
   "CASE l.is_comp WHEN 1 THEN 0 ELSE l.amount - l.discount END";
@@ -117,8 +135,10 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
     readonly totals_json: string;
   }>(data, RESTAURANT_TABLE.business_day);
   const counted = createStore<{
+    readonly id: string;
+    readonly version: number;
     readonly business_day_id: string;
-    readonly session_id: string;
+    readonly session_id: SessionId;
   }>(data, RESTAURANT_TABLE.business_day_till);
   const { list: packetList } = createDeliveryList(data, clock.now);
 
@@ -179,6 +199,12 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
               AND d.status IN ('waiting', 'on_the_way') AND d.deleted_at IS NULL)`
       )
       .get() as { count: number; amount: number };
+  const reopenedOf = (day: string): number =>
+    (
+      JSON.parse(
+        (store.get(day) as { totals_json: string }).totals_json
+      ) as Partial<Totals>
+    ).reopened ?? 0;
   const packets = (): number =>
     (["new", "preparing", "on_the_way"] as const)
       .flatMap(
@@ -247,6 +273,12 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
       };
       return `${OUTPUT_NAMES[OUTPUT.dayEnd] as string} ${date.split("-").reverse().join(".")}`;
     },
+    fileName: (day) =>
+      fileOf(
+        OUTPUT.dayEnd,
+        null,
+        (store.get(day) as { business_date: string }).business_date
+      ),
     data: (day, company) => {
       const { session_id, totals_json } = store.get(day) as {
         session_id: SessionId;
@@ -293,7 +325,11 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
         ],
       });
     },
-    frozen: () => true,
+    // A day closed again has a paper of its own: the one before said another count.
+    frozen: (day) => {
+      const times = reopenedOf(day);
+      return times === 0 ? true : String(times);
+    },
   });
 
   return {
@@ -355,7 +391,8 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
         .flatMap((account) => treasury.currentSession(account.id) ?? []);
       treasury.closeSessions([
         ...(counts as readonly Closing[]).map(
-          ({ comparisons, counted, note, sessionId }) => ({
+          ({ accept, comparisons, counted, note, sessionId }) => ({
+            accept,
             sessionId: sessionId as SessionId,
             date,
             counted: counted as Kurus,
@@ -372,14 +409,59 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
       for (const session_id of drawers)
         counted.insert({ business_day_id: id, session_id });
       const { version } = store.get(id) as { version: number };
+      const reopened = reopenedOf(id);
       store.update(id, version, {
         status: "closed",
         closed_at: clock.now(),
         session_id: drawers[0],
-        totals_json: { ...totals } as unknown as JsonValue,
+        totals_json: {
+          ...totals,
+          ...(reopened === 0 ? {} : { reopened }),
+        } as unknown as JsonValue,
       } as never);
       outputs.render({ output: OUTPUT.dayEnd, record: id });
       return id;
+    },
+    reopen: (id) => {
+      const last = db.prepare(LAST_CLOSED).get() as { id: string } | undefined;
+      if (last?.id !== id)
+        throw restaurantError(
+          "WRONG_STATUS",
+          "Yalnız son yapılan gün sonu geri alınabilir."
+        );
+      const { open } = days.state();
+      if (open !== null) {
+        // An order has its number of its day, on the bill in the customer's hand too.
+        const { count } = db
+          .prepare(
+            "SELECT COUNT(*) AS count FROM restaurant_order WHERE business_day_id = ?"
+          )
+          .get(open.id) as { count: number };
+        if (count > 0)
+          throw restaurantError(
+            "WRONG_STATUS",
+            "Bu gün sonundan sonra yeni satış yapıldı; gün sonu artık geri alınamaz. Sayım yanlışsa farkı Kasa hareketleri’nde “Kasaya para koyma” ya da “Kasadan para alma” olarak yazın."
+          );
+      }
+      const { version } = store.get(id) as { version: number };
+      const totals = { reopened: reopenedOf(id) + 1 };
+      const next = open === null ? undefined : store.get(open.id);
+      // One day is open at a time: what was written since goes on with the day opened again.
+      if (next !== undefined) store.remove(next.id, next.version);
+      store.update(id, version, {
+        status: "open",
+        closed_at: null,
+        session_id: null,
+        totals_json: totals as unknown as JsonValue,
+      } as never);
+      if (next !== undefined) moveReferences(data, DAY_REFERENCES, next.id, id);
+      for (const row of counted.list({
+        where: "business_day_id = ?",
+        params: [id],
+      })) {
+        counted.remove(row.id, row.version);
+        treasury.reopenSession(row.session_id);
+      }
     },
     list: ({ limit, offset, search }) => {
       const from = `FROM restaurant_business_day d WHERE d.status = 'closed' AND d.deleted_at IS NULL
@@ -393,7 +475,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
         rows: (
           db
             .prepare(
-              `SELECT d.id AS id, d.business_date AS date, d.closed_at AS closedAt, d.totals_json AS totals,
+              `SELECT d.id AS id, d.id = (${LAST_CLOSED}) AS canReopen, d.business_date AS date, d.closed_at AS closedAt, d.totals_json AS totals,
                   (SELECT SUM(s.expected) FROM ${DAY_TILLS}) AS expected,
                   (SELECT SUM(s.counted) FROM ${DAY_TILLS}) AS counted,
                   (SELECT json_group_array(json_object('name', name, 'difference', difference)) FROM
@@ -403,8 +485,9 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
             )
             .all(search, limit, offset) as (Omit<
             DayEndRow,
-            "orders" | "sales" | "tills"
+            "canReopen" | "orders" | "sales" | "tills"
           > & {
+            canReopen: number;
             totals: string;
             tills: string;
           })[]
@@ -412,6 +495,7 @@ const createDayEnd = (world: Omit<RestaurantWorld, "dayEnd">): DayEnd => {
           const { orders, sales } = JSON.parse(row.totals) as DayFigures;
           return {
             ...omit(row, "totals"),
+            canReopen: row.canReopen === 1,
             tills: JSON.parse(row.tills) as DayEndRow["tills"],
             orders,
             sales,

@@ -9,6 +9,7 @@ import {
   RecordPage,
   useNavigation,
   WriteButton,
+  useShellNavigate,
 } from "@handijitcom/app-kit/react";
 import {
   CAMPAIGN_DAYS,
@@ -177,7 +178,11 @@ const Campaigns = ({ frame }: { readonly frame: Frame }): ReactElement => {
           initial={{ active: false }}
           fields={[...SECTIONS.offer.fields, ...SECTIONS.scope.fields]}
           onClose={() => setAdding(false)}
-          onSaved={({ id }) => navigation.navigate({ view: "campaign", id })}
+          onSaved={({ id }) => {
+            // Closed first: the list stays open in its tab.
+            setAdding(false);
+            navigation.navigate({ view: "campaign", id });
+          }}
         />
       )}
     </>
@@ -339,6 +344,7 @@ const CampaignsPage: FC<{ readonly tab?: CampaignTab }> = ({
 const CampaignPage: FC<{ readonly id: string }> = ({ id }) => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
+  const openAgain = useShellNavigate<Route>();
   const { isBusy, run } = useRun();
   const [dialog, setDialog] = useState<Section | "remove" | null>(null);
   const load = useLoad(async () => {
@@ -522,7 +528,10 @@ const CampaignPage: FC<{ readonly id: string }> = ({ id }) => {
           const gone = await run(
             "pricing.promotion:remove",
             { id, version },
-            { done: "Kampanya silindi.", onUndone: () => undefined }
+            {
+              done: "Kampanya silindi.",
+              onUndone: () => openAgain({ view: "campaign", id }),
+            }
           );
           close();
           if (gone !== undefined) navigation.replace({ view: "campaigns" });

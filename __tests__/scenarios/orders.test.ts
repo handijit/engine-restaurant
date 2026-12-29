@@ -356,10 +356,9 @@ describe("the kitchen", () => {
     // No price is on it.
     expect(slip.value.html).not.toMatch(/400|TL|₺/);
 
-    const cards = venue.call<{ stationId: string; lines: AnyRow[] }[]>(
-      "kitchen.board",
-      { station: kitchen }
-    );
+    const cards = venue.call<
+      { orderId: string; stationId: string; lines: AnyRow[] }[]
+    >("kitchen.board", { station: kitchen });
     expect(cards).toMatchObject([
       { name: "Masa 4", targetMin: 15, lines: [{}, {}] },
     ]);
@@ -370,7 +369,14 @@ describe("the kitchen", () => {
     ).toMatchObject({
       order: { total: 58_000, hasReady: true, isLong: false },
     });
+    /** The lines whose kitchen work is all marked as served. */
+    const brought = (): number =>
+      venue
+        .call<{ lines: AnyRow[] }>("orders.get", { order: cards[0]?.orderId })
+        .lines.filter((line) => line["isBrought"]).length;
+    expect(brought()).toBe(0);
     venue.call("kitchen.mark", { lines, status: "served" });
+    expect(brought()).toBe(2);
     expect(venue.call("kitchen.board", { station: null })).toMatchObject([
       { stationId: bar },
     ]);
@@ -537,8 +543,8 @@ describe("what is taken back, given free or made cheaper", () => {
     expect(total).toBe(136_000 - 10_001);
     expect(lines.reduce((sum, each) => sum + each.discount, 0)).toBe(10_001);
     expect(discount({ amount: 136_001 })).toBe("INVALID");
-    expect(discount({ percent: 1_000, reason: null })).toBe("INVALID");
-    expect(discount({ percent: 1_000 })).toBeUndefined();
+    // Why it is given may be left unsaid.
+    expect(discount({ percent: 1_000, reason: null })).toBeUndefined();
     expect(get(id)).toMatchObject({ discount: 13_600, total: 122_400 });
     const kebaps = line(id, "Kebap").id;
     for (const left of [8_000, 4_000, 0]) {
@@ -596,12 +602,9 @@ describe("what is taken back, given free or made cheaper", () => {
     add(id, ayran);
     send(id);
     add(id, soup);
-    expect(venue.refusal("orders.cancel", { order: id, reasonId: "" })).toBe(
-      "INVALID"
-    );
+    // Nothing here takes materials: nothing is asked, a reason neither.
     const { order, tickets } = venue.call<OrderAnswer>("orders.cancel", {
       order: id,
-      reasonId: venue.reason("cancel"),
     });
     expect(tickets).toHaveLength(2);
     expect(order).toMatchObject({

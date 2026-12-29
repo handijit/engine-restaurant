@@ -28,7 +28,10 @@ const WAYS: Readonly<
     { readonly label: string; readonly route: Route }
   >
 > = {
-  orders: { label: "Göster", route: { view: "cash", tab: "orders" } },
+  orders: {
+    label: "Göster",
+    route: { view: "cash", tab: "orders", status: "open" },
+  },
   deliveries: { label: "Paket servis", route: { view: "delivery" } },
   couriers: {
     label: "Kuryedeki para",
@@ -44,7 +47,7 @@ const DayEndWizard = (): ReactElement => {
   const closed = useRef("");
   const [tips, setTips] = useState(0);
   return (
-    <>
+    <div className="restaurant-stack">
       {tips > 0 && (
         <Alert tone="info" variant="inline">
           {`Dağıtılacak bahşiş ${moneyText(tips)}. Çalışanların parasıdır; aşağıdaki toplama eklenmez.`}
@@ -70,12 +73,11 @@ const DayEndWizard = (): ReactElement => {
           },
           // Asking for the till opens its day.
           open: () => Promise.resolve(),
-          close: async (counts) => {
+          close: async (counts, yes) => {
             const { id } = await call<{ id: string }>(
               "treasury.session.close",
-              {
-                counts,
-              }
+              // A question's yes ("Kasada 4.500 TL eksik …") goes with each till.
+              { counts: counts.map((count) => ({ ...count, ...yes })) }
             );
             closed.current = id;
           },
@@ -84,7 +86,7 @@ const DayEndWizard = (): ReactElement => {
         }}
         onDone={() => navigation.navigate({ view: "cash", tab: "day-end" })}
       />
-    </>
+    </div>
   );
 };
 

@@ -1,7 +1,14 @@
-import { ListCount, useMoreList } from "@handijitcom/app-kit/program-react";
+import {
+  ListCount,
+  useEngine,
+  useLoad,
+  useMoreList,
+} from "@handijitcom/app-kit/program-react";
+import { useTabState } from "@handijitcom/app-kit/react";
 import type { ListPageProps } from "@handijitcom/app-kit/react";
-import { createElement, useState } from "react";
+import { createElement, Fragment } from "react";
 
+import { moneyText } from "./kit";
 import { useSettled } from "./use-settled";
 
 /** What a page of tabs gives the list on its open tab. */
@@ -29,23 +36,42 @@ const useListed = <Row>(
   {
     input = {},
     placeholder,
+    totals,
   }: {
     readonly input?: Readonly<Record<string, unknown>>;
     readonly placeholder: string;
+    /** The channel that says what all the rows of the same question come to. */
+    readonly totals?: string;
   }
 ): Listed<Row> => {
-  const [search, setSearch] = useState("");
+  const { call } = useEngine();
+  const [search, setSearch] = useTabState(channel, "");
   const settled = useSettled(search.trim());
-  const load = useMoreList<Row>(channel, {
-    ...input,
-    ...(settled === "" ? {} : { search: settled }),
-  });
+  const asked = { ...input, ...(settled === "" ? {} : { search: settled }) };
+  const load = useMoreList<Row>(channel, asked);
+  const sum = useLoad(
+    async () =>
+      totals === undefined
+        ? null
+        : (await call<{ readonly sum: number }>(totals, asked)).sum,
+    [totals, JSON.stringify(asked)]
+  );
   return {
     rows: load.data?.rows ?? [],
-    reload: load.reload,
+    reload: () => {
+      load.reload();
+      sum.reload();
+    },
     page: {
       search: { value: search, onChange: setSearch, placeholder },
-      footer: { count: createElement(ListCount, { list: load }) },
+      footer: {
+        count: createElement(
+          Fragment,
+          null,
+          createElement(ListCount, { list: load }),
+          sum.data === null ? "" : ` · Toplam ${moneyText(sum.data)}`
+        ),
+      },
       isLoading: load.isLoading && load.data === null,
       error: load.error,
       onRetry: load.reload,

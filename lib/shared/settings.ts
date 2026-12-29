@@ -1,5 +1,6 @@
 import { VAT_RATE_SETTING } from "@handijitcom/app-kit";
 import type { JsonValue } from "@handijitcom/data";
+import { BANK_ACCOUNTS_SETTING } from "@handijitcom/engine-kit";
 
 import { NO_PRINTERS } from "./devices";
 
@@ -34,6 +35,8 @@ const SETTING = Object.freeze({
 const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   [SETTING.kind]: null,
   [SETTING.installed]: [],
+  // The IBANs an invoice and a statement ask to be paid into.
+  [BANK_ACCOUNTS_SETTING]: [],
   // Yeme içme and alcoholic drinks (program-docs `YASAL.md`).
   [SETTING.vat]: 1000,
   [SETTING.vatAlcohol]: 2000,

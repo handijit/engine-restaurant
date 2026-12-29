@@ -87,11 +87,14 @@ const usualHour = (day: string): string => {
 
 /** Rezervasyon: for whom, when, how many, and on which tables. */
 const BookDialog = ({
+  contact = null,
   day,
   onClose,
   onDone,
   reservation,
 }: {
+  /** The customer a new one is begun from. */
+  readonly contact?: string | null;
   /** The one that is changed; none is a new one. */
   readonly reservation?: ReservationView;
   /** The day a new one starts on. */
@@ -110,7 +113,7 @@ const BookDialog = ({
     []
   );
   const [first] = useState({
-    contactId: reservation?.contactId ?? null,
+    contactId: reservation?.contactId ?? contact,
     date: reservation?.startsAt.slice(0, 10) ?? day,
     time: reservation?.startsAt.slice(11) ?? usualHour(day),
     guests: (reservation?.guests ?? 2) as number | null,

@@ -11,6 +11,7 @@ import {
 } from "@handijitcom/engine-restaurant";
 import type { TicketKind } from "@handijitcom/engine-restaurant";
 
+import { orderFile } from "./file-name";
 import type { KitchenLine, TicketHead } from "./tickets";
 import type { RestaurantWorld } from "./world";
 
@@ -83,6 +84,10 @@ const registerKitchenTicket = ({ db, outputs }: RestaurantWorld): void => {
     title: (id) => {
       const { head, station } = ticketOf(id);
       return `${station} fişi · ${head.name}`;
+    },
+    fileName: (id) => {
+      const { at, head } = ticketOf(id);
+      return orderFile(OUTPUT.kitchenTicket, { ...head, at });
     },
     data: (id) => {
       const { at, head, isAgain, kind, lines, station } = ticketOf(id);

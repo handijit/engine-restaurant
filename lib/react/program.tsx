@@ -23,6 +23,7 @@ import type { FC, ReactElement, ReactNode } from "react";
 
 import { DevicesProvider } from "./devices";
 import { helpOf } from "./help";
+import { barOf, tabIdentity } from "./bar";
 import { createKeyboard, KeyboardContext, MenuKeys, shortcutsOf } from "./keys";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
@@ -136,6 +137,10 @@ const WINDOWS: Readonly<Record<string, Route>> = {
   [KITCHEN_WINDOW.path]: { view: "kitchen" },
 };
 
+/** The screens that are one form from top to bottom: saved, the record takes their place. */
+const isWriteRoute = ({ view }: Route): boolean =>
+  view === "receive" || view === "purchase-order-edit" || view === "day-end";
+
 /** A whole program on the engine: app-kit's frame with the program's menu and screens. */
 const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
   const glyph = program.glyph as ProgramFrameProps<Route>["glyph"];
@@ -167,6 +172,8 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
     () => shortcutsOf(face.menu, keyboard, face.term),
     [face, keyboard]
   );
+  const bar = useMemo(() => barOf(face.menu, face.term), [face]);
+  const tabs = useMemo(() => ({ identity: tabIdentity(face.start) }), [face]);
   const helpScreenOf = useMemo(
     () => createHelpScreenOf([...items, SETTINGS_ITEM]),
     [items]
@@ -209,7 +216,7 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
           />
         );
       case "delivery-new":
-        return <NewPacketPage key={imports} />;
+        return <NewPacketPage key={imports} contact={route.contact} />;
       case "packet":
         return <PacketPage key={route.id} id={route.id} />;
       case "reservations":
@@ -278,6 +285,8 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
         return (
           <CashPage
             key={imports}
+            status={route.status}
+            days={route.days}
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
@@ -335,6 +344,9 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
       items={items}
       settings={SETTINGS_ITEM}
       shortcuts={shortcuts}
+      bar={bar}
+      tabs={tabs}
+      isWriteRoute={isWriteRoute}
       search={
         <ProgramSearch<Route>
           routeOf={routeOf}

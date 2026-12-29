@@ -101,7 +101,7 @@ const PlacesPanel = (): ReactElement => (
         label: "Stok değeri",
         isMoney: true,
         isAlwaysVisible: true,
-        render: ({ value }) => moneyText(value),
+        render: ({ value }) => (value === 0 ? "–" : moneyText(value)),
       },
     ]}
   />

@@ -111,25 +111,38 @@ type OrderLine = {
   readonly listPrice: number;
   /** Before the discount. */
   readonly amount: number;
+  /** What is taken off this line alone, by hand and by a campaign. */
   readonly discount: number;
+  /** Its part of what is taken off the whole order. */
+  readonly orderOff: number;
   /** The campaign on it, empty for none, and its part of the discount. */
   readonly campaign: string;
   readonly campaignAmount: number;
-  /** What is asked for it; 0 when it is given free. */
+  /** What is asked for it, its part of the order's discount off; 0 when it is given free. */
   readonly total: number;
   readonly isComp: boolean;
   readonly taxRate: number;
+  /** All a kitchen made of it is marked as served: "Servis edilmedi" makes it ready again. */
+  readonly isBrought: boolean;
   readonly status: PrepStatus;
 };
 
+/** What is taken off an order as a whole: a share (`Pct2`) or an amount (kuruş). */
+type OrderOff = { readonly rate: number } | { readonly amount: number };
+
 type OrderTotals = {
   readonly gross: number;
+  /** What is taken off its lines, one by one. */
   readonly discount: number;
+  /** What the discount on the whole order comes to. */
+  readonly offAmount: number;
   readonly comp: number;
   readonly total: number;
 };
 
 type OrderView = OrderTotals & {
+  /** The discount on the whole order; null for none. */
+  readonly off: OrderOff | null;
   readonly id: string;
   readonly no: number;
   readonly name: string;
@@ -256,6 +269,8 @@ type OrderDetail = {
   readonly owed: number;
   /** A cancellation or a refund of the open day: it may still be taken back. */
   readonly canTakeBack: boolean;
+  /** What was sent took materials: cancelling it asks whether it was made. */
+  readonly hasTaken: boolean;
   /** How much of each line may be given back. */
   readonly returnable: Readonly<Record<string, number>>;
   readonly refunds: readonly {
@@ -300,12 +315,22 @@ type OrderRowView = {
   readonly closedAt: string | null;
   readonly contactName: string | null;
   readonly waiterName: string | null;
+  /** What was ordered, in one line. */
+  readonly work: string;
   readonly total: number;
+  /** What is taken off the whole of it. */
+  readonly off: OrderOff | null;
+  readonly guests: number | null;
+  readonly note: string;
   /** The ways it was paid. */
   readonly tenders: string;
+  /** What was received of it: what is left on account is not. */
+  readonly received: number;
   /** What is still owed of what was left on account. */
   readonly owed: number;
   readonly isRefund: boolean;
+  /** What is still to be received of it: of an open order, or left on account. */
+  readonly left: number;
 };
 
 /** What one place still makes of one order. */
@@ -420,6 +445,7 @@ export type {
   OrderAnswer,
   OrderDetail,
   OrderLine,
+  OrderOff,
   OrderRowView,
   RemovedProduct,
   OrderTotals,

@@ -140,3 +140,44 @@ it("shows on Bugün how the day goes, what is late and what is left to set up", 
   await click("Hızlı satış");
   await screen.findByRole("heading", { name: "Satış" });
 });
+
+it("takes the last day's end back from its row, and the day is closed anew", async () => {
+  const venue = openVenue();
+  pay(venue, order(venue, 30_000));
+  await openProgram("Kasa", { venue });
+  await tab("Gün sonu");
+  await click("Gün sonu yap");
+  await fill(/Sayılan/, "290,00");
+  await fill(/^Fark nedeni/, "Yanlış sayıldı");
+  await click("Kasayı kapat");
+  await screen.findByText("Eksik 10,00 TL");
+  await click("Geri al: 22.12.2026");
+  const question = await screen.findByRole("dialog", {
+    name: /gün sonu geri alınsın mı/,
+  });
+  fireEvent.click(within(question).getByRole("button", { name: "Geri al" }));
+  await screen.findByText("Gün sonu geri alındı.");
+  await screen.findByText("Henüz kapanmış gün yok.");
+  await screen.findByText(/^Açık gün: 22\.12\.2026\./);
+});
+
+it("asks once more about a count far from the till's sum", async () => {
+  const venue = openVenue();
+  pay(venue, order(venue, 500_000));
+  await openProgram("Kasa", { venue });
+  await tab("Gün sonu");
+  await click("Gün sonu yap");
+  await fill(/Sayılan/, "500,00");
+  await fill(/^Fark nedeni/, "Sayım");
+  await click("Kasayı kapat");
+  await screen.findByText(/Yine de kapatılsın mı/);
+  expect(
+    venue.call<{ rows: DayEndRow[] }>("treasury.session.list", {}).rows
+  ).toEqual([]);
+  await click("Evet, yine de");
+  await waitFor(() =>
+    expect(
+      venue.call<{ rows: DayEndRow[] }>("treasury.session.list", {}).rows
+    ).toMatchObject([{ tills: [{ difference: -450_000 }] }])
+  );
+});

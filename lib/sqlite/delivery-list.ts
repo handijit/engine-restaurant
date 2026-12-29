@@ -3,6 +3,8 @@ import type { DataContext, SqlValue } from "@handijitcom/data/sqlite";
 import { omit } from "@handijitcom/engine-restaurant";
 import type { DeliveryView } from "@handijitcom/engine-restaurant";
 
+import { createWork } from "./work";
+
 /** The tabs of Paket servis. */
 const DELIVERY_TABS = [
   "new",
@@ -79,7 +81,10 @@ const ROWS = `(SELECT d.id AS id, o.id AS orderId, o.no AS no, o.kind = 'pickup'
   LEFT JOIN employee_staff e ON e.id = d.courier_id
   WHERE d.deleted_at IS NULL AND o.deleted_at IS NULL)`;
 
-type Raw = Omit<DeliveryView, "due" | "hasUnsent" | "isLate" | "isPickup"> & {
+type Raw = Omit<
+  DeliveryView,
+  "due" | "hasUnsent" | "isLate" | "isPickup" | "work"
+> & {
   readonly day: string;
   readonly search: string;
   readonly step: string;
@@ -93,8 +98,9 @@ const createDeliveryList = (
   { db }: Pick<DataContext, "db">,
   now: () => string
 ): DeliveryList => {
-  const viewOf = (row: Raw): DeliveryView => ({
+  const viewOf = (row: Raw, work: string): DeliveryView => ({
     ...omit(row, "day", "paid", "search", "step"),
+    work,
     isPickup: row.isPickup === 1,
     hasUnsent: row.hasUnsent === 1,
     due: row.total - row.paid,
@@ -118,20 +124,23 @@ const createDeliveryList = (
       }
       const filter = `FROM ${ROWS} WHERE ${where.join(" AND ")}`;
       const isDone = tab === "all" || tab === "delivered";
+      const rows = db
+        .prepare(
+          `SELECT * ${filter} ORDER BY openedAt ${isDone ? "DESC" : "ASC"}, no ${isDone ? "DESC" : "ASC"}
+            LIMIT ? OFFSET ?`
+        )
+        .all(...params, limit, offset) as Raw[];
+      const work = createWork(
+        { db },
+        "order"
+      )(rows.map(({ orderId }) => orderId));
       return {
         total: (
           db.prepare(`SELECT COUNT(*) AS total ${filter}`).get(...params) as {
             total: number;
           }
         ).total,
-        rows: (
-          db
-            .prepare(
-              `SELECT * ${filter} ORDER BY openedAt ${isDone ? "DESC" : "ASC"}, no ${isDone ? "DESC" : "ASC"}
-                LIMIT ? OFFSET ?`
-            )
-            .all(...params, limit, offset) as Raw[]
-        ).map(viewOf),
+        rows: rows.map((row) => viewOf(row, work(row.orderId))),
       };
     },
     counts: () =>

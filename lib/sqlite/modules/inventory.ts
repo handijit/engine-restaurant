@@ -40,13 +40,14 @@ import { z } from "zod";
 
 import { COUNT_SOURCE } from "../counts";
 import { GOODS_SOURCE } from "../goods";
-import { day, id, nothing, written } from "../input";
+import { accept, day, id, nothing, written } from "../input";
 import { distinct } from "../names";
 import { BACK_SOURCE, DISH_SOURCE } from "../recipes";
 import { RESTAURANT_TABLE } from "../schema";
 import { lessOnTheWay } from "../purchase-orders";
 import { needBought, worthOf } from "../stockroom";
 import type { Material } from "../stockroom";
+import { createWork } from "../work";
 import type { RestaurantWorld } from "../world";
 
 /** What is written on the stock by hand. */
@@ -498,7 +499,7 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
     operations,
     purchases,
     recipes,
-    services: { stock },
+    services: { answered, stock },
     stockroom,
   } = world;
   const placeName = (warehouse: string): string =>
@@ -804,10 +805,11 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
             )
             .min(1, "En az bir malzeme ekleyin.")
             .max(300),
+          accept,
         }),
         write: true,
-        run: ({ date = clock.today(), ...received }) => ({
-          id: goods.receive({ ...received, date }),
+        run: ({ accept: yes, date = clock.today(), ...received }) => ({
+          id: answered(yes, () => goods.receive({ ...received, date })),
         }),
       }),
       "inventory.goods": operation({
@@ -831,24 +833,24 @@ const inventoryModule = (world: RestaurantWorld): OperationTable => {
             ...(supplier === undefined ? [] : [supplier]),
             ...(material === undefined ? [] : [material]),
           ];
+          const rows = db
+            .prepare(
+              `SELECT g.id AS id, g.kind AS kind, c.name AS supplier, g.doc_no AS docNo, g.date AS date,
+                g.total AS total, g.reversed_at IS NOT NULL AS isReversed
+                ${from} ORDER BY g.date DESC, g.created_at DESC, g.id LIMIT ? OFFSET ?`
+            )
+            .all(...params, limit, offset) as (Omit<
+            GoodsRowView,
+            "isReversed" | "work"
+          > & { isReversed: number })[];
+          const work = createWork({ db }, "goods")(rows.map((row) => row.id));
           return {
             ...(db
               .prepare(`SELECT COUNT(*) AS total ${from}`)
               .get(...params) as { total: number }),
-            rows: (
-              db
-                .prepare(
-                  `SELECT g.id AS id, g.kind AS kind, c.name AS supplier, g.doc_no AS docNo, g.date AS date,
-                    g.total AS total, g.reversed_at IS NOT NULL AS isReversed,
-                    (SELECT COUNT(*) FROM restaurant_goods_line l WHERE l.goods_id = g.id) AS lines
-                    ${from} ORDER BY g.date DESC, g.created_at DESC, g.id LIMIT ? OFFSET ?`
-                )
-                .all(...params, limit, offset) as (Omit<
-                GoodsRowView,
-                "isReversed"
-              > & { isReversed: number })[]
-            ).map((row): GoodsRowView => ({
+            rows: rows.map((row): GoodsRowView => ({
               ...row,
+              work: work(row.id),
               isReversed: row.isReversed === 1,
             })),
           };

@@ -1,4 +1,5 @@
-import type { Kurus } from "@handijitcom/decimal";
+import { discountName } from "@handijitcom/app-kit";
+import type { Discount } from "@handijitcom/app-kit";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
 import {
   commercialDocumentLiveData,
@@ -7,13 +8,10 @@ import {
 } from "@handijitcom/domain-commercial-document";
 import type { CommercialDocument } from "@handijitcom/domain-commercial-document";
 import {
-  ACCOUNT_LINE_PARTIAL,
-  accountLine,
   accountStatementData,
   accountStatementFile,
   accountStatementTemplate,
 } from "@handijitcom/domain-party";
-import type { AccountLine } from "@handijitcom/domain-party";
 import {
   receiptLiveData,
   receiptPrintData,
@@ -27,8 +25,10 @@ import {
   ROLL_PAPERS,
 } from "@handijitcom/engine-restaurant";
 import type { OrderView } from "@handijitcom/engine-restaurant";
+import { formatPhone } from "@handijitcom/tr";
 
 import type { Accounts } from "./account";
+import { fileOf, orderFile } from "./file-name";
 import type { RestaurantWorld } from "./world";
 
 /** What the law wants on a bill (YASAL.md). */
@@ -45,6 +45,7 @@ const LINES = `<table class="hd-table">
 {{#if hasOff}}<tr><td>Ara toplam</td><td>{{gross | money}}</td></tr>{{/if}}
 {{#if discount}}<tr><td>İndirim</td><td>-{{discount | money}}</td></tr>{{/if}}
 {{#if comp}}<tr><td>İkram</td><td>-{{comp | money}}</td></tr>{{/if}}
+{{#if off}}<tr><td>{{offName}}</td><td>-{{off | money}}</td></tr>{{/if}}
 <tr><td><strong>Toplam (KDV dahil)</strong></td><td><strong>{{total | money}}</strong></td></tr>
 `;
 
@@ -73,9 +74,14 @@ ${LINES}</table>
 {{#if change}}<tr><td>Alınan para</td><td class="num">{{handed | money}}</td></tr>
 <tr><td>Para üstü</td><td class="num">{{change | money}}</td></tr>{{/if}}
 </tbody></table>{{/if}}
-${ACCOUNT_LINE_PARTIAL}
 <p class="hd-note hd-center">${NO_RECEIPT}</p>
 {{> footer}}`;
+
+/** What of an invoice was paid as it was issued, and what is left of it. */
+const INVOICE_REST = `{{#if rest}}<table class="hd-totals">
+{{#if rest.paid}}<tr><td>Ödenen</td><td>{{rest.paid | money}}</td></tr>{{/if}}
+<tr><td><strong>Kalan</strong></td><td><strong>{{rest.left | money}}</strong></td></tr>
+</table>{{/if}}`;
 
 const onRolls = (
   output: string,
@@ -124,22 +130,26 @@ const linesData = (order: OrderView): Readonly<Record<string, unknown>> => {
     gross: sign * order.gross,
     discount: sign * order.discount,
     comp: sign * order.comp,
-    hasOff: order.discount !== 0 || order.comp !== 0,
+    off: sign * order.offAmount,
+    offName: discountName(order.off as Discount | null),
+    hasOff: order.discount !== 0 || order.comp !== 0 || order.offAmount !== 0,
     total: sign * order.total,
   };
 };
 
 /** The papers of money: the bill, the payment slip, the receipt, the invoice and the account. */
 const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
-  const { clock, data, orders, outputs, papers, payments, program, services } =
-    world;
+  const { clock, orders, outputs, papers, payments, program, services } = world;
   const { documents, party, treasury } = services;
-  const { db } = data;
 
   outputs.register({
     code: OUTPUT.bill,
     layouts: onRolls(OUTPUT.bill, BILL_SOURCE),
     title: (id) => `Hesap dökümü · ${papers.read(id).said["name"] as string}`,
+    fileName: (_id, _params, { at, name, no }) =>
+      orderFile(OUTPUT.bill, { at, name, no } as Parameters<
+        typeof orderFile
+      >[1]),
     data: (id, company) => {
       const { said, seq } = papers.read(id);
       return {
@@ -152,21 +162,23 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
     frozen: () => true,
   });
 
-  /**
-   * A paper's account line ("Önceki borcunuz + Bu belge − Ödenen = Toplam borcunuz"): the ledger
-   * holds only what was left of it, the paper says the whole.
-   */
-  const lineOf = (account: string, whole: number, left: number): AccountLine =>
-    accountLine(
-      { currency: "TRY", closing: accounts.state(account).balance },
-      { document: whole as Kurus, paidNow: (whole - left) as Kurus }
-    );
   outputs.register({
     code: OUTPUT.paymentSlip,
     layouts: onRolls(OUTPUT.paymentSlip, SLIP_SOURCE),
     title: (id) => {
       const { name, refundOf } = orders.view(id);
       return `${refundOf === null ? "Ödeme dökümü" : "İade dökümü"} · ${name}`;
+    },
+    fileName: (id) => {
+      const { closedAt, name, no, openedAt, refundOf } = orders.view(id);
+      return {
+        ...orderFile(OUTPUT.paymentSlip, {
+          at: closedAt ?? openedAt,
+          name,
+          no,
+        }),
+        ...(refundOf === null ? {} : { document: "İade dökümü" }),
+      };
     },
     data: (id, company) => {
       const order = orders.view(id);
@@ -176,11 +188,6 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
         .filter(({ isReversal, isReversed }) => !isReversal && !isReversed);
       const original =
         order.refundOf === null ? null : orders.view(order.refundOf);
-      const { account } = db
-        .prepare(
-          "SELECT MAX(account_id) AS account FROM restaurant_payment WHERE order_id = ?"
-        )
-        .get(id) as { account: string | null };
       return {
         company,
         label: isRefund ? "İade dökümü" : program.term("order"),
@@ -207,10 +214,6 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
             sum + Math.max(0, given - amount - tip),
           0
         ),
-        account:
-          account === null || isRefund
-            ? null
-            : lineOf(account, order.total, payments.owed(id)),
       };
     },
     frozen: (id) => orders.view(id).closedAt !== null,
@@ -235,8 +238,23 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
       const { kind, number } = receiptOf(movement);
       return `${kind === "payment" ? "Tediye makbuzu" : (OUTPUT_NAMES[OUTPUT.receipt] as string)} ${number}`;
     },
-    data: (movement, company) =>
-      receiptPrintData(receiptOf(movement), { company }),
+    fileName: (movement) => {
+      const { kind, number, partyName } = receiptOf(movement);
+      return {
+        ...fileOf(OUTPUT.receipt, partyName, number),
+        ...(kind === "payment" ? { document: "Tediye makbuzu" } : {}),
+      };
+    },
+    data: (movement, company) => {
+      // Only money taken from or paid to somebody has a receipt.
+      const { partyAccountId } = treasury.getMovement(movement as never);
+      const contact = party.accounts.get(partyAccountId as never)?.contactId;
+      const phone = party.contacts.get(contact as never)?.phoneE164;
+      return receiptPrintData(receiptOf(movement), {
+        company,
+        partyPhone: phone ? formatPhone(phone) : null,
+      });
+    },
     frozen: () => true,
     live: (movement) => receiptLiveData(receiptOf(movement)),
   });
@@ -247,7 +265,7 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
     code: OUTPUT.invoice,
     layouts: {
       A4: commercialDocumentTemplates(undefined, {
-        beforeFooter: ACCOUNT_LINE_PARTIAL,
+        beforeFooter: INVOICE_REST,
       }).invoice,
     },
     title: (id) => {
@@ -256,23 +274,36 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
         .filter(Boolean)
         .join(" ");
     },
+    fileName: (id) => {
+      const { number, party: buyer, type } = documentOf(id);
+      return {
+        ...fileOf(OUTPUT.invoice, buyer?.name, number ?? "taslak"),
+        ...(type === "sales_invoice" ? {} : { document: "İade faturası" }),
+      };
+    },
     data: (id, company) => {
       const document = documentOf(id);
       const { payable } = document.totals;
-      // Written to somebody else than the order's customer, it says nothing of an account.
-      const { contactId } = orders.view(document.origin?.id as string);
+      // Written to somebody else than the order's customer, it says nothing of a payment.
+      const { contactId, date, name } = orders.view(
+        document.origin?.id as string
+      );
       const isOfCustomer =
         contactId !== null &&
         payments.accountOf(contactId) === document.accountId;
+      const left = Math.min(
+        payments.owed(document.origin?.id as string),
+        payable
+      );
       return {
-        ...commercialDocumentPrintData(document, { company }),
-        account:
-          document.type === "sales_invoice" && isOfCustomer
-            ? lineOf(
-                document.accountId as string,
-                payable,
-                Math.min(payments.owed(document.origin?.id as string), payable)
-              )
+        ...commercialDocumentPrintData(document, {
+          company,
+          purpose: `${name} · ${date.split("-").reverse().join(".")}`,
+        }),
+        // Of this sale alone: what the customer owes besides stands only in their statement.
+        rest:
+          document.type === "sales_invoice" && isOfCustomer && left > 0
+            ? { paid: payable - left, left }
             : null,
       };
     },
@@ -292,20 +323,38 @@ const registerOutputs = (world: RestaurantWorld, accounts: Accounts): void => {
         ...(typeof from === "string" ? { from } : {}),
         ...(typeof to === "string" ? { to } : {}),
       }),
-      customer: { name: card.name, phone: card.phoneE164 },
+      customer: {
+        name: card.name,
+        phone: card.phoneE164,
+        taxNumber: card.taxNumber,
+        address: [card.address, card.district, card.city]
+          .filter(Boolean)
+          .join(", "),
+      },
       today: clock.today(),
+      isSupplier: card.kind === "supplier",
     };
   };
   outputs.register({
     code: OUTPUT.accountStatement,
     layouts: { A4: accountStatementTemplate() },
+    fileName: (contact, { from, to }) =>
+      fileOf(
+        OUTPUT.accountStatement,
+        party.contacts.get(contact as never)?.name,
+        [from, to ?? clock.today()]
+          .filter((day) => typeof day === "string")
+          .join(" ")
+      ),
     data: (contact, company, params) => ({
       company,
       document: { title: OUTPUT_NAMES[OUTPUT.accountStatement] },
       ...accountStatementData(statementOf(contact, params)),
     }),
-    excel: (contact, params) =>
-      accountStatementFile(statementOf(contact, params)),
+    // Without the name the package gives: the file is called what the PDF is.
+    excel: (contact, params) => ({
+      tables: accountStatementFile(statementOf(contact, params)).tables,
+    }),
   });
 };
 

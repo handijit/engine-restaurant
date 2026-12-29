@@ -15,7 +15,7 @@ import { DUTIES, EMPLOYEE, TIP_RULES } from "@handijitcom/engine-restaurant";
 import type { TipRule, TipState } from "@handijitcom/engine-restaurant";
 import { z } from "zod";
 
-import { id, kurus, nothing, written } from "../input";
+import { accept, id, kurus, nothing, written } from "../input";
 import type { RestaurantWorld } from "../world";
 
 const STAFF_TABLE = EMPLOYEE_MODULE.tables.find(
@@ -83,7 +83,14 @@ const employeeRecord = ({
 
 /** `staff`: who works here and what they do. */
 const staffModule = (world: RestaurantWorld): OperationTable => {
-  const { bridge, data, days, operations, tips } = world;
+  const {
+    bridge,
+    data,
+    days,
+    operations,
+    services: { answered },
+    tips,
+  } = world;
   return {
     ...bridge(EMPLOYEE, employeeRecord(world)),
     ...operationTable(operations, "staff", {
@@ -131,10 +138,11 @@ const staffModule = (world: RestaurantWorld): OperationTable => {
             )
             .min(1, "En az bir çalışan seçin.")
             .max(200),
+          accept,
         }),
         write: true,
-        run: ({ amount, people, rule }) => ({
-          shares: tips.distribute(rule, amount, people),
+        run: ({ accept: yes, amount, people, rule }) => ({
+          shares: answered(yes, () => tips.distribute(rule, amount, people)),
         }),
       }),
       "staff.tips.takeBack": operation({

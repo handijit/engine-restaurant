@@ -148,7 +148,17 @@ test.each(["restaurant", "fast_food"])(
     const ended = ENDS.filter(
       ([list, channel, key]) =>
         every(list).filter(({ id }) =>
-          isAnswered([channel, { [key]: id, reason: REASON, reasonId }])
+          isAnswered([
+            channel,
+            {
+              [key]: id,
+              reason: REASON,
+              reasonId,
+              // What was made and what was paid are asked for only when there is any.
+              isPrepared: true,
+              money: "returned",
+            },
+          ])
         ).length > 0
     ).map(([, channel]) => channel);
     expect(ended).toEqual(ENDS.map(([, channel]) => channel));

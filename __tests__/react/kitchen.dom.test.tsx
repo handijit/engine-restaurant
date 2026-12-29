@@ -122,16 +122,43 @@ it("is the same screen in that window, without the menu", async () => {
   await screen.findByRole("button", { name: "Servis edildi: Pide" });
 });
 
+it("keeps the last dish marked alone in sight, so no message lies over the next button", async () => {
+  const venue = openVenue();
+  const station = venue.rows("kitchen.station")[0]?.id;
+  const add = (name: string, order: string | null): string =>
+    venue.call<{ order: { id: string } }>("orders.line.add", {
+      order,
+      line: { product: venue.product(name, 15_000, { station }).id },
+    }).order.id;
+  const order = add("Pide", null);
+  add("Lahmacun", order);
+  venue.call("orders.send", { order });
+  await openProgram("Mutfak ekranı", { venue, path: "/mutfak" });
+  await click("Hazır: Pide");
+  await screen.findByText("Hazır: Pide.");
+  await click("Hazır: Lahmacun");
+  await screen.findByText("Hazır: Lahmacun.");
+  expect(screen.queryByText("Hazır: Pide.")).toBeNull();
+  await click("Geri al");
+  await screen.findByRole("button", { name: "Hazır: Lahmacun" });
+  // One marked before the last is put right on its own row.
+  await click("Hazır değil: Pide");
+  await screen.findByRole("button", { name: "Hazır: Pide" });
+  expect(
+    screen.queryByRole("button", { name: "Hazır değil: Pide" })
+  ).toBeNull();
+});
+
 it("shows at the till at once what the kitchen's window marked ready", async () => {
   const venue = openVenue();
   venue.table("Masa 1");
   const station = venue.rows("kitchen.station")[0];
   venue.product("Pide", 15_000, { station: station?.id });
-  let tell = (): void => undefined;
+  const told: (() => void)[] = [];
   await openProgram("Masalar", {
     venue,
     heard: (given) => {
-      tell = given;
+      told.push(given);
     },
   });
   await click(/^Masa 1/);
@@ -144,6 +171,8 @@ it("shows at the till at once what the kitchen's window marked ready", async () 
       .map(({ id }) => id),
     status: "ready",
   });
-  act(tell);
+  act(() => {
+    for (const tell of told) tell();
+  });
   await screen.findByText("Hazır");
 });

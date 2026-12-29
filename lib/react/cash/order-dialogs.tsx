@@ -1,4 +1,5 @@
 import { useEngine } from "@handijitcom/app-kit/program-react";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import { ONE } from "@handijitcom/engine-restaurant";
 import type { OrderDetail, PaymentView } from "@handijitcom/engine-restaurant";
 import { Field, FormGridItem, Input, Text, toast } from "@handijitcom/ui";
@@ -25,6 +26,7 @@ const RefundDialog = ({
   readonly onRefunded: (id: string) => void;
 }): ReactElement => {
   const { call } = useEngine();
+  const ask = useAccept();
   const openDrawer = useDrawer();
   const { read, tenders } = useTenders();
   const ways = tenders.filter(({ kind }) => kind !== "credit");
@@ -57,12 +59,15 @@ const RefundDialog = ({
       missing={back.length === 0 ? "İade edilecek ürünü seçin." : undefined}
       onClose={onClose}
       onSubmit={async () => {
-        const { id } = await call<{ id: string }>("billing.refund", {
+        const input = {
           order: order.id,
           lines: back.map(({ line, qty }) => ({ line: line.id, qty })),
           tender: way?.id ?? "",
           reason: reasonOf(given),
-        });
+        };
+        const { id } = await ask(input, (yes) =>
+          call<{ id: string }>("billing.refund", { ...input, ...yes })
+        );
         toast.success(`${moneyText(amount)} iade edildi.`);
         onRefunded(id);
         if (inMoney > 0 && way?.opensDrawer === true) await openDrawer();

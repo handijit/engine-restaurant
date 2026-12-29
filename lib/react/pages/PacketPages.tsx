@@ -2,6 +2,7 @@ import { formatDay } from "@handijitcom/app-kit";
 import { useEngine, useLoad } from "@handijitcom/app-kit/program-react";
 import {
   ContentCard,
+  LeaveQuestion,
   Page,
   PatternState,
   useNavigation,
@@ -56,7 +57,8 @@ const PacketRegister = ({
 }): ReactElement => {
   const navigation = useNavigation<Route>();
   const { order, reload } = work;
-  const back = (): void => navigation.navigate({ view: "delivery" });
+  // Nothing is left to do on it: its tab goes with it.
+  const back = (): void => navigation.replace({ view: "delivery" });
   return (
     <Register
       grid={grid}
@@ -123,13 +125,17 @@ const FIRST = {
 
 const NewRegister = ({
   channels,
+  contact = null,
   grid,
 }: {
+  /** The customer it was begun from. */
+  readonly contact?: string | null | undefined;
   readonly grid: SalesGrid;
   /** Where orders came from before. */
   readonly channels: readonly string[];
 }): ReactElement => {
-  const [form, setForm] = useState(FIRST);
+  const [first] = useState({ ...FIRST, contactId: contact });
+  const [form, setForm] = useState(first);
   const { channel, contactId, externalRef, isPickup, note } = form;
   const change = (values: Partial<typeof FIRST>): void =>
     setForm({ ...form, ...values });
@@ -148,6 +154,8 @@ const NewRegister = ({
       work={work}
       opening={
         <div className="restaurant-destination">
+          {/* Until the first dish opens the order, what is typed is nowhere else. */}
+          <LeaveQuestion isDirty={work.order === null && form !== first} />
           <Text>Bilgileri yazın, sonra soldan ürünleri seçin.</Text>
           <FormGrid>
             <FormGridItem span={12}>
@@ -238,7 +246,9 @@ const NewRegister = ({
 };
 
 /** Yeni paket sipariş: whom and where beside the products; the first dish opens the order. */
-const NewPacketPage: FC = () => {
+const NewPacketPage: FC<{ readonly contact?: string | undefined }> = ({
+  contact,
+}) => {
   const { call } = useEngine();
   const load = useLoad(async () => {
     const [grid, channels] = await Promise.all([
@@ -254,7 +264,7 @@ const NewPacketPage: FC = () => {
         error={load.error}
         onRetry={load.reload}
       >
-        {load.data !== null && <NewRegister {...load.data} />}
+        {load.data !== null && <NewRegister contact={contact} {...load.data} />}
       </PatternState>
     </Page>
   );
@@ -272,7 +282,7 @@ const OpenRegister = ({
   const isGone = work.order === null;
   // Cancelled, or paid at the door: there is nothing left to take here.
   useEffect(() => {
-    if (isGone) navigation.navigate({ view: "delivery" });
+    if (isGone) navigation.replace({ view: "delivery" });
   }, [isGone, navigation]);
   return <PacketRegister grid={grid} work={work} />;
 };
@@ -303,7 +313,7 @@ const PaidPacket = ({
       <PacketBar
         order={order.id}
         seen={seenOf(order)}
-        onArrived={() => navigation.navigate({ view: "delivery" })}
+        onArrived={() => navigation.replace({ view: "delivery" })}
         onSlip={() => printSlip(order.id)}
         onChanged={onChanged}
       />

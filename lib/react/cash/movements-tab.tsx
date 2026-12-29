@@ -1,10 +1,17 @@
-import { formatDateTime } from "@handijitcom/app-kit";
+import type { Period } from "@handijitcom/app-kit";
+import { EVERY_DAY, formatDateTime } from "@handijitcom/app-kit";
 import {
   ReasonDialog,
   useEngine,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import { ListPage, WriteButton } from "@handijitcom/app-kit/react";
+import {
+  ListPage,
+  PeriodPicker,
+  useTabState,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import { CASH_ENTRIES, OUTPUT, SETTING } from "@handijitcom/engine-restaurant";
 import type {
   CashEntryKind,
@@ -28,7 +35,7 @@ import { useState } from "react";
 
 import { ActionDialog } from "../action-dialog";
 import { useDrawer, usePrintPaper } from "../devices";
-import { moneyText } from "../kit";
+import { daysOf, moneyText, TabNote } from "../kit";
 import { PersonField } from "../parts/picker";
 import { NO_REASON, ReasonFields, reasonOf } from "../parts/reason-fields";
 import { TenderField, useTenders } from "../parts/tender";
@@ -46,6 +53,7 @@ const EntryDialog = ({
 }): ReactElement => {
   const { call } = useEngine();
   const printPaper = usePrintPaper();
+  const ask = useAccept();
   const { read, tenders } = useTenders();
   const [kind, setKind] = useState<CashEntryKind>("expense");
   const [tender, setTender] = useState<string | null>(null);
@@ -67,16 +75,19 @@ const EntryDialog = ({
       missing={amount === null ? "Tutarı yazın." : undefined}
       onClose={onClose}
       onSubmit={async () => {
-        const { id, isReceipt } = await call<{
-          id: string;
-          isReceipt: boolean;
-        }>("treasury.entry", {
+        const input = {
           kind,
           tender: chosen?.id ?? "",
           amount,
           description,
           contact: kind === "supplier" ? contact : null,
-        });
+        };
+        const { id, isReceipt } = await ask(input, (yes) =>
+          call<{ id: string; isReceipt: boolean }>("treasury.entry", {
+            ...input,
+            ...yes,
+          })
+        );
         toast.success(
           "Kasa hareketi yazıldı.",
           isReceipt
@@ -221,7 +232,12 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
   const [dialog, setDialog] = useState<
     "entry" | "drawer" | CashMovement | null
   >(null);
+  const [period, setPeriod] = useTabState<Period | undefined>(
+    "movements-period",
+    undefined
+  );
   const list = useListed<CashMovement>("treasury.movements", {
+    input: daysOf(period),
     placeholder: "Açıklama, ad ya da makbuz no ara",
   });
   const state = useLoad(() => call<CashState>("treasury.state"), []);
@@ -249,18 +265,25 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
       <ListPage
         {...frame}
         {...list.page}
-        {...(state.data === null ? {} : { subtitle: stateText(state.data) })}
         primaryAction={add}
+        isFiltered={list.page.isFiltered === true || period !== undefined}
+        onClearFilter={() => {
+          list.page.onClearFilter?.();
+          setPeriod(undefined);
+        }}
         actions={
-          hasDrawer ? (
-            <WriteButton
-              type="button"
-              variant={UIVariant.SECONDARY}
-              onClick={() => setDialog("drawer")}
-            >
-              Çekmeceyi aç
-            </WriteButton>
-          ) : null
+          <div className="restaurant-actions">
+            {hasDrawer && (
+              <WriteButton
+                type="button"
+                variant={UIVariant.SECONDARY}
+                onClick={() => setDialog("drawer")}
+              >
+                Çekmeceyi aç
+              </WriteButton>
+            )}
+            <PeriodPicker value={period ?? EVERY_DAY} onChange={setPeriod} />
+          </div>
         }
         empty={{
           title: "Henüz kasa hareketi yok.",
@@ -269,6 +292,7 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
           action: add,
         }}
       >
+        {state.data !== null && <TabNote>{stateText(state.data)}</TabNote>}
         <DataTable<CashMovement>
           label="Kasa hareketleri"
           rows={[...list.rows]}

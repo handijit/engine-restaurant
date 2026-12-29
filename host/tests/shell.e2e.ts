@@ -13,6 +13,7 @@ import {
   field,
   menu,
   openRow,
+  openTab,
   openTable,
   order,
   said,
@@ -169,23 +170,27 @@ test("the program is read-only while its license is not valid", async () => {
   await app.close();
 });
 
-test("what is typed on a page is not dropped without a question", async () => {
+test("what is typed on a page waits in its tab, and closing the tab asks", async () => {
   const { app, page } = await launchHost();
   await passFirstStart(page, { company: "Demir Lokantası", isSample: true });
-  const stay = page
-    .getByRole("alertdialog")
-    .or(page.getByRole("dialog"))
-    .getByRole("button", { name: "Vazgeç" });
   await menu(page, "Stok");
   await tab(page, /^Mal kabul/);
   await button(page, "Yeni mal kabul").click();
   await field(page, /^Belge no/).fill("B-7");
+  // Another page opens beside it and asks nothing.
   await menu(page, "Kasa");
-  await stay.click();
-  await expect(field(page, /^Belge no/)).toHaveValue("B-7");
-  await menu(page, "Kasa");
-  await button(page, "Kaydetmeden devam et").click();
   await at(page, "Kasa");
+  await closed(page);
+  await openTab(page, "Yeni mal kabul").click();
+  await expect(field(page, /^Belge no/)).toHaveValue("B-7");
+  const close = openTab(page, "Yeni mal kabul sekmesini kapat");
+  await close.click();
+  await button(dialog(page), "Ekranda kal").click();
+  await expect(field(page, /^Belge no/)).toHaveValue("B-7");
+  await close.click();
+  await button(dialog(page), /^Sil ve/).click();
+  await closed(page);
+  await expect(close).toHaveCount(0);
 
   // An order is written as it is pressed: leaving it asks nothing.
   await openTable(page, "Masa 1");
@@ -205,18 +210,21 @@ test("what is typed on a page is not dropped without a question", async () => {
   await app.close();
 });
 
-test("a changed Ayarlar asks once when it is left by the menu, and is then as it was", async () => {
+test("a changed Ayarlar waits in its tab, asks once when closed, and is then as it was", async () => {
   const { app, page } = await launchHost();
   await passFirstStart(page, { company: "Demir Lokantası", isSample: true });
-  const question = page.getByRole("dialog");
   const name = page.getByRole("textbox", { name: /Firma adı/ });
   await settings(page, "Firma");
   await name.fill("Yeni ad");
   await menu(page, "Kasa");
-  await expect(question).toHaveCount(1);
-  await button(page, "Kaydetmeden devam et").click();
-  await closed(page);
   await at(page, "Kasa");
+  await closed(page);
+  await menu(page, "Ayarlar");
+  await expect(name).toHaveValue("Yeni ad");
+  await openTab(page, "Ayarlar sekmesini kapat").click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await button(dialog(page), /^Sil ve/).click();
+  await closed(page);
   // What was not saved is gone, so nothing is asked again.
   await menu(page, "Ayarlar");
   await expect(name).toHaveValue("Demir Lokantası");

@@ -36,10 +36,11 @@ type Note = {
   readonly group: string | null;
 };
 
-/** What is asked with a reason: of a line, or of the whole order. */
-type Exception =
-  | { readonly act: "void" | "comp" | "price"; readonly line: OrderLine }
-  | { readonly act: "discount"; readonly line: OrderLine | null };
+/** What is asked of a line with a reason. */
+type Exception = {
+  readonly act: "comp" | "discount" | "price" | "void";
+  readonly line: OrderLine;
+};
 
 const ACTS: Readonly<
   Record<
@@ -91,17 +92,17 @@ const ExceptionDialog = ({
   readonly onClose: () => void;
 }): ReactElement => {
   const { done, reason: kind, submit, title } = ACTS[act];
-  const left = Math.floor((line?.qty ?? 0) / ONE);
+  const left = Math.floor(line.qty / ONE);
   const [given, setGiven] = useState(NO_REASON);
   const [count, setCount] = useState(1);
   const [isPercent, setPercent] = useState(true);
   const [value, setValue] = useState<number | null>(
-    act === "price" ? (line?.unitPrice ?? null) : null
+    act === "price" ? line.unitPrice : null
   );
   const asksCount = (act === "void" || act === "comp") && left > 1;
   const why = reasonOf(given);
   const part = {
-    line: line?.id,
+    line: line.id,
     ...(asksCount ? { qty: count * ONE } : {}),
   };
   const send = (): Promise<unknown> => {
@@ -122,7 +123,7 @@ const ExceptionDialog = ({
           "orders.discount",
           {
             order: order.id,
-            lines: line === null ? null : [line.id],
+            lines: [line.id],
             ...(isPercent ? { percent: value ?? 0 } : { amount: value ?? 0 }),
             reason: why,
           },
@@ -133,11 +134,7 @@ const ExceptionDialog = ({
   return (
     <ActionDialog
       title={title}
-      description={
-        line === null
-          ? `${order.name}, ${moneyText(order.total)}`
-          : `${line.name}, ${moneyText(line.total)}`
-      }
+      description={`${line.name}, ${moneyText(line.total + line.orderOff)}`}
       submitLabel={submit}
       isDirty={given !== NO_REASON}
       fields={["reasonId", "amount", "qty"]}
@@ -232,6 +229,7 @@ const ExceptionDialog = ({
           )}
           <ReasonFields
             kind={kind}
+            isRequired={act !== "discount"}
             given={given}
             onChange={setGiven}
             error={problem("reasonId")}

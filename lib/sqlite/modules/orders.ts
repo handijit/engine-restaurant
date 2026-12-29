@@ -227,6 +227,24 @@ const ordersModule = ({
         return answer(order);
       },
     }),
+    // Off the whole order: a share is worked out again as its lines change.
+    "orders.off": operation({
+      input: z.object({
+        order: id,
+        off: z
+          .union([
+            z.object({ rate: z.number().int().min(1).max(ONE) }),
+            z.object({ amount: kurus.min(1) }),
+          ])
+          .nullable(),
+        reason: z.object(reason).nullable().default(null),
+      }),
+      write: true,
+      run: ({ off, order, reason: why }) => {
+        orders.off(order, off, why);
+        return answer(order);
+      },
+    }),
     "orders.send": operation({
       input: z.object({ order: id, course: course.optional() }),
       write: true,
@@ -287,7 +305,8 @@ const ordersModule = ({
     "orders.cancel": operation({
       input: z.object({
         order: id,
-        /** Asked for only when something was sent. */
+        /** Whether what took materials was made; asked for only then. */
+        isPrepared: z.boolean().optional(),
         reasonId: z.string().optional(),
         note: note.optional(),
         /** What becomes of what was paid. */

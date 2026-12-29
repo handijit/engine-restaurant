@@ -46,7 +46,7 @@ import type { FC, ReactElement } from "react";
 import { useState } from "react";
 
 import { ActionDialog } from "../action-dialog";
-import { moneyText, useRun, useWrite } from "../kit";
+import { moneyText, TabNote, useRun, useWrite } from "../kit";
 import { PersonField } from "../parts/picker";
 import type { Route, StockTab } from "../routes";
 import { MATERIAL_FIELDS, QtyInput } from "../stock/fields";
@@ -185,7 +185,8 @@ const Materials = ({
         readOnly: "computed",
         label: "Değeri",
         isMoney: true,
-        render: ({ is_made, value }) => (is_made ? "–" : moneyText(value)),
+        render: ({ is_made, value }) =>
+          is_made || value === 0 ? "–" : moneyText(value),
       },
       {
         key: "state",
@@ -207,11 +208,6 @@ const Materials = ({
       <ListPage
         {...frame}
         {...list.page}
-        {...(expired === 0
-          ? {}
-          : {
-              subtitle: `${String(expired)} malzemenin son kullanma tarihi geçti.`,
-            })}
         primaryAction={add}
         onOpenFilter={() => setDialog("filter")}
         isFiltered={list.page.isFiltered === true || filter !== NO_FILTER}
@@ -226,6 +222,11 @@ const Materials = ({
           action: add,
         }}
       >
+        {expired > 0 && (
+          <TabNote>
+            {`${String(expired)} malzemenin son kullanma tarihi geçti.`}
+          </TabNote>
+        )}
         <DataTable<MaterialRow>
           label="Malzemeler"
           rows={[...list.rows]}
@@ -249,7 +250,11 @@ const Materials = ({
           title="Yeni malzeme"
           fields={MATERIAL_FIELDS}
           onClose={() => setDialog(null)}
-          onSaved={({ id }) => navigation.navigate({ view: "material", id })}
+          onSaved={({ id }) => {
+            // Closed first: the list stays open in its tab.
+            setDialog(null);
+            navigation.navigate({ view: "material", id });
+          }}
         />
       )}
     </>
@@ -537,6 +542,11 @@ const OrderList = ({ frame }: { readonly frame: Frame }): ReactElement => {
             render: ({ number }) => number ?? "–",
           },
           {
+            key: "work",
+            label: "İstenen malzeme",
+            render: ({ work }) => (work === "" ? "–" : work),
+          },
+          {
             key: "delivery",
             label: "Teslim tarihi",
             render: ({ deliveryDate }) =>
@@ -562,7 +572,7 @@ const OrderList = ({ frame }: { readonly frame: Frame }): ReactElement => {
             label: "Tutar",
             isMoney: true,
             isAlwaysVisible: true,
-            render: ({ total }) => moneyText(total),
+            render: ({ total }) => (total === 0 ? "–" : moneyText(total)),
           },
         ])}
       />
@@ -616,10 +626,9 @@ const GoodsList = ({ frame }: { readonly frame: Frame }): ReactElement => {
             render: ({ docNo }) => (docNo === "" ? "–" : docNo),
           },
           {
-            key: "lines",
-            label: "Malzeme",
-            isNumeric: true,
-            render: ({ lines }) => String(lines),
+            key: "work",
+            label: "Gelen malzeme",
+            render: ({ work }) => (work === "" ? "–" : work),
           },
           {
             key: "kind",
@@ -647,7 +656,7 @@ const GoodsList = ({ frame }: { readonly frame: Frame }): ReactElement => {
             label: "Tutar",
             isMoney: true,
             isAlwaysVisible: true,
-            render: ({ total }) => moneyText(total),
+            render: ({ total }) => (total === 0 ? "–" : moneyText(total)),
           },
         ])}
       />
@@ -698,13 +707,14 @@ const Counts = (): ReactElement => {
                 label: "Eksik çıkan",
                 isMoney: true,
                 isAlwaysVisible: true,
-                render: ({ short }) => moneyText(Math.abs(short)),
+                render: ({ short }) =>
+                  short === 0 ? "–" : moneyText(Math.abs(short)),
               },
               {
                 key: "over",
                 label: "Fazla çıkan",
                 isMoney: true,
-                render: ({ over }) => moneyText(over),
+                render: ({ over }) => (over === 0 ? "–" : moneyText(over)),
               },
               {
                 key: "status",

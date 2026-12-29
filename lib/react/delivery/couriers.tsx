@@ -8,6 +8,7 @@ import {
   TableCard,
   WriteButton,
 } from "@handijitcom/app-kit/react";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import { OUTPUT } from "@handijitcom/engine-restaurant";
 import type {
   CourierAccount,
@@ -53,6 +54,7 @@ const FloatDialog = ({
   readonly onDone: () => void;
   readonly onClose: () => void;
 }): ReactElement => {
+  const ask = useAccept();
   const write = useWrite();
   const [amount, setAmount] = useState<number | null>(null);
   return (
@@ -65,10 +67,13 @@ const FloatDialog = ({
       missing={(amount ?? 0) > 0 ? undefined : "Tutarı yazın."}
       onClose={onClose}
       onSubmit={async () => {
-        await write(
-          "delivery.float",
-          { courier: id, amount },
-          { done: "Para üstü verildi." }
+        const input = { courier: id, amount };
+        await ask(input, (yes) =>
+          write(
+            "delivery.float",
+            { ...input, ...yes },
+            { done: "Para üstü verildi." }
+          )
         );
         onDone();
       }}
@@ -230,7 +235,7 @@ const Couriers = (): ReactElement => {
                   label: "Yanındaki nakit",
                   isMoney: true,
                   isAlwaysVisible: true,
-                  render: ({ cash }) => moneyText(cash),
+                  render: ({ cash }) => (cash === 0 ? "–" : moneyText(cash)),
                 },
                 {
                   key: "actions",

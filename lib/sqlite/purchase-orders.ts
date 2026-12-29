@@ -24,6 +24,7 @@ import type { Payments } from "./payments";
 import type { RestaurantServices } from "./services";
 import { needBought } from "./stockroom";
 import type { Material, Stockroom } from "./stockroom";
+import { createWork } from "./work";
 
 const TYPE = "purchase_order";
 
@@ -355,6 +356,7 @@ const createPurchaseOrders = (
         offset,
         ...(search === "" ? {} : { search }),
       });
+      const work = createWork({ db }, "purchase")(rows.map(({ id }) => id));
       return {
         total,
         rows: rows.map((order) => ({
@@ -363,6 +365,7 @@ const createPurchaseOrders = (
           date: order.date,
           deliveryDate: order.deliveryDate,
           supplier: (supplierOf.get(order.accountId) as { name: string }).name,
+          work: work(order.id),
           total: order.totals.payable,
           status: statusOf(order),
         })),
