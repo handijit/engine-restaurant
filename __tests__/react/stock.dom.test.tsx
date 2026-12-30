@@ -358,3 +358,27 @@ it("keeps a material in two depots, carries it over and counts one of them", asy
   await screen.findByRole("heading", { name: /^Bodrum, / });
   await screen.findByText("0 / 1 malzeme sayıldı");
 });
+
+it("offers no clearing once every filter was taken back by hand", async () => {
+  const place = larder();
+  await openProgram("Stok", { venue: place });
+  await screen.findByText("Henüz malzeme yok.");
+  await click("Süz");
+  fireEvent.click(await screen.findByRole("button", { name: "Yeterli" }));
+  await submit("Uygula");
+  await screen.findByRole("button", { name: "Süzgeci temizle" });
+  await click("Süz");
+  fireEvent.click(await screen.findByRole("button", { name: "Yeterli" }));
+  await submit("Uygula");
+  await screen.findByText("Henüz malzeme yok.");
+  expect(screen.queryByRole("button", { name: "Süzgeci temizle" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("link", { name: "Kasa" }));
+  await tab(/^Kasa hareketleri/);
+  await screen.findByText("Henüz kasa hareketi yok.");
+  await choose("Dönem", "Geçen ay");
+  await screen.findByRole("button", { name: "Süzgeci temizle" });
+  await click("Tümünü göster");
+  await screen.findByText("Henüz kasa hareketi yok.");
+  expect(screen.queryByRole("button", { name: "Süzgeci temizle" })).toBeNull();
+});

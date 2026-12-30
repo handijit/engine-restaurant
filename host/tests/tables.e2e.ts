@@ -193,3 +193,54 @@ test("every table shows its last amount at 1280×720", async () => {
   expect(count).toBeGreaterThan(20);
   expect(found).toEqual([]);
 });
+
+// A long history has wider amounts than the first customer's: the statement of every customer and
+// every supplier is opened.
+test("every statement shows its balance at 1280×720", async () => {
+  test.setTimeout(25 * 60_000);
+  const { app, page } = await launchHost();
+  await app.evaluate(({ BrowserWindow, nativeTheme }) => {
+    nativeTheme.themeSource = "light";
+    BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 720);
+  });
+  page.setDefaultTimeout(6_000);
+  await passFirstStart(page, { company: "Demir Lokantası", isSample: true });
+  const content = page
+    .locator(".hd-app-shell__content")
+    .filter({ visible: true });
+  const found: string[] = [];
+  for (const list of [/^Müşteriler/u, /^Tedarikçiler/u]) {
+    /** The rows of the list, all of them: it draws its first ones and a button for the rest. */
+    const rows = async () => {
+      await page.getByRole("link", { name: "Müşteriler" }).first().click();
+      await content.getByRole("tab", { name: list }).first().click();
+      const all = content.getByRole("table").first().locator("tbody tr");
+      await all.first().waitFor();
+      const more = content.getByRole("button", { name: "Daha fazla göster" });
+      while ((await more.count()) > 0) {
+        const before = await all.count();
+        await more.first().click();
+        await expect.poll(() => all.count()).toBeGreaterThan(before);
+      }
+      return all;
+    };
+    const count = await (await rows()).count();
+    let opened = 0;
+    for (let at = 0; at < count; at += 1) {
+      const row = (await rows()).nth(at);
+      const name = (await row.getByRole("cell").first().innerText()).split(
+        "\n"
+      )[0] as string;
+      await row.getByRole("cell").first().click();
+      await content.getByRole("heading", { name }).first().waitFor();
+      await content.getByRole("tab", { name: /^Hesap dökümü/u }).click();
+      await page.waitForTimeout(400);
+      opened += 1;
+      found.push(...(await outside(page)).map((each) => `${name}: ${each}`));
+    }
+    console.log(`${String(list)}: ${String(opened)} statements`);
+    expect(opened).toBeGreaterThan(0);
+  }
+  await app.close();
+  expect(found).toEqual([]);
+});

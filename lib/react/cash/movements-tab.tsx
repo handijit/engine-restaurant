@@ -266,7 +266,10 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
         {...frame}
         {...list.page}
         primaryAction={add}
-        isFiltered={list.page.isFiltered === true || period !== undefined}
+        isFiltered={
+          list.page.isFiltered === true ||
+          Object.keys(daysOf(period)).length > 0
+        }
         onClearFilter={() => {
           list.page.onClearFilter?.();
           setPeriod(undefined);

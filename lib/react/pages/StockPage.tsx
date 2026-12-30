@@ -193,7 +193,9 @@ const Materials = ({
         readOnly: "computed",
         label: "Durum",
         isAlwaysVisible: true,
-        render: (row) => <StateBadge {...row} />,
+        render: ({ active, state }) => (
+          <StateBadge active={active} state={state} />
+        ),
       },
     ],
   });
@@ -210,7 +212,11 @@ const Materials = ({
         {...list.page}
         primaryAction={add}
         onOpenFilter={() => setDialog("filter")}
-        isFiltered={list.page.isFiltered === true || filter !== NO_FILTER}
+        isFiltered={
+          list.page.isFiltered === true ||
+          filter.hasRetired ||
+          filter.states.length > 0
+        }
         onClearFilter={() => {
           setFilter(NO_FILTER);
           list.page.search.onChange("");

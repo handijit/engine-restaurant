@@ -38,8 +38,8 @@ All notable changes to this package are documented here. The format follows
   in sight on the smallest window.
 - F4, F5 and F8 say why they do nothing.
 - Cancelling a line starts at one, not at all of it. Paket servis opens on "Tümü".
-- Needs app-kit 8.36.2, ui 4.34.2, report 1.9.1, devices 1.2, engine-kit 2.33, domain-party 1.28, domain-treasury 3.21.1,
-  domain-stock 2.9, domain-commercial-document 2.32 and React 19.2.
+- Needs app-kit 8.36.6, ui 4.34.4, report 1.9.1, devices 1.2, engine-kit 2.33, domain-party 1.28, domain-treasury 3.21.1,
+  domain-stock 2.9, domain-commercial-document 2.32, domain-employee 1.11, domain-scheduling 1.9 and React 19.2.
 
 ### Added
 
@@ -63,6 +63,8 @@ All notable changes to this package are documented here. The format follows
 - A dish of 0 TL is warned of on its card and in the list.
 - The day's end says what tips are in the till beside its sum.
 - An error in a dialog goes once what it is about is put right.
+- "Birleştir" closes as a card in it is opened; its page was come back to with the dialog over it.
+- A list is no longer taken for filtered after its filters were taken back by hand (Malzemeler, Kasa hareketleri).
 - A barcode read with the keyboard in the customer's box was written into it and said nothing. The box keeps what it held and the
   screen gets the code (devices 1.2).
 - On the kitchen's screen three messages "Hazır." with "Geri al" lay over the buttons pressed next for 15 seconds. The last one

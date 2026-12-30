@@ -558,7 +558,11 @@ const BoughtLines = ({
               )
             }
           />
-          <PaperTotals {...sums} />
+          <PaperTotals
+            subtotal={sums.subtotal}
+            taxes={sums.taxes}
+            total={sums.total}
+          />
         </ContentCard>
       )}
     </>

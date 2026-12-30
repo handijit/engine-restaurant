@@ -432,7 +432,13 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                 </ContentCard>
                 <TableCard
                   title="Malzemeler"
-                  totals={<PaperTotals {...order} />}
+                  totals={
+                    <PaperTotals
+                      subtotal={order.subtotal}
+                      taxes={order.taxes}
+                      total={order.total}
+                    />
+                  }
                 >
                   <DataTable<Line>
                     label="Malzemeler"

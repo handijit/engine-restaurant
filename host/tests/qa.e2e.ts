@@ -90,7 +90,7 @@ const behind =
   };
 /** An open bill; once an earlier press has closed it, a new one on the same table. */
 const billAt =
-  (table: string, hall: RegExp | undefined, plate: string, send: string) =>
+  (table: string, hall: RegExp, plate: string, send: string) =>
   async (qaPage: QaPage): Promise<void> => {
     const page = asPage(qaPage);
     await openTable(page, table, hall);
@@ -200,6 +200,7 @@ const REPORTS = [
 
 /** The screens that only write: their way in is greyed while the program is read-only. */
 const WRITING = [
+  "Bir kısmı ödenmiş adisyon",
   "Yeni paket sipariş",
   "Yeni tedarikçi siparişi",
   "Yeni mal kabul",
@@ -249,7 +250,7 @@ const RESTAURANT: readonly RouteSpec[] = [
   { name: "Mutfak ekranı", open: behind("Satış", "Mutfak ekranı") },
   {
     name: "Paket servis",
-    open: { menu: "Paket servis" },
+    open: at("Paket servis", /^Tümü/),
     tabs: ["Yeni", "Tümü"],
   },
   {
@@ -258,7 +259,7 @@ const RESTAURANT: readonly RouteSpec[] = [
   },
   {
     name: "Rezervasyonlar",
-    open: { menu: "Rezervasyonlar" },
+    open: at("Rezervasyonlar", /^Gün/),
     dialogs: [dialog("Yeni rezervasyon")],
   },
   {
@@ -279,7 +280,9 @@ const RESTAURANT: readonly RouteSpec[] = [
   },
   {
     name: "Stok",
-    open: { menu: "Stok" },
+    // By its tab: the program opens a menu item on the tab it was left on, and qa walks every screen
+    // before it presses the first button.
+    open: at("Stok", /^Malzemeler/),
     dialogs: [dialog("Yeni malzeme"), dialog("Süz")],
   },
   {
@@ -317,7 +320,7 @@ const RESTAURANT: readonly RouteSpec[] = [
   },
   {
     name: "Müşteriler",
-    open: { menu: "Müşteriler" },
+    open: at("Müşteriler", /^Müşteriler/),
     dialogs: [dialog("Yeni müşteri")],
   },
   {
@@ -337,12 +340,12 @@ const RESTAURANT: readonly RouteSpec[] = [
     open: opening("Müşteriler", /Örnek Gıda/, /^Tedarikçiler/),
     tabs: ["Özet", "Hesap dökümü"],
   },
-  { name: "Kasa", open: { menu: "Kasa" } },
+  { name: "Kasa", open: at("Kasa", /^Adisyonlar/) },
   {
     name: "Ödenmiş adisyon",
     open: async (qaPage: QaPage) => {
       const page = asPage(qaPage);
-      await menu(page, "Kasa");
+      await at("Kasa", /^Adisyonlar/)(qaPage);
       await openRow(page, /Masa 8.*Ödendi/);
     },
     tabs: ["Özet", "Ödemeler"],
@@ -427,7 +430,7 @@ const FAST_FOOD: readonly RouteSpec[] = [
 /** What a café shows its own way: its words, its counter beside its tables, its stamps. */
 const CAFE: readonly RouteSpec[] = [
   { name: "Kafe: Bugün", open: { menu: "Bugün" } },
-  { name: "Kafe: Masalar", open: { menu: "Masalar" } },
+  { name: "Kafe: Masalar", open: at("Masalar", /^İç salon/) },
   {
     name: "Kafe: Tezgâh",
     open: { menu: "Satış" },
@@ -440,7 +443,7 @@ const CAFE: readonly RouteSpec[] = [
   },
   {
     name: "Kafe: Masadaki sipariş",
-    open: billAt("Masa 1", undefined, "Brownie", "Hazırlığa gönder"),
+    open: billAt("Masa 1", /^İç salon/, "Brownie", "Hazırlığa gönder"),
     dialogs: [dialog("Ödeme al")],
   },
   { name: "Kafe: Mutfak ekranı", open: behind("Satış", "Mutfak ekranı") },
@@ -484,17 +487,19 @@ const LANDINGS: readonly (readonly [RegExp, string])[] = [
   [/^Azalan malzeme(?=\s|$)/u, "Stok"],
   // An order's number in a statement; the record is named "Adisyon 1".
   [/^\d+$/u, "Kasa"],
-  // The guest awaited in the sample.
-  [/^Ayşe Yılmaz$/u, "Rezervasyonlar"],
 ];
 /** The labels hold numbers that change with the hour, so they are looked up by their beginning. */
-const TARGETS = new Proxy<Record<string, string>>(
-  {},
-  {
-    get: (_, label) =>
-      LANDINGS.find(([begins]) => begins.test(String(label)))?.[1],
-  }
-);
+const targetsOf = (kind: Kind): Record<string, string> =>
+  new Proxy<Record<string, string>>(
+    {},
+    {
+      get: (_, label) =>
+        // The guest awaited in a restaurant's sample; elsewhere a customer with a page.
+        kind === "restaurant" && label === "Ayşe Yılmaz"
+          ? "Rezervasyonlar"
+          : LANDINGS.find(([begins]) => begins.test(String(label)))?.[1],
+    }
+  );
 
 /** "Kart" is a way to pay beside the word it stands with, as it is alone (qa's own exception). */
 const allow = [
@@ -517,8 +522,6 @@ const allow = [
   /^(?:[\d.]+,\d\d TL )?Hesap istendi$/u,
   /^Hesap yazdır$/u,
   /^Hesabı böl$/u,
-  // Whose the firm's account at a bank is (Ayarlar › Firma).
-  /^Hesap sahibi$/u,
   // The customer's own account.
   /^Hesap durumu$/u,
 ];
@@ -575,7 +578,7 @@ for (const [kind, all] of places)
         engine: ENGINE,
         allow,
         routes: group,
-        targets: TARGETS,
+        targets: targetsOf(kind),
         viewports: [{ width: 1280, height: 800 }],
         themes: ["light"],
       });

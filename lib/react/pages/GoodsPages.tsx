@@ -556,7 +556,13 @@ const GoodsPage: FC<{ readonly id: string }> = ({ id }) => {
                 </ContentCard>
                 <TableCard
                   title="Malzemeler"
-                  totals={<PaperTotals {...goods} />}
+                  totals={
+                    <PaperTotals
+                      subtotal={goods.subtotal}
+                      taxes={goods.taxes}
+                      total={goods.total}
+                    />
+                  }
                 >
                   <DataTable<GoodsLine>
                     label="Malzemeler"

@@ -137,7 +137,11 @@ const MergeDialog = ({
                 label: name,
                 detail: phone === null ? "Telefonu yok" : formatPhone(phone),
               }))}
-              onOpen={(id) => navigation.navigate({ view: "person", id })}
+              onOpen={(id) => {
+                // Closed first: the page under it stays in its tab, and is come back to without it.
+                onClose();
+                navigation.navigate({ view: "person", id });
+              }}
               onUse={choose}
             />
           </FormGridItem>
