@@ -12,7 +12,7 @@ const BUDGETS = {
   "build/sqlite.mjs": 135_000,
   // 117_933 B measured on 2026-12-27, with every dialog waiting for what it is drawn from; about 1 % is
   // left, as another zlib packs a little larger. No dependency is bundled.
-  "build/react.mjs": 128_400,
+  "build/react.mjs": 129_440,
   "build/testing.mjs": 5_000,
   "build/main.mjs": 3_000,
   "build/preload.mjs": 2_000,

@@ -40,6 +40,7 @@ All notable changes to this package are documented here. The format follows
   in sight on the smallest window.
 - F4, F5 and F8 say why they do nothing.
 - Cancelling a line starts at one, not at all of it. Paket servis opens on "Tümü".
+- The size budget of `/react` is 129.44 kB, 1 % above the measured 128.15 kB.
 - Needs app-kit 8.36.6, ui 4.34.4, report 1.9.1, devices 1.2, engine-kit 2.33, domain-party 1.28, domain-treasury 3.21.1,
   domain-stock 2.9, domain-commercial-document 2.32, domain-employee 1.11, domain-scheduling 1.9 and React 19.2.
 
