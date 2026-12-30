@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-31
+
 ### Changed
 
 - **What is sold after the day's end was written to tomorrow's date** and missing from today's reports. It is of the day
