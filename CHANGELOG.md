@@ -6,6 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The guided tours of the order, its payment, its cancellation and the stamps passed over their steps on the sale screen
+  in silence while a table's order was open in a tab behind it: they pointed at that one. They look on view alone.
+
 ## [1.1.0] - 2026-12-31
 
 ### Changed

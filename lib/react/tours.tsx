@@ -1,9 +1,5 @@
 import { tourTargets } from "@handijitcom/app-kit/react";
-import type {
-  GuidedTour,
-  GuidedTourStep,
-  TourTarget,
-} from "@handijitcom/app-kit/react";
+import type { GuidedTour, GuidedTourStep } from "@handijitcom/app-kit/react";
 import type { MenuItemId, ProgramFace } from "@handijitcom/engine-restaurant";
 import { TourMotion } from "@handijitcom/ui";
 
@@ -18,14 +14,13 @@ const CLICK = <TourMotion variant="click" />;
 const TYPE = <TourMotion variant="type" />;
 const PRINT = <TourMotion variant="print" />;
 
-const first =
-  (selector: string): TourTarget =>
-  () =>
-    document.querySelector(selector);
-/** The first table of the plan, the first dish of the sale screen and the order beside it. */
-const firstTable = first(".restaurant-table");
-const firstDish = first(".restaurant-product");
-const orderPanel = first(".restaurant-order");
+/**
+ * The first table of the plan, the first dish of the sale screen and the order beside it. Selectors, as
+ * app-kit looks for them on view alone: a tab left open behind has an order of its own.
+ */
+const firstTable = ".restaurant-table";
+const firstDish = ".restaurant-product";
+const orderPanel = ".restaurant-order";
 
 type Face = Pick<ProgramFace, "isModuleOn" | "menu" | "term">;
 
