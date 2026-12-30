@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-31
+
 ### Fixed
 
 - The guided tours of the order, its payment, its cancellation and the stamps passed over their steps on the sale screen
