@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 
 import { click, fill, openProgram, submit, takeBack } from "../support/screen";
+import { openVenue } from "../support/restaurant";
 import { shop } from "../support/shop";
 
 /** The open tabs, in their order. */
@@ -101,4 +102,18 @@ it("begins a packet and a reservation from the customer's page with the customer
   });
   await begin("Paket sipariş al");
   await named(await screen.findByTestId("delivery-new"));
+});
+
+it.each([
+  ["restaurant", "Masalar"],
+  ["cafe", "Satış"],
+  ["fast_food", "Satış"],
+])("has one tab for the page the program opens on: %s", async (kind, start) => {
+  await openProgram(start, { venue: openVenue({ kind }) });
+  await waitFor(() => expect(names()).toEqual([start]));
+  fireEvent.click(screen.getByRole("link", { name: "Bugün" }));
+  await waitFor(() => expect(names()).toEqual([start, "Bugün"]));
+  fireEvent.click(screen.getByRole("link", { name: start }));
+  await screen.findByRole("heading", { name: start });
+  expect(names()).toEqual([start, "Bugün"]);
 });

@@ -97,7 +97,7 @@ const articlesOf = ({
           </p>
           <p>
             Gönderilmemiş satır “−” ile azalır ve silinir. Gönderilmiş satır
-            silinmez: satırın “İşlemler” düğmesinden neden seçerek iptal edilir.
+            silinmez: satırın sonundaki üç noktadan neden seçerek iptal edilir.
             İkram, indirim ve fiyat değişikliği de oradadır ve nedeniyle
             birlikte saklanır.
           </p>
@@ -413,7 +413,7 @@ const articlesOf = ({
           </p>
           <p>
             Saati yaklaşınca masanın üstünde “Rezerve” yazar. Geldiklerinde
-            satırın “İşlemler” düğmesinden ya da masanın ekranından “Geldiler,
+            satırın sonundaki üç noktadan ya da masanın ekranından “Geldiler,
             masayı aç” deyin. Teyit için “Mesaj yaz” WhatsApp’ı hazır metinle
             açar; mesajı siz gönderirsiniz.
           </p>
@@ -435,9 +435,9 @@ const articlesOf = ({
         "Siparişi başka masaya almak, ürün taşımak, iki siparişi bir etmek.",
       body: (
         <p>
-          Siparişin üstündeki “İşlemler” düğmesinde “Masa değiştir”, “Ürün taşı”
-          ve “Başka {term("order.with")} birleştir” vardır. Mutfakta bekleyen
-          ürün varsa hazırlık noktasına “Masa değişti” fişi gider.
+          Siparişin üstündeki üç noktada “Masa değiştir”, “Ürün taşı” ve “Başka{" "}
+          {term("order.with")} birleştir” vardır. Mutfakta bekleyen ürün varsa
+          hazırlık noktasına “Masa değişti” fişi gider.
         </p>
       ),
       keywords: ["taşı", "birleştir", "masa değiştir", "ayır"],
@@ -707,8 +707,8 @@ const articlesOf = ({
             </p>
           )}
           <p>
-            Bardağa ya da kutuya yapışacak etiket siparişin ve ürünün “İşlemler”
-            düğmesindedir: “Etiketleri yazdır”, “Etiketini yazdır”.
+            Bardağa ya da kutuya yapışacak etiket siparişin ve ürünün üç
+            noktasındadır: “Etiketleri yazdır”, “Etiketini yazdır”.
           </p>
         </>
       ),

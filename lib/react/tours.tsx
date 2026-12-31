@@ -292,7 +292,7 @@ const toursOf = (face: Face): readonly Tour[] => {
           target: tab("Gün"),
           title: "Geldiler, masayı aç",
           content:
-            "Geldiklerinde satırın İşlemler düğmesinden ya da masanın ekranından siparişi açarsınız.",
+            "Geldiklerinde satırın sonundaki üç noktadan ya da masanın ekranından siparişi açarsınız.",
           route: { view: "reservations" },
           animation: CLICK,
         },

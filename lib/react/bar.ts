@@ -80,13 +80,29 @@ const barOf = (
   };
 };
 
-/** One tab a screen or a record: the page the program opens on is the menu's own. */
-const tabIdentity =
-  (start: MenuItemId) =>
-  (route: Route): string => {
-    if (route.view === "start") return start;
-    const id = "id" in route ? route.id : undefined;
-    return id === undefined ? route.view : `${route.view}:${id}`;
+/**
+ * One tab a screen or a record: the page the program opens on is the menu's own. The frame takes the
+ * rule once, before the file says which kind of business it is; `opensOn` tells it the page then.
+ */
+const createTabRule = (
+  first: MenuItemId
+): {
+  readonly opensOn: (page: MenuItemId) => void;
+  readonly tabs: { readonly identity: (route: Route) => string };
+} => {
+  let start = first;
+  return {
+    opensOn: (page: MenuItemId): void => {
+      start = page;
+    },
+    tabs: {
+      identity: (route: Route): string => {
+        if (route.view === "start") return start;
+        const id = "id" in route ? route.id : undefined;
+        return id === undefined ? route.view : `${route.view}:${id}`;
+      },
+    },
   };
+};
 
-export { barOf, tabIdentity };
+export { barOf, createTabRule };

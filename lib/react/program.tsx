@@ -23,7 +23,7 @@ import type { FC, ReactElement, ReactNode } from "react";
 
 import { DevicesProvider } from "./devices";
 import { helpOf } from "./help";
-import { barOf, tabIdentity } from "./bar";
+import { barOf, createTabRule } from "./bar";
 import { createKeyboard, KeyboardContext, MenuKeys, shortcutsOf } from "./keys";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { CashPage } from "./pages/CashPage";
@@ -173,7 +173,8 @@ const RestaurantProgram: FC<RestaurantProgramProps> = ({ program, bridge }) => {
     [face, keyboard]
   );
   const bar = useMemo(() => barOf(face.menu, face.term), [face]);
-  const tabs = useMemo(() => ({ identity: tabIdentity(face.start) }), [face]);
+  const [{ opensOn, tabs }] = useState(() => createTabRule(face.start));
+  useEffect(() => opensOn(face.start), [face, opensOn]);
   const helpScreenOf = useMemo(
     () => createHelpScreenOf([...items, SETTINGS_ITEM]),
     [items]

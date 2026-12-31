@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The page the program opens on had a second tab as soon as its own menu item was pressed ("Masalar", "Satış"), at every
+  start: the tabs' rule was taken before the file said which kind of business it is.
+- Yardım and the tours say "üç nokta" where they said a button named "İşlemler", which bears no word.
+
 ## [1.1.1] - 2026-12-31
 
 ### Fixed
