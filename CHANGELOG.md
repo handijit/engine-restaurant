@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-31
+
 ### Fixed
 
 - The page the program opens on had a second tab as soon as its own menu item was pressed ("Masalar", "Satış"), at every
