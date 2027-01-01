@@ -6,6 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A long name or description takes a second line in Kasa hareketleri: the amounts beside it no longer leave the window
+  at 1280 pixels.
+
 ## [1.1.2] - 2026-12-31
 
 ### Fixed

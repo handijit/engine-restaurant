@@ -314,7 +314,9 @@ const MovementsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                 isTakenBack ? `${kindLabel} (geri alındı)` : kindLabel,
             },
             {
+              // A long text takes a second line: the amounts after it stay in sight at 1280 pixels.
               key: "detail",
+              isWrapped: true,
               label: "Açıklama",
               render: ({ detail }) => (detail === "" ? "–" : detail),
             },
