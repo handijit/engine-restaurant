@@ -81,6 +81,7 @@ const PlacesPanel = (): ReactElement => (
     columns={[
       {
         key: "name",
+        isWrapped: true,
         label: "Depo",
         isAlwaysVisible: true,
         render: ({ name }) => name,

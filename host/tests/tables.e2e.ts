@@ -1,5 +1,5 @@
 // Every table on the smallest window (1280×720): its last column of money stands inside the box the
-// table is seen in, also beside a long description, and no amount is cut. `LOOK=<folder>` keeps a
+// table is seen in, also beside long names and descriptions, and no amount is cut. `LOOK=<folder>` keeps a
 // picture of every screen walked.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -7,15 +7,62 @@ import { join } from "node:path";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { ask, menu, openRow, tab } from "./drive";
+import type { Row } from "./drive";
 import { launchHost, passFirstStart, test } from "./launch";
 
 const OUT = process.env["LOOK"];
 const LONG =
   "Geçen haftaki yemeğin kalan farkı, müşteriyle telefonda konuşulup anlaşıldı";
 
+const NAME = "Küçükosmanoğulları Yedek Parça Sanayi ve Ticaret Limited Şirketi";
+/** The columns whose words have no end: whoever it is, whatever was sold or came in. */
+const NAMED =
+  "^(Ad|Müşteri|Kime|Kimden|Kişi|Çalışan|Kurye|Tedarikçi|Son alınan yer|Malzeme|Ürün|Porsiyon|Yer|Ne istendi|İstenen malzeme|Gelen malzeme|Belge|Adres|Kampanya|Ödeme türü|Depo|Not|Grup|Garson)$";
+/** Seven digits before the comma. */
+const AMOUNT = 123_456_789;
+
+/**
+ * Writes long words into those columns of the tables on view, and seven digits into their amounts.
+ * An account's statement decides by its words which of them wrap: it is measured with saved ones.
+ */
+const fill = (page: Page): Promise<void> =>
+  page.evaluate(
+    ({ long, name, named }) => {
+      for (const table of document.querySelectorAll("table")) {
+        if (
+          !table.checkVisibility() ||
+          table.getAttribute("aria-label") === "Hesap dökümü"
+        )
+          continue;
+        const heads = [...table.querySelectorAll("thead tr:last-child > *")];
+        for (const row of [
+          ...table.querySelectorAll<HTMLTableRowElement>("tbody tr"),
+        ].slice(0, 30)) {
+          if (row.cells.length !== heads.length) continue;
+          for (const [at, cell] of [...row.cells].entries()) {
+            const text = document
+              .createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+              .nextNode();
+            const said = text?.nodeValue ?? "";
+            if (text === null) continue;
+            const label = heads[at]?.textContent.trim() ?? "";
+            if (/^-?\d[\d.]*,\d\d\sTL/u.test(said))
+              text.nodeValue = said.replace(/\d[\d.]*,\d\d/u, "1.234.567,89");
+            // A count under such a heading ("3 çeşit") stays one.
+            else if (/^\d/u.test(said)) continue;
+            else if (label.startsWith("Açıklama")) text.nodeValue = long;
+            else if (new RegExp(named, "u").test(label)) text.nodeValue = name;
+          }
+        }
+      }
+    },
+    { long: LONG, name: NAME, named: NAMED }
+  );
+
 /** What stands outside, as "Hesap dökümü: Bakiye +42 px". */
 const outside = (page: Page): Promise<string[]> =>
-  page.evaluate((long) => {
+  page.evaluate(() => {
     const money = /\d,\d{2}(?:\s(?:TL|USD|EUR|GBP|g))?(?:\s\p{L}+)?$/u;
     const found: string[] = [];
     for (const table of document.querySelectorAll("table")) {
@@ -24,18 +71,6 @@ const outside = (page: Page): Promise<string[]> =>
       const rows = [
         ...table.querySelectorAll<HTMLTableRowElement>("tbody tr"),
       ].slice(0, 30);
-      const told = heads.findIndex((head) =>
-        /^Açıklama/u.test(head.textContent.trim())
-      );
-      if (told !== -1)
-        for (const row of rows) {
-          const cell = row.cells[told];
-          if (cell === undefined || row.cells.length !== heads.length) continue;
-          const text = document
-            .createTreeWalker(cell, NodeFilter.SHOW_TEXT)
-            .nextNode();
-          if (text !== null) text.nodeValue = long;
-        }
       let box: Element = table;
       while (
         box.parentElement !== null &&
@@ -73,7 +108,7 @@ const outside = (page: Page): Promise<string[]> =>
         found.push(`${name}: a cut amount`);
     }
     return found;
-  }, LONG);
+  });
 
 test("every table shows its last amount at 1280×720", async () => {
   test.setTimeout(25 * 60_000);
@@ -101,6 +136,7 @@ test("every table shows its last amount at 1280×720", async () => {
         ),
       });
     }
+    await fill(page);
     found.push(...(await outside(page)).map((each) => `${place}: ${each}`));
   };
   const close = async (): Promise<void> => {
@@ -241,6 +277,107 @@ test("every statement shows its balance at 1280×720", async () => {
     console.log(`${String(list)}: ${String(opened)} statements`);
     expect(opened).toBeGreaterThan(0);
   }
+  await app.close();
+  expect(found).toEqual([]);
+});
+
+test("saved long names leave the amounts of the lists, the till and the statements in sight", async () => {
+  const { app, page } = await launchHost();
+  page.setDefaultTimeout(10_000);
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 720);
+  });
+  await passFirstStart(page, { company: "Demir Lokantası", isSample: true });
+  const date = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "Europe/Istanbul",
+  });
+  const { value: tenders } = (await ask(page, "treasury.tenders")) as {
+    value: readonly Row[];
+  };
+  const cash = tenders.find((tender) => tender["kind"] === "cash")?.["id"];
+  await ask(page, "treasury.entry", {
+    kind: "income",
+    tender: cash,
+    amount: 3 * AMOUNT,
+    description: LONG,
+  });
+  for (const [name, kind] of [
+    [NAME, "customer"],
+    [`${NAME} Şubesi`, "supplier"],
+  ]) {
+    const { row: person } = (await ask(page, "party.contact:save", {
+      id: null,
+      version: null,
+      name,
+      kind,
+      phone: kind === "customer" ? "0532 111 22 33" : "0532 111 22 44",
+    })) as { row: Row };
+    if (kind === "supplier") {
+      await ask(page, "treasury.entry", {
+        kind: "supplier",
+        tender: cash,
+        amount: AMOUNT,
+        description: LONG,
+        contact: person["id"],
+      });
+      continue;
+    }
+    for (const description of [LONG, NAME])
+      await ask(page, "party.charge", {
+        contact: person["id"],
+        amount: AMOUNT,
+        date,
+        description,
+      });
+    await ask(page, "billing.collect", {
+      contact: person["id"],
+      amount: AMOUNT,
+      tender: cash,
+    });
+    // An invoice of a paid bill, written to the same long name.
+    const { value: bills } = (await ask(page, "orders.list", {
+      limit: 200,
+    })) as { value: { rows: readonly Row[] } };
+    const paid = bills.rows.find(
+      ({ isRefund, status }) => status === "paid" && isRefund !== true
+    );
+    await ask(page, "billing.invoice.draft", {
+      order: paid?.["id"],
+      contact: person["id"],
+    });
+  }
+  const content = page
+    .locator(".hd-app-shell__content")
+    .filter({ visible: true });
+  const found: string[] = [];
+  const look = async (where: string, words: string): Promise<void> => {
+    await expect(
+      content.getByRole("row").filter({ hasText: words }).first()
+    ).toBeVisible();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: test.info().outputPath(`${where}.png`) });
+    found.push(...(await outside(page)).map((each) => `${where}: ${each}`));
+  };
+  for (const [list, name] of [
+    [/^Müşteriler/u, NAME],
+    [/^Tedarikçiler/u, `${NAME} Şubesi`],
+  ] as const) {
+    await menu(page, "Müşteriler");
+    await tab(page, list);
+    await content.getByRole("searchbox").first().fill("Küçükosmanoğulları");
+    await look(`list-${name.length}`, name);
+    await openRow(page, new RegExp(name, "u"));
+    await tab(page, /^Hesap dökümü/u);
+    await expect(
+      content.getByRole("table", { name: "Hesap dökümü" })
+    ).toContainText("1.234.567,89");
+    await look(`statement-${name.length}`, "1.234.567,89");
+  }
+  await menu(page, "Kasa");
+  await tab(page, /hareketleri/u);
+  await look("till", LONG);
+  await tab(page, /^Faturalar/u);
+  await look("invoices", NAME);
   await app.close();
   expect(found).toEqual([]);
 });

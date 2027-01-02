@@ -447,6 +447,7 @@ const PurchaseOrderPage: FC<{ readonly id: string }> = ({ id }) => {
                     columns={readOnly("final", [
                       {
                         key: "name",
+                        isWrapped: true,
                         label: "Malzeme",
                         isAlwaysVisible: true,
                         render: ({ materialId, name }) => (

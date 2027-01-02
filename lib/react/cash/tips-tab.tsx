@@ -222,6 +222,7 @@ const TipsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                   columns={readOnly("log", [
                     {
                       key: "name",
+                      isWrapped: true,
                       label: "Çalışan",
                       isAlwaysVisible: true,
                       render: ({ isReversed, name }) =>

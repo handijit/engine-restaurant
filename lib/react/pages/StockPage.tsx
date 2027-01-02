@@ -160,6 +160,7 @@ const Materials = ({
     columns: [
       {
         key: "name",
+        isWrapped: true,
         label: "Malzeme",
         isAlwaysVisible: true,
         render: ({ name }) => name,
@@ -372,12 +373,14 @@ const Buying = ({ frame }: { readonly frame: Frame }): ReactElement => {
     columns: [
       {
         key: "name",
+        isWrapped: true,
         label: "Malzeme",
         isAlwaysVisible: true,
         render: ({ name }) => name,
       },
       {
         key: "supplier",
+        isWrapped: true,
         readOnly: "computed",
         label: "Son alınan yer",
         render: ({ supplier }) => supplier ?? "–",
@@ -538,6 +541,7 @@ const OrderList = ({ frame }: { readonly frame: Frame }): ReactElement => {
           },
           {
             key: "supplier",
+            isWrapped: true,
             label: "Tedarikçi",
             isAlwaysVisible: true,
             render: ({ supplier }) => supplier,
@@ -549,6 +553,7 @@ const OrderList = ({ frame }: { readonly frame: Frame }): ReactElement => {
           },
           {
             key: "work",
+            isWrapped: true,
             label: "İstenen malzeme",
             render: ({ work }) => (work === "" ? "–" : work),
           },
@@ -622,6 +627,7 @@ const GoodsList = ({ frame }: { readonly frame: Frame }): ReactElement => {
           },
           {
             key: "supplier",
+            isWrapped: true,
             label: "Tedarikçi",
             isAlwaysVisible: true,
             render: ({ supplier }) => supplier ?? "Tedarikçi yazılmadı",
@@ -633,6 +639,7 @@ const GoodsList = ({ frame }: { readonly frame: Frame }): ReactElement => {
           },
           {
             key: "work",
+            isWrapped: true,
             label: "Gelen malzeme",
             render: ({ work }) => (work === "" ? "–" : work),
           },

@@ -415,6 +415,7 @@ const Movements = ({
           },
           {
             key: "label",
+            isWrapped: true,
             label: "Hareket",
             isAlwaysVisible: true,
             render: ({ expiresOn, label, note, place }) => (
@@ -644,6 +645,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                       columns={readOnly("computed", [
                         {
                           key: "name",
+                          isWrapped: true,
                           label: "Depo",
                           isAlwaysVisible: true,
                           render: ({ name }) => name,
@@ -710,6 +712,7 @@ const MaterialPage: FC<{ readonly id: string }> = ({ id }) => {
                     columns={readOnly("computed", [
                       {
                         key: "name",
+                        isWrapped: true,
                         label: "Ürün",
                         isAlwaysVisible: true,
                         render: ({ id: used, isMaterial, name }) => (

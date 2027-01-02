@@ -214,6 +214,7 @@ const Couriers = (): ReactElement => {
               columns={readOnly("computed", [
                 {
                   key: "name",
+                  isWrapped: true,
                   label: "Kurye",
                   isAlwaysVisible: true,
                   render: ({ name }) => name,
@@ -289,6 +290,7 @@ const Couriers = (): ReactElement => {
                 },
                 {
                   key: "courier",
+                  isWrapped: true,
                   label: "Kurye",
                   isAlwaysVisible: true,
                   render: ({ courier }) => courier,

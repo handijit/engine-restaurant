@@ -280,7 +280,7 @@ it("offers a supplier no debt by hand, and says what was billed and paid", async
   expect(screen.queryByRole("menuitem", { name: "Borç yaz" })).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: "Hesap dökümü" }));
   const statement = await screen.findByRole("table", { name: "Hesap dökümü" });
-  for (const name of ["Ödenen", "Alacak", "Kalan"])
+  for (const name of ["Ödenen", "Alacak", "Bakiye"])
     expect(within(statement).getByRole("columnheader", { name })).toBeTruthy();
   await waitFor(() => {
     expect(words(statement)).toContain("101,00 TL");

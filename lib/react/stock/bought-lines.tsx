@@ -451,6 +451,7 @@ const BoughtLines = ({
           columns={readOnly("computed", [
             {
               key: "name",
+              isWrapped: true,
               label: "Malzeme",
               readOnly: "page",
               isAlwaysVisible: true,

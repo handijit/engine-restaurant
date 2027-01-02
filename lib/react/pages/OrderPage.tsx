@@ -77,6 +77,7 @@ const Lines = ({ order }: Pick<OrderDetail, "order">): ReactElement => (
       columns={readOnly("page", [
         {
           key: "name",
+          isWrapped: true,
           label: "Ürün",
           isAlwaysVisible: true,
           render: ({ isComp, name, portion }) =>
@@ -220,6 +221,7 @@ const Refunds = ({
         columns={readOnly("final", [
           {
             key: "name",
+            isWrapped: true,
             label: "İade",
             isAlwaysVisible: true,
             render: ({ name }) => name,

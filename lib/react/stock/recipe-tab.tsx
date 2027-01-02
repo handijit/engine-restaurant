@@ -191,6 +191,7 @@ const RecipeLines = ({
       columns={readOnly("computed", [
         {
           key: "name",
+          isWrapped: true,
           label: "Malzeme",
           isAlwaysVisible: true,
           render: ({ name }) => name,
@@ -253,6 +254,7 @@ const Costs = ({ portions }: Pick<DishRecipe, "portions">): ReactElement => (
       columns={readOnly("computed", [
         {
           key: "name",
+          isWrapped: true,
           label: "Porsiyon",
           isAlwaysVisible: true,
           render: ({ name }) => (name === "" ? "Tek porsiyon" : name),

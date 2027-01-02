@@ -173,6 +173,7 @@ const ClaimsTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
                   columns={readOnly("computed", [
                     {
                       key: "name",
+                      isWrapped: true,
                       label: "Ödeme türü",
                       isAlwaysVisible: true,
                       render: ({ name }) => name,

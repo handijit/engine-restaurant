@@ -84,12 +84,14 @@ const OrderTable = ({
         },
         {
           key: "name",
+          isWrapped: true,
           label: "Yer",
           isAlwaysVisible: true,
           render: ({ name }) => name,
         },
         {
           key: "work",
+          isWrapped: true,
           label: "Ne istendi",
           render: ({ work }) => (work === "" ? "–" : work),
         },
@@ -125,11 +127,13 @@ const OrderTable = ({
         },
         {
           key: "who",
+          isWrapped: true,
           label: term("contact"),
           render: ({ contactName }) => contactName ?? "–",
         },
         {
           key: "waiter",
+          isWrapped: true,
           label: term("waiter"),
           render: ({ waiterName }) => waiterName ?? "–",
         },
@@ -158,6 +162,7 @@ const OrderTable = ({
         },
         {
           key: "note",
+          isWrapped: true,
           label: "Not",
           render: ({ note }) => (note === "" ? "–" : note),
         },

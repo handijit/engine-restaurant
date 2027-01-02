@@ -125,6 +125,7 @@ const Portions = ({
       columns={readOnly("page", [
         {
           key: "name",
+          isWrapped: true,
           label: "Porsiyon",
           isAlwaysVisible: true,
           render: ({ name }) => name,
@@ -194,6 +195,7 @@ const Choices = ({
         },
         {
           key: "product",
+          isWrapped: true,
           label: "Ürün",
           isAlwaysVisible: true,
           render: ({ product }) => names.get(product) ?? "–",

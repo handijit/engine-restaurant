@@ -365,7 +365,7 @@ describe("the money's edges", () => {
     const entry = { amount: 1_000, description: "Manav" };
     expect(
       said(venue, "treasury.entry", { kind: "expense", tender: cash, ...entry })
-    ).toMatch(/hesap eksiye düşer\. Yine de kaydedilsin mi\?/);
+    ).toMatch(/10,00 TL çıkıyor; eksiye düşer\. Yine de kaydedilsin mi\?/);
     venue.call("treasury.entry", { kind: "cash_in", tender: cash, ...entry });
     venue.call("treasury.entry", {
       kind: "income",

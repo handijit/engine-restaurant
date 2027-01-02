@@ -125,6 +125,7 @@ const DayEndTab = ({ frame }: { readonly frame: Frame }): ReactElement => {
             },
             {
               key: "note",
+              isWrapped: true,
               label: "Not",
               render: ({ note }) => (note === "" ? "–" : note),
             },

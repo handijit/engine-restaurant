@@ -36,13 +36,20 @@ type Card = Row & {
 const CARD_COLUMNS: readonly DataTableColumn<Card>[] = [
   {
     key: "name",
+    isWrapped: true,
     label: "Ad",
     isAlwaysVisible: true,
     render: ({ name }) => name,
   },
-  { key: "group", label: "Grup", render: ({ group_name }) => group_name },
+  {
+    key: "group",
+    isWrapped: true,
+    label: "Grup",
+    render: ({ group_name }) => group_name,
+  },
   {
     key: "station",
+    isWrapped: true,
     label: "Hazırlandığı yer",
     render: ({ station_name }) => station_name ?? "–",
   },
@@ -106,6 +113,7 @@ const Options = (): ReactElement => {
         columns={[
           {
             key: "name",
+            isWrapped: true,
             label: "Ad",
             isAlwaysVisible: true,
             render: ({ name }) => name,
@@ -178,6 +186,7 @@ const Groups = (): ReactElement => (
     columns={[
       {
         key: "name",
+        isWrapped: true,
         label: "Ad",
         isAlwaysVisible: true,
         render: ({ name }) => name,
@@ -212,6 +221,7 @@ const Stations = (): ReactElement => (
     columns={[
       {
         key: "name",
+        isWrapped: true,
         label: "Ad",
         isAlwaysVisible: true,
         render: ({ name }) => name,

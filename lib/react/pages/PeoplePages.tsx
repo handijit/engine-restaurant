@@ -164,6 +164,7 @@ const CardList = ({
     columns: [
       {
         key: "name",
+        isWrapped: true,
         label: "Ad",
         isAlwaysVisible: true,
         render: ({ name }) => name,
@@ -183,6 +184,7 @@ const CardList = ({
       },
       {
         key: "district",
+        isWrapped: true,
         label: "İlçe",
         render: ({ district }) => district ?? "–",
       },
@@ -310,6 +312,7 @@ const DebtorList = ({ frame }: { readonly frame: Frame }): ReactElement => {
     columns: [
       {
         key: "name",
+        isWrapped: true,
         label: "Ad",
         isAlwaysVisible: true,
         render: ({ name }) => name,
@@ -454,6 +457,7 @@ const PersonAddresses = ({
       },
       {
         key: "district",
+        isWrapped: true,
         label: "İlçe",
         render: ({ district }) => district ?? "–",
       },

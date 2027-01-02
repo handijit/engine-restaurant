@@ -82,11 +82,17 @@ const RecipesPanel = (): ReactElement => {
           columns={readOnly("computed", [
             {
               key: "name",
+              isWrapped: true,
               label: "Ürün",
               isAlwaysVisible: true,
               render: ({ name }) => name,
             },
-            { key: "group", label: "Grup", render: ({ group }) => group },
+            {
+              key: "group",
+              isWrapped: true,
+              label: "Grup",
+              render: ({ group }) => group,
+            },
             {
               key: "price",
               label: "Fiyat (KDV dahil)",

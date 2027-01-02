@@ -73,12 +73,14 @@ const Zones = (): ReactElement => (
     columns={[
       {
         key: "name",
+        isWrapped: true,
         label: "Ad",
         isAlwaysVisible: true,
         render: ({ name }) => name,
       },
       {
         key: "neighborhoods",
+        isWrapped: true,
         label: "Mahalleler",
         render: ({ neighborhoods }) =>
           neighborhoods
@@ -205,17 +207,20 @@ const Packets = ({
             },
             {
               key: "contact",
+              isWrapped: true,
               label: "Müşteri",
               isAlwaysVisible: true,
               render: ({ contact }) => contact,
             },
             {
               key: "work",
+              isWrapped: true,
               label: "Ne istendi",
               render: ({ work }) => (work === "" ? "–" : work),
             },
             {
               key: "address",
+              isWrapped: true,
               label: "Adres",
               render: ({ address, isPickup }) =>
                 isPickup ? "Gel al" : address,
@@ -230,6 +235,7 @@ const Packets = ({
             },
             {
               key: "courier",
+              isWrapped: true,
               label: "Kurye",
               render: ({ courier }) => courier ?? "–",
             },
@@ -271,6 +277,7 @@ const Packets = ({
             },
             {
               key: "note",
+              isWrapped: true,
               label: "Not",
               render: ({ note }) => (note === "" ? "–" : note),
             },

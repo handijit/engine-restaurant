@@ -158,6 +158,7 @@ const AccountTab = ({
               },
               {
                 key: "label",
+                isWrapped: true,
                 label: "Belge",
                 isAlwaysVisible: true,
                 render: ({ label }) => label,
@@ -242,6 +243,7 @@ const AccountTab = ({
               },
               {
                 key: "account",
+                isWrapped: true,
                 label: "Hesap",
                 render: ({ accountName }) => accountName,
               },
